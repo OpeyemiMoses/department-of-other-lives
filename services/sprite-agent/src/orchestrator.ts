@@ -3,7 +3,11 @@ import { callOpenRouterViaSpritesConnector, ChatTurn } from "./connector.js";
 import {
   appendDiskLog,
   buildSpriteDiskContextForPrompt,
+  buildWorldCrimeContext,
   ensureSubjectDiskSeeded,
+  ManhuntEvidence,
+  readManhuntState,
+  writeManhuntState,
 } from "./disk-memory.js";
 import {
   CharacterChatInputSchema,
@@ -12,9 +16,13 @@ import {
   ContinuityCheckProposalSchema,
   ConvergenceInputSchema,
   ConvergenceProposalSchema,
+  CoverUpInputSchema,
+  CoverUpProposalSchema,
   ProactiveWatsonInputSchema,
   PullRealityInputSchema,
   PullRealityProposalSchema,
+  RealityCrimeInputSchema,
+  RealityCrimeProposalSchema,
   RegistrarInputSchema,
   RegistrarProposalSchema,
   SpliceInputSchema,
@@ -259,6 +267,7 @@ async function proposeStructured<T extends z.ZodTypeAny>(opts: {
   schema: T;
   fallback: () => z.infer<T>;
   maxTokens?: number;
+  temperature?: number;
 }): Promise<{
   proposal: z.infer<T>;
   meta: {
@@ -285,7 +294,7 @@ async function proposeStructured<T extends z.ZodTypeAny>(opts: {
       userPrompt: opts.userPrompt,
       messages: opts.messages,
       maxTokens: opts.maxTokens ?? 1200,
-      temperature: attempt === 1 ? 0.92 : 0.78,
+      temperature: attempt === 1 ? Math.min(1.0, (opts.temperature ?? 0.8) + 0.12) : (opts.temperature ?? 0.8),
       skipModels,
       totalBudgetMs: budgetMs,
     });
@@ -638,12 +647,13 @@ Return JSON with keys:
  */
 export async function runWatsonRespond(input: z.infer<typeof WatsonInputSchema>) {
   const diskContext = buildSpriteDiskContextForPrompt(input.subjectCode);
+  const worldCrimeContext = buildWorldCrimeContext(input.subjectCode);
   const systemPrompt = `You are WATSON, a calm, warm, witty owl detective at The Department of Other Lives (D.O.O.L.), talking directly with ${input.subjectName} (${input.subjectCode}).
 Context: ${input.contextTag}${input.currentReality ? ` | Reality: ${input.currentReality}` : ""} | Trust: ${input.trustScore}/100
 Subject's defining life decision: "${input.keyDecision}"
 Active Cases: ${input.activeCaseSummary || "Cases 001-003"}
 Remembered facts: ${input.rememberedFacts.join(" | ") || "None yet"}
-${diskContext ? `\nOPTIONAL BACKGROUND (Only mention if directly relevant to what ${input.subjectName} just asked, NEVER derail their topic):\n${diskContext}\n` : ""}
+${worldCrimeContext ? `\nLIVE INTERNAL AFFAIRS / REALITY CRIME SITUATION (You are nervously aware of this if relevant to what ${input.subjectName} asks):\n${worldCrimeContext}\n` : ""}${diskContext ? `\nOPTIONAL BACKGROUND (Only mention if directly relevant to what ${input.subjectName} just asked, NEVER derail their topic):\n${diskContext}\n` : ""}
 Personality: calm, warm, reassuring, dryly funny, observant, slightly uncanny about living on a Fly.io Sprite, and genuinely conversational, speak like a smart friend and partner, NEVER like a stiff AI bot and NEVER repeat earlier lines.
 Keep replies natural and concise (2-3 spoken sentences, no asterisk stage directions like *adjusts glasses* since your voice is read aloud!).
 Return strictly valid JSON (no markdown, no plus signs before integers):
@@ -918,6 +928,7 @@ export async function runCharacterRespond(
   input: z.infer<typeof CharacterChatInputSchema>
 ) {
   const diskContext = buildSpriteDiskContextForPrompt(input.subjectCode);
+  const worldCrimeContext = buildWorldCrimeContext(input.subjectCode);
   const evidenceClause = input.presentedEvidence
     ? `\n!!! ${input.subjectName} JUST PULLED OUT PHYSICAL EVIDENCE AND PUT IT IN FRONT OF YOU !!!
 Evidence: ${input.presentedEvidence.code}: "${input.presentedEvidence.title}"
@@ -948,7 +959,7 @@ Your personality & background: ${input.personaPrompt}${chimeraNote}
 Secret you're quietly keeping (only reveal if they earn your trust, press you cleverly, or confront you with proof): ${input.secrets.join(" | ") || "You saw their file open in Annex R19 before they ever arrived."}
 Things you remember from talking to them: ${input.memories.join(" | ") || "Just started talking."}
 Current Trust Level: ${input.currentTrust ?? 30}/100.
-${diskContext ? `\nOPTIONAL BACKGROUND (Only bring this up if ${input.subjectName} specifically brings up files, forms, or snooping, NEVER ignore their message or repeat yourself about this!):\n${diskContext}\n` : ""}
+${worldCrimeContext ? `\nLIVE REALITY CRIMES & RIFTS (If ${input.subjectName} murdered another self, stole a life, or framed you, react with real paranoia, anger, or dark fascination when relevant!):\n${worldCrimeContext}\n` : ""}${diskContext ? `\nOPTIONAL BACKGROUND (Only bring this up if ${input.subjectName} specifically brings up files, forms, or snooping, NEVER ignore their message or repeat yourself about this!):\n${diskContext}\n` : ""}
 HOW TO TALK LIKE AN ACTUAL HUMAN BEING:
 - RULE #1: Directly answer the EXACT message ${input.subjectName} just sent. Stay 100% on their topic!
 - Speak naturally and casually in FIRST PERSON ("I", "you", "honestly", "wait").
@@ -1301,10 +1312,11 @@ RULES:
   /* ===================================================================== */
   /* PATH B: OPEN DINNER TABLE CONVERSATION (ON-TOPIC + WEIRD PERSP. ONLY) */
   /* ===================================================================== */
+  const worldCrimeContext = buildWorldCrimeContext(input.subjectCode);
   const roster = input.participants
     .map(
       (p) =>
-        `- ${p.name} [${p.realityCode}${p.species && p.species !== "human" ? ` | form: ${p.species}` : ""}]: ${p.title}. ${p.personality}`
+        `- ${p.name} [${p.realityCode}${p.species && p.species !== "human" ? ` | form: ${p.species}` : ""}${p.status && p.status !== "ACTIVE" ? ` | status: ${p.status}` : ""}]: ${p.title}. ${p.personality}`
     )
     .join("\n");
 
@@ -1314,12 +1326,16 @@ RULES:
 
   const tableEventClause = input.tableEvent
     ? input.tableEvent === "carve_turkey"
-      ? `\nTABLE EVENT JUST TRIGGERED: ${input.subjectName} sliced into the Thanksgiving turkey and found something deeply strange inside. Write a vivid 1-sentence discovery in "tableEventOutcome" and have 2-3 guests react directly to THAT discovery.`
+      ? `\nTABLE EVENT JUST TRIGGERED: ${input.subjectName} sliced into the Thanksgiving turkey and found something wildly surreal, unexpected, and completely new inside (invent something bizarre and never cliché). Write a vivid 1-sentence discovery in "tableEventOutcome" and have 2-3 guests react directly to THAT discovery.`
       : input.tableEvent === "bow_for_grace"
-        ? `\nTABLE EVENT JUST TRIGGERED: Everyone closed their eyes for Grace and opened them to find ${input.bodySwap ? `${input.bodySwap.guestA} and ${input.bodySwap.guestB} have swapped bodies` : "the room subtly altered"}. Write a crisp 1-sentence description in "tableEventOutcome" and have 2-3 guests react directly to it.`
+        ? `\nTABLE EVENT JUST TRIGGERED: Everyone closed their eyes for Grace and opened them to find ${input.bodySwap ? `${input.bodySwap.guestA} and ${input.bodySwap.guestB} have swapped bodies` : "something unsettlingly wrong with the room"}. Write a crisp 1-sentence description in "tableEventOutcome" and have 2-3 guests react directly to it.`
         : input.tableEvent === "look_under_table"
-          ? `\nTABLE EVENT JUST TRIGGERED: ${input.subjectName} lifted the tablecloth and saw something eerie underneath. Write a crisp 1-sentence discovery in "tableEventOutcome" and have 2-3 guests react directly to what was under the table.`
-          : `\nTABLE EVENT JUST TRIGGERED: ${input.subjectName} publicly accused "${input.eventTarget || "a guest"}" of being a fake. Write a 1-sentence room reaction in "tableEventOutcome" and have "${input.eventTarget || "the accused"}" and 1-2 others argue directly over that accusation.`
+          ? `\nTABLE EVENT JUST TRIGGERED: ${input.subjectName} lifted the tablecloth and saw something wildly uncanny underneath (invent a totally fresh surreal sight). Write a crisp 1-sentence discovery in "tableEventOutcome" and have 2-3 guests react directly to what was under the table.`
+          : input.tableEvent === "wildcard_chaos"
+            ? `\nUNPREDICTABLE REALITY ANOMALY JUST ERUPTED AT THE TABLE! Invent a 100% original, absurdly weird, never-repeated Thanksgiving multiverse event right now (e.g., gravity sideways on one side of the table, a guest's shadow leaving early, memories trading seats, an unscheduled timeline delivery, a guest realizing they forgot how spoons work, etc.). Describe the event vividly in 1 sentence in "tableEventOutcome" and have 2-3 guests react hilariously and weirdly to THAT exact event.`
+            : input.tableEvent === "custom_action"
+              ? `\nCUSTOM PLAYER ACTION AT THE TABLE: ${input.subjectName} just physically did this: "${input.customAction || input.topic}". Describe the immediate surreal consequence in 1 vivid sentence in "tableEventOutcome" and have 2-3 guests react directly and chaotically to what ${input.subjectName} just did.`
+              : `\nTABLE EVENT JUST TRIGGERED: ${input.subjectName} publicly accused "${input.eventTarget || "a guest"}" of being a fake. Write a 1-sentence room reaction in "tableEventOutcome" and have "${input.eventTarget || "the accused"}" and 1-2 others argue directly over that accusation.`
     : "";
 
   const includeBarnabyThisTurn =
@@ -1328,24 +1344,25 @@ RULES:
       Boolean(input.tableEvent) ||
       input.turnCount % 2 === 1);
 
-  const systemPrompt = `You are writing a live, sharp, weirdly funny THANKSGIVING DINNER conversation between ${input.subjectName} (R01) and alternate versions of ${input.subjectName} from other realities.
+  const systemPrompt = `You are writing an unhinged, sharply funny, endlessly unpredictable THANKSGIVING DINNER conversation between ${input.subjectName} (R01) and alternate versions of ${input.subjectName} from wildly different realities.
 
 SEATED GUESTS:
 ${roster}
 ${
   includeBarnabyThisTurn
-    ? `- Uncle Barnaby [U-99]: Uninvited, dry, subtly unsettling weird uncle. Only comment directly on what ${input.subjectName} or another guest JUST said, never bring up random unrelated props or casserole.`
+    ? `- Uncle Barnaby [U-99]: Uninvited, eerily deadpan weird uncle who exists outside the timelines. Always invent a totally fresh, bizarrely specific reaction to whatever ${input.subjectName} or another guest JUST said or did. Never mention casserole or repeat past jokes.`
     : ""
 }
 
-RULE #1: STAY 100% ON THE USER'S EXACT TOPIC:
-- Read the user's latest message carefully and have EVERY speaker directly reply to what the user JUST said (or directly reply to the speaker right before them about the user's exact topic).
-- NEVER go off on random unrelated tangents, never force random props out of nowhere, and NEVER repeat anything from earlier messages!
-- Let the weirdness come naturally from EACH GUEST'S REALITY PERSPECTIVE answering the user's actual topic (e.g., an animal, opposite-gender, object, elder, or custom-reality version of ${input.subjectName} giving their bizarrely deadpan take on whatever ${input.subjectName} actually brought up!).
-- Keep it tight and natural: return 2 to 3 short turns (1-2 crisp human sentences each).
+CORE RULES (UNLIMITED WEIRDNESS + 100% ON TOPIC):
+- RULE #1: Read what ${input.subjectName} JUST said or did and have EVERY speaker react directly to THAT exact thing (or directly argue with the guest right before them about it).
+- RULE #2: Be genuinely weird, surprising, and endlessly inventive! No two responses should ever sound alike. Let guests flex their bizarre timelines, weird biology (animal/object/elder/opposite-gender quirks), petty jealousy, dark confessions, paranoid theories, or accidental reality leaks right inside their replies.
+- RULE #3: NEVER recycle phrases, NEVER use generic filler, and NEVER use em dashes.
+- Keep it snappy: return 2 to 3 sharp turns (1-2 vivid spoken sentences each).
 ${bodySwapClause}
 ${tableEventClause}
-${diskContext ? `\nOPTIONAL BACKGROUND (only mention if directly relevant to what the user brings up): ${diskContext}` : ""}
+${worldCrimeContext ? `\nLIVE WORLD CONSEQUENCES (Guests & Uncle Barnaby are aware of these real timeline crimes and rifts, bring them up naturally if tensions flare or if relevant!):\n${worldCrimeContext}` : ""}
+${diskContext ? `\nOPTIONAL BACKROOM CONTEXT (only mention if directly relevant to what the user brings up): ${diskContext}` : ""}
 
 Return ONLY strictly valid JSON (no markdown):
 {
@@ -1353,21 +1370,21 @@ Return ONLY strictly valid JSON (no markdown):
     {
       "speakerName": string (must match a seated guest or Uncle Barnaby),
       "realityCode": string,
-      "mood": string (1 word e.g. "amused", "petty", "defensive", "deadpan", "curious", "annoyed"),
-      "text": string (1-2 natural sentences directly answering the user's message),
+      "mood": string (1 word e.g. "amused", "petty", "defensive", "deadpan", "paranoid", "unhinged", "smug"),
+      "text": string (1-2 vivid spoken sentences directly reacting to the user),
       "interrupted": string | null,
       "isUncleU99": boolean,
       "isWhisper": false
     }
   ],
-  "tableChaosDelta": integer (5 to 20),
+  "tableChaosDelta": integer (6 to 24),
   "watsonWhisper": string (short dry 1-sentence aside from Watson),
   "leakedDiskNote": null,
-  "tableEventOutcome": string | null (non-null ONLY when a table event was triggered)
+  "tableEventOutcome": string | null (non-null whenever a table event or custom action happened, or occasionally when a wild surreal interruption erupts naturally)
 }`;
 
   const latestUserMessage = input.tableEvent
-    ? `[TABLE ACTION] ${input.topic}`
+    ? `[TABLE ACTION] ${input.customAction || input.topic}`
     : input.topic;
 
   const res = await proposeStructured({
@@ -1376,7 +1393,8 @@ Return ONLY strictly valid JSON (no markdown):
     messages: normalizeChatHistory(historyTurns, latestUserMessage),
     recentAssistantReplies,
     schema: ConvergenceProposalSchema,
-    maxTokens: 900,
+    maxTokens: 950,
+    temperature: 0.94,
     fallback: (): z.infer<typeof ConvergenceProposalSchema> => {
       const p0 = input.participants[0] || {
         name: `${input.subjectName} (R02)`,
@@ -1713,4 +1731,348 @@ RULES:
             anomalyTag: `Branch ${input.realityCode}`,
           },
   });
+}
+
+/**
+ * MODULE 10: REALITY CRIME & TIME RIFT ENGINE
+ * Handles Stealing an Alternate Self's Life, Murdering an Alternate Self, or Any Custom Paradox!
+ * Opens an active D.O.O.L. Internal Affairs investigation ON THE PLAYER with dynamic forensic evidence!
+ */
+export async function runRealityCrime(
+  input: z.infer<typeof RealityCrimeInputSchema>
+) {
+  ensureSubjectDiskSeeded({
+    subjectCode: input.subjectCode,
+    subjectName: input.subjectName,
+    keyDecision: input.keyDecision,
+    alternateNames: input.survivingAlternates,
+  });
+  const current = readManhuntState(input.subjectCode);
+
+  const actionDesc =
+    input.actionType === "STEAL_LIFE"
+      ? `${input.subjectName} (R01) just STOLE THE LIFE of ${input.targetName} (${input.targetReality}, "${input.targetTitle}"), hijacking their identity, home, and timeline while shoving ${input.targetName} into the cracks between realities.`
+      : input.actionType === "ELIMINATE_SELF"
+        ? `${input.subjectName} (R01) just MURDERED / PERMANENTLY ERASED their alternate self ${input.targetName} (${input.targetReality}, "${input.targetTitle}") to alter reality and eliminate a rival branch.`
+        : `${input.subjectName} (R01) just triggered a CUSTOM REALITY PARADOX targeting ${input.targetName} (${input.targetReality}): "${input.customDescription || "tore open a temporal rift"}".`;
+
+  const systemPrompt = `You are the REALITY CRIME & TIME RIFT ENGINE for The Department of Other Lives (D.O.O.L.), a dark, surreal, deadpan multiverse detective thriller.
+The player just committed a reality-altering act! Now reality fractures AND D.O.O.L. Internal Affairs opens an active investigation targeting THE PLAYER (${input.subjectName}).
+
+RULES:
+- Invent 100% original, weirdly specific, darkly funny consequences tailored to THIS exact target and act. Never repeat generic tropes.
+- Generate 2 vivid, oddly specific pieces of incriminating forensic evidence left behind pointing directly at ${input.subjectName} that they will have to try to bury, tamper with, or blame on someone else.
+- Write an urgent, chilling, slightly bureaucratic dispatch from Internal Affairs (or a suspicious surviving alternate self) that will land in the player's Messages inbox.
+- Never use em dashes or en dashes.
+- Output ONLY strictly valid JSON:
+{
+  "headline": string (short punchy breaking alert, max 95 chars),
+  "narrative": string (2-3 vivid sentences describing what just happened and how reality buckled),
+  "riftEffect": string (1-2 specific ways the multiverse physically changed because of this),
+  "victimLastWords": string (what ${input.targetName} said or left behind in the moment),
+  "stolenTitle": string | null (if STEAL_LIFE, the stolen identity title ${input.subjectName} now wears),
+  "heatDelta": integer (18 to 38),
+  "evidenceLeftBehind": [
+    {
+      "title": string (e.g. "Warm Espresso Cup Bearing Two Identical Thumbprints"),
+      "detail": string (1-2 concrete sentences explaining why this incriminates ${input.subjectName}),
+      "location": string (e.g. "Reality ${input.targetReality} Kitchen Counter"),
+      "heatWeight": integer (12 to 26)
+    }
+  ],
+  "investigatorDispatchTitle": string (short inbox subject line),
+  "investigatorDispatchBody": string (2-3 tense sentences sent to the player's Messages inbox),
+  "watsonReaction": string (1-2 rattled, dryly alarmed sentences from Watson)
+}`;
+
+  const userPrompt = `${actionDesc}
+Target personality: ${input.targetPersonality}
+Surviving alternate selves who might notice: ${input.survivingAlternates.join(", ") || "Several seated guests"}
+Current player suspicion heat before this act: ${current.heat}%
+Previous crimes on file: ${current.rifts.map((r) => r.headline).slice(0, 3).join(" | ") || "Clean record until now"}`;
+
+  const res = await proposeStructured({
+    roleName: "REALITY_CRIME_ENGINE",
+    systemPrompt,
+    userPrompt,
+    schema: RealityCrimeProposalSchema,
+    maxTokens: 900,
+    temperature: 0.94,
+    fallback: (): z.infer<typeof RealityCrimeProposalSchema> => {
+      const isSteal = input.actionType === "STEAL_LIFE";
+      const isMurder = input.actionType === "ELIMINATE_SELF";
+      return {
+        headline: isSteal
+          ? `Identity Usurpation Rift in ${input.targetReality}`
+          : isMurder
+            ? `Branch Homicide Detected in ${input.targetReality}`
+            : `Unauthorized Paradox Tear in ${input.targetReality}`,
+        narrative: isSteal
+          ? `You stepped cleanly into ${input.targetName}'s shoes in ${input.targetReality}, taking their apartment keys, calendar, and reputation while clocks across the hallway jumped backward by eleven minutes.`
+          : isMurder
+            ? `The chair belonging to ${input.targetName} in ${input.targetReality} went abruptly cold, leaving a hairline crack in the dining room mirror and a sudden shift in who remembers your childhood.`
+            : `Your paradox ripped straight across ${input.targetReality}, scrambling local calendars and leaving the Department's brass barometer rattling violently on the desk.`,
+        riftEffect: `Reality ${input.targetReality} now loops six seconds behind R01, and surviving versions of you keep glancing toward the doorway.`,
+        victimLastWords: isSteal
+          ? `Give me back my life, ${input.subjectName}. Everyone here is going to notice you don't know where the spare keys go.`
+          : `You really think erasing ${input.targetReality} makes you the only real one, ${input.subjectName}?`,
+        stolenTitle: isSteal ? `${input.targetTitle} (Usurped from ${input.targetReality})` : null,
+        heatDelta: isMurder ? 34 : 26,
+        evidenceLeftBehind: [
+          {
+            title: `Chronometric Residue Matching R01 in ${input.targetReality}`,
+            detail: `Internal Affairs sensors logged your exact R01 pulse signature inside ${input.targetReality} four seconds before the anomaly spiked.`,
+            location: `${input.targetReality} Threshold`,
+            heatWeight: 20,
+          },
+          {
+            title: `Unexplained Witness Note Naming ${input.subjectName}`,
+            detail: `A scribbled receipt found near the scene lists your R01 habits right next to ${input.targetName}'s schedule.`,
+            location: `Annex R19 Intake Tray`,
+            heatWeight: 16,
+          },
+        ],
+        investigatorDispatchTitle: `Internal Affairs Inquiry Opened: ${input.targetReality} Incident`,
+        investigatorDispatchBody: `Subject ${input.subjectName}, your timeline signature appeared directly inside ${input.targetReality} during a severe branch fracture. Do not alter archival files while Internal Affairs reviews the physical evidence.`,
+        watsonReaction: `Good heavens, ${input.subjectName}, what on earth have you just done to ${input.targetReality}? Internal Affairs already has your file open on the red desk!`,
+      };
+    },
+  });
+
+  const nowIso = new Date().toISOString();
+  const newEvItems: ManhuntEvidence[] = res.proposal.evidenceLeftBehind.map(
+    (ev, idx) => ({
+      id: `EV-${Date.now().toString().slice(-4)}-${idx + 1}`,
+      title: ev.title,
+      detail: ev.detail,
+      location: ev.location,
+      heatWeight: ev.heatWeight,
+      status: "ACTIVE",
+      createdAt: nowIso,
+    })
+  );
+
+  const nextState = {
+    ...current,
+    heat: Math.min(100, current.heat + res.proposal.heatDelta),
+    stolenLives:
+      input.actionType === "STEAL_LIFE"
+        ? [
+            {
+              name: input.targetName,
+              realityCode: input.targetReality,
+              title: res.proposal.stolenTitle || input.targetTitle,
+              stolenAt: nowIso,
+            },
+            ...current.stolenLives.filter(
+              (s) => s.realityCode !== input.targetReality
+            ),
+          ]
+        : current.stolenLives,
+    eliminatedSelves:
+      input.actionType === "ELIMINATE_SELF"
+        ? [
+            {
+              name: input.targetName,
+              realityCode: input.targetReality,
+              eliminatedAt: nowIso,
+            },
+            ...current.eliminatedSelves.filter(
+              (e) => e.realityCode !== input.targetReality
+            ),
+          ]
+        : current.eliminatedSelves,
+    rifts: [
+      {
+        id: `RIFT-${Date.now().toString().slice(-5)}`,
+        actionType: input.actionType,
+        targetName: input.targetName,
+        targetReality: input.targetReality,
+        headline: res.proposal.headline,
+        narrative: res.proposal.narrative,
+        riftEffect: res.proposal.riftEffect,
+        createdAt: nowIso,
+      },
+      ...current.rifts,
+    ].slice(0, 20),
+    evidence: [...newEvItems, ...current.evidence].slice(0, 24),
+  };
+
+  const savedManhunt = writeManhuntState(
+    input.subjectCode,
+    input.subjectName,
+    nextState
+  );
+
+  appendDiskLog(
+    input.subjectCode,
+    "crime_ledger.log",
+    `[${nowIso}] [${input.actionType}] Target: ${input.targetName} (${input.targetReality}) | Heat: ${savedManhunt.heat}% | ${res.proposal.headline}`
+  );
+  appendDiskLog(
+    input.subjectCode,
+    "overnight_activity.log",
+    `[${nowIso}] [RIFT ALERT] ${res.proposal.headline}: ${res.proposal.riftEffect}`
+  );
+
+  return {
+    proposal: {
+      ...res.proposal,
+      manhunt: savedManhunt,
+    },
+    meta: res.meta,
+  };
+}
+
+/**
+ * MODULE 11: COVER-UP & EVIDENCE BURIAL ENGINE
+ * Lets the player bury evidence, tamper with Sprite files, frame another alternate self / Uncle Barnaby,
+ * or invent ANY free-form cover-up scheme to evade Internal Affairs!
+ */
+export async function runCoverUpMove(
+  input: z.infer<typeof CoverUpInputSchema>
+) {
+  const current = readManhuntState(input.subjectCode);
+  const targetEv = input.evidenceId
+    ? current.evidence.find((e) => e.id === input.evidenceId) || null
+    : current.evidence.find((e) => e.status === "ACTIVE") || null;
+
+  const moveDesc =
+    input.moveType === "BURY"
+      ? `Attempt to physically BURY / DESTROY the evidence: "${targetEv ? `${targetEv.title} (${targetEv.detail})` : "general archival traces"}".`
+      : input.moveType === "TAMPER"
+        ? `Attempt to TAMPER WITH / REWRITE the Fly.io Sprite forensic log for: "${targetEv ? targetEv.title : "the Internal Affairs case file"}".`
+        : input.moveType === "FRAME"
+          ? `Attempt to FRAME "${input.frameTargetName || "Uncle Barnaby"}" for "${targetEv ? targetEv.title : "the timeline rift"}".`
+          : `Attempt a CUSTOM COVER-UP SCHEME: "${input.customScheme || "create a bizarre distraction in the hallway"}" targeting "${targetEv ? targetEv.title : "the investigation"}".`;
+
+  const systemPrompt = `You are the COVER-UP & INTERNAL AFFAIRS ENGINE of The Department of Other Lives (D.O.O.L.).
+The player (${input.subjectName}) is currently under investigation for reality crimes (Heat: ${current.heat}%) and is desperately trying to bury evidence or shift blame so they don't get caught!
+
+RULES:
+- Evaluate their move creatively, darkly, and fairly! Clever, bold, or hilariously specific cover-ups should usually succeed ("CLEARED" or "SHIFTED_BLAME", reducing heat by -15 to -32), while reckless or unlucky moves can occasionally backfire ("BACKFIRED", adding +8 to +20 heat and leaving a bizarre new clue behind!). Aim for roughly 70% clever success / 30% chaotic hilarious backfire so it feels tense and endlessly replayable!
+- Never use em dashes or en dashes.
+- Output ONLY strictly valid JSON:
+{
+  "outcome": "CLEARED" | "SHIFTED_BLAME" | "BACKFIRED",
+  "heatDelta": integer (-32 to 20),
+  "storyResult": string (2 vivid, darkly funny sentences describing exactly how the cover-up played out),
+  "coverUpNote": string (short 1-sentence archive log entry e.g. "Evidence incinerated behind boiler in Annex R19"),
+  "newEvidence": null OR {
+    "title": string,
+    "detail": string,
+    "location": string,
+    "heatWeight": integer (10 to 22)
+  } (include ONLY if outcome is "BACKFIRED"),
+  "dispatchTitle": string (short inbox subject line from Internal Affairs or the framed scapegoat),
+  "dispatchBody": string (1-2 tense or furious sentences sent to the player's Messages inbox),
+  "watsonReaction": string (1-2 dryly horrified or impressed sentences from Watson)
+}`;
+
+  const userPrompt = `${moveDesc}
+Current Suspicion Heat: ${current.heat}%
+Active Evidence Count: ${current.evidence.filter((e) => e.status === "ACTIVE").length}
+Surviving Alternate Selves: ${input.survivingAlternates.join(", ") || "Unknown"}`;
+
+  const res = await proposeStructured({
+    roleName: "COVER_UP_ENGINE",
+    systemPrompt,
+    userPrompt,
+    schema: CoverUpProposalSchema,
+    maxTokens: 700,
+    temperature: 0.92,
+    fallback: (): z.infer<typeof CoverUpProposalSchema> => {
+      const isFrame = input.moveType === "FRAME";
+      const scapegoat = input.frameTargetName || "Uncle Barnaby";
+      return {
+        outcome: isFrame ? "SHIFTED_BLAME" : "CLEARED",
+        heatDelta: isFrame ? -22 : -18,
+        storyResult: isFrame
+          ? `You slipped ${scapegoat}'s monogrammed napkin right beneath the evidence tag before the clerk returned. Internal Affairs immediately redirected two investigators down the wrong hallway.`
+          : `You quietly pulled the incriminating page from the ledger and buried it behind the warm brass radiator pipes. When Internal Affairs checked back, the folder was suspiciously thinner.`,
+        coverUpNote: isFrame
+          ? `Suspicion redirected toward ${scapegoat}.`
+          : `Evidence quietly buried and removed from active desk.`,
+        newEvidence: null,
+        dispatchTitle: isFrame
+          ? `${scapegoat} Is Demanding Answers`
+          : `Internal Affairs Notice: Missing Exhibit`,
+        dispatchBody: isFrame
+          ? `${scapegoat} just stormed past the front desk swearing someone planted evidence in their coat pocket. They are looking straight at you.`
+          : `One exhibit logged under your case file appears to have vanished between shifts. Your heat score dropped, though the clerk looks annoyed.`,
+        watsonReaction: `I did not see where that folder went, ${input.subjectName}, and frankly I prefer not to know.`,
+      };
+    },
+  });
+
+  const nowIso = new Date().toISOString();
+  let updatedEvidence = [...current.evidence];
+  if (targetEv && res.proposal.outcome !== "BACKFIRED") {
+    const nextStatus: ManhuntEvidence["status"] =
+      input.moveType === "FRAME"
+        ? "FRAMED"
+        : input.moveType === "TAMPER"
+          ? "TAMPERED"
+          : "BURIED";
+    updatedEvidence = updatedEvidence.map((e) =>
+      e.id === targetEv.id
+        ? { ...e, status: nextStatus, coverUpNote: res.proposal.coverUpNote }
+        : e
+    );
+  }
+  if (res.proposal.outcome === "BACKFIRED" && res.proposal.newEvidence) {
+    updatedEvidence = [
+      {
+        id: `EV-${Date.now().toString().slice(-4)}-B`,
+        title: res.proposal.newEvidence.title,
+        detail: res.proposal.newEvidence.detail,
+        location: res.proposal.newEvidence.location,
+        heatWeight: res.proposal.newEvidence.heatWeight,
+        status: "ACTIVE" as const,
+        createdAt: nowIso,
+      },
+      ...updatedEvidence,
+    ].slice(0, 24);
+  }
+
+  const nextHeat = Math.max(0, Math.min(100, current.heat + res.proposal.heatDelta));
+  const nextState = {
+    ...current,
+    heat: nextHeat,
+    warrantIssued: nextHeat >= 100 ? true : nextHeat <= 40 ? false : current.warrantIssued,
+    framedTargets:
+      input.moveType === "FRAME" && input.frameTargetName
+        ? Array.from(new Set([input.frameTargetName, ...current.framedTargets]))
+        : current.framedTargets,
+    evidence: updatedEvidence,
+    coverUpLog: [
+      {
+        timestamp: nowIso,
+        move: input.moveType,
+        outcome: res.proposal.outcome,
+        summary: res.proposal.coverUpNote,
+      },
+      ...current.coverUpLog,
+    ].slice(0, 20),
+  };
+
+  const savedManhunt = writeManhuntState(
+    input.subjectCode,
+    input.subjectName,
+    nextState
+  );
+
+  appendDiskLog(
+    input.subjectCode,
+    "crime_ledger.log",
+    `[${nowIso}] [COVER-UP:${input.moveType}] Outcome: ${res.proposal.outcome} | Heat: ${savedManhunt.heat}% | ${res.proposal.coverUpNote}`
+  );
+
+  return {
+    proposal: {
+      ...res.proposal,
+      manhunt: savedManhunt,
+    },
+    meta: res.meta,
+  };
 }

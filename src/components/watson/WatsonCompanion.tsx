@@ -386,22 +386,16 @@ export function WatsonCompanion({
           doolAudio.playWatsonChirp();
           setBubbleOpen(!bubbleOpen);
         }}
-        className="group flex items-center gap-2.5 rounded-full bg-gradient-to-r from-[#3a2214]/95 to-[#21130b]/95 border-2 border-[#d8a65a] p-1 pr-4 shadow-[0_12px_32px_rgba(0,0,0,0.85)] hover:border-[#ffe09e] transition-all"
+        title={`Watson (${expression})`}
+        aria-label="Toggle Watson companion"
+        className="group relative h-14 w-14 rounded-full bg-[#22130b] border-2 border-[#d8a65a] p-0.5 shadow-[0_12px_28px_rgba(0,0,0,0.85)] hover:border-[#ffe09e] hover:scale-105 transition-all overflow-hidden flex items-center justify-center"
       >
-        <div className="h-12 w-12 rounded-full overflow-hidden border-2 border-[#f4c675] bg-[#22130b] flex items-center justify-center">
+        <div className="h-full w-full rounded-full overflow-hidden flex items-center justify-center">
           <PixarWatsonPortrait
             expression={expression}
             size="sm"
             speaking={isSpeakingAudio}
           />
-        </div>
-        <div className="text-left leading-tight">
-          <div className="font-serif text-sm font-bold text-[#fff3d4]">
-            Watson
-          </div>
-          <div className="font-mono text-[9px] uppercase tracking-wider text-[#e5be7d]">
-            {isSpeakingAudio ? "Speaking..." : `${expression} • Classified`}
-          </div>
         </div>
       </button>
     </div>

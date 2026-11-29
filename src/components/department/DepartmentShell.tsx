@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import {
+  CheckCheck,
+  ChevronRight,
   FolderOpen,
   Globe,
   Home,
@@ -11,16 +13,29 @@ import {
   Mail,
   Radio,
   Search,
+  Send,
   Settings,
+  ShieldAlert,
   Users,
   UtensilsCrossed,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
 import { DoolEmblem } from "@/components/ui/DoolEmblem";
 import { SettingsModal } from "@/components/ui/SettingsModal";
 import { NavSection } from "./OfficeView";
 import { doolAudio } from "@/lib/audio";
+
+export interface InboxMessageItem {
+  id: string;
+  category: string;
+  title: string;
+  body: string;
+  linkTarget?: string | null;
+  isRead: boolean;
+  createdAt?: string;
+}
 
 interface DepartmentShellProps {
   activeSection: NavSection;
@@ -28,6 +43,12 @@ interface DepartmentShellProps {
   subjectCode: string;
   subjectName: string;
   unreadCount: number;
+  notifications?: InboxMessageItem[];
+  onMarkOneRead?: (id: string) => void;
+  onMarkAllRead?: () => void;
+  onSendInboxReply?: (text: string) => void;
+  suspicionHeat?: number;
+  onOpenCoverUp?: () => void;
   clock?: {
     cycleNumber: number;
     eraLabel: string;
@@ -120,6 +141,12 @@ export function DepartmentShell({
   onSelectSection,
   subjectCode,
   unreadCount,
+  notifications = [],
+  onMarkOneRead,
+  onMarkAllRead,
+  onSendInboxReply,
+  suspicionHeat = 0,
+  onOpenCoverUp,
   clock,
   sprite,
   muted,
@@ -132,7 +159,38 @@ export function DepartmentShell({
   children,
 }: DepartmentShellProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [replyDraft, setReplyDraft] = useState("");
   const [glitchedTab, setGlitchedTab] = useState<NavSection | null>(null);
+
+  const openLinkedRoom = (target?: string | null) => {
+    setInboxOpen(false);
+    if (!target) return;
+    if (target === "cover-up") {
+      onOpenCoverUp?.();
+      return;
+    }
+    if (
+      target === "office" ||
+      target === "my-file" ||
+      target === "other-lives" ||
+      target === "anomaly-lab" ||
+      target === "realities" ||
+      target === "investigations" ||
+      target === "global-incidents" ||
+      target === "classified-archives"
+    ) {
+      onSelectSection(target);
+      return;
+    }
+    if (target.startsWith("CASE-")) {
+      onSelectSection("investigations", `Opening ${target}...`);
+    } else if (/^R\d+/i.test(target)) {
+      onSelectSection("realities", `Opening Reality ${target}...`);
+    } else {
+      onSelectSection("anomaly-lab");
+    }
+  };
 
   // Subtle Fourth-Wall UI Gaslighting: briefly flicker one sidebar label when Reality Bleed is active
   useEffect(() => {
@@ -286,15 +344,34 @@ export function DepartmentShell({
               <span>{vaultOpen ? "R20 OPEN" : `${Math.min(shardCount, 5)}/5 Shards`}</span>
             </button>
 
+            {suspicionHeat > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  doolAudio.playStampThud();
+                  onOpenCoverUp?.();
+                }}
+                title="Internal Affairs is investigating you. Click to bury evidence before you get caught."
+                className="h-9 px-3 rounded border border-[#b84a42] bg-[#361412]/95 flex items-center gap-1.5 font-mono text-xs font-bold text-[#f7cbc5] hover:bg-[#4c1c19] shadow-lg transition-colors cursor-pointer"
+              >
+                <ShieldAlert className="h-3.5 w-3.5 text-[#e8847c]" />
+                <span>Suspect Heat {suspicionHeat}%</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={() => onSelectSection("global-incidents")}
-              title="Department Dispatches & Global Incidents"
-              className="relative h-9 w-9 rounded-full border-2 border-[#d4a55f]/75 bg-[#1e130c]/90 flex items-center justify-center text-[#f4cf89] hover:border-[#ffe2a3] shadow-lg"
+              onClick={() => {
+                doolAudio.playPageTurn();
+                setInboxOpen((prev) => !prev);
+              }}
+              title="Messages & Department Dispatches"
+              aria-label="Open Messages Inbox"
+              className="relative h-9 w-9 rounded-full border-2 border-[#d4a55f]/75 bg-[#1e130c]/90 flex items-center justify-center text-[#f4cf89] hover:border-[#ffe2a3] shadow-lg cursor-pointer"
             >
               <Mail className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 h-4 min-w-[16px] px-1 rounded-full bg-[#cc2b2b] text-white font-mono text-[9px] font-bold flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 h-4 min-w-[16px] px-1 rounded-full bg-[#9e2724] text-[#fff6e5] font-mono text-[9px] font-bold flex items-center justify-center">
                   {unreadCount}
                 </span>
               )}
@@ -350,6 +427,142 @@ export function DepartmentShell({
         muted={muted}
         onToggleMute={onToggleMute}
       />
+
+      {/* INTERACTIVE MESSAGES & DISPATCHES DRAWER (Right Side) */}
+      {inboxOpen && (
+        <div
+          className="fixed inset-0 z-[110] bg-black/55 backdrop-blur-[2px] flex justify-end"
+          onClick={() => setInboxOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md h-full bg-[#1a110b] border-l border-[#b8925a]/45 shadow-2xl flex flex-col text-[#f5e7ce]"
+          >
+            <div className="px-5 py-4 border-b border-[#b8925a]/30 bg-[#140c08] flex items-center justify-between gap-3">
+              <div>
+                <h2 className="font-serif text-lg font-bold text-[#f7ebd4]">
+                  Messages &amp; Dispatches
+                </h2>
+                <p className="font-mono text-[10px] tracking-[0.16em] uppercase text-[#c7a879]">
+                  {unreadCount > 0
+                    ? `${unreadCount} unread wire${unreadCount === 1 ? "" : "s"}`
+                    : "All caught up"}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {unreadCount > 0 && onMarkAllRead && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      doolAudio.playKeySnap();
+                      onMarkAllRead();
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-[#b8925a]/45 bg-[#251810] hover:bg-[#322116] text-[11px] font-mono text-[#ebd2a6] cursor-pointer"
+                  >
+                    <CheckCheck className="h-3.5 w-3.5" />
+                    Mark all read
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setInboxOpen(false)}
+                  aria-label="Close messages"
+                  className="h-8 w-8 rounded-full border border-[#b8925a]/45 bg-[#24160f] flex items-center justify-center text-[#e6c690] hover:text-white cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-3">
+              {notifications.length === 0 ? (
+                <div className="rounded-md border border-[#b8925a]/25 bg-[#22160f] p-6 text-center text-sm text-[#bba384]">
+                  No dispatches on the wire yet. Stir up chaos at the Dinner Table or across timelines and messages will start arriving here.
+                </div>
+              ) : (
+                notifications.map((n) => (
+                  <div
+                    key={n.id}
+                    className={`rounded-md border p-4 transition-colors ${
+                      n.isRead
+                        ? "border-[#b8925a]/20 bg-[#1e140e]/85 text-[#d4c0a4]"
+                        : "border-[#c79955]/60 bg-[#2a1b12] text-[#f7ebd4]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#d6a96a]">
+                        {n.category.replace(/_/g, " ")}
+                      </span>
+                      {!n.isRead && (
+                        <button
+                          type="button"
+                          onClick={() => onMarkOneRead?.(n.id)}
+                          className="font-mono text-[10px] text-[#e7c589] hover:underline cursor-pointer"
+                        >
+                          Mark read
+                        </button>
+                      )}
+                    </div>
+                    <div className="mt-1 font-serif text-base font-bold text-[#faf0dc]">
+                      {n.title}
+                    </div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#d9c5a8]">
+                      {n.body}
+                    </p>
+                    <div className="mt-3 flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!n.isRead) onMarkOneRead?.(n.id);
+                          openLinkedRoom(n.linkTarget || "other-lives");
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-serif font-semibold text-[#ebd09c] hover:text-white cursor-pointer"
+                      >
+                        {n.linkTarget === "cover-up"
+                          ? "Open Cover-Up Desk"
+                          : n.linkTarget === "anomaly-lab"
+                            ? "Go to Dinner Table"
+                            : "Inspect & Respond"}
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {onSendInboxReply && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const trimmed = replyDraft.trim();
+                  if (!trimmed) return;
+                  setReplyDraft("");
+                  onSendInboxReply(trimmed);
+                  setInboxOpen(false);
+                }}
+                className="p-4 border-t border-[#b8925a]/30 bg-[#140c08] flex items-center gap-2"
+              >
+                <input
+                  type="text"
+                  value={replyDraft}
+                  onChange={(e) => setReplyDraft(e.target.value)}
+                  placeholder="Send a wire to Watson..."
+                  className="flex-1 rounded border border-[#b8925a]/40 bg-[#22160f] px-3 py-2 text-xs text-[#f7ebd4] placeholder:text-[#9c8669] focus:outline-none focus:border-[#d8ad66]"
+                />
+                <button
+                  type="submit"
+                  disabled={!replyDraft.trim()}
+                  className="px-3 py-2 rounded bg-[#6b2622] hover:bg-[#82302b] text-[#fff4de] text-xs font-serif font-semibold disabled:opacity-40 inline-flex items-center gap-1 cursor-pointer"
+                >
+                  Send
+                  <Send className="h-3 w-3" />
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

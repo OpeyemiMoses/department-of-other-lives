@@ -283,13 +283,24 @@ export function OfficeView({
               <span className="h-1.5 w-10 rounded-full bg-[#3f250b]/60" />
             </div>
 
-            <div className="font-serif text-xl font-bold text-[#26190f] border-b border-[#7a5430]/35 pb-1.5 mb-3">
-              Active Investigations
+            <div className="flex items-center justify-between border-b border-[#7a5430]/35 pb-1.5 mb-3">
+              <div className="font-serif text-xl font-bold text-[#26190f]">
+                Active Investigations
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  onNavigate("investigations", "Opening All Investigations...")
+                }
+                className="font-mono text-[10px] font-bold text-dool-burgundy hover:underline"
+              >
+                ALL {cases.length > 0 ? cases.length : 3} →
+              </button>
             </div>
 
             <div className="space-y-2.5">
               {(cases.length > 0
-                ? cases
+                ? cases.slice(0, 3)
                 : [
                     { code: "CASE-001", title: "The Man Who Didn't Die", subjectCase: { progress: 15, status: "ACTIVE" } },
                     { code: "CASE-002", title: "The Missing Version", subjectCase: { progress: 10, status: "ACTIVE" } },

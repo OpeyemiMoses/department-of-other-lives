@@ -19,9 +19,17 @@ const ConvergenceRequestSchema = z.object({
     .max(16)
     .default([]),
   tableEvent: z
-    .enum(["carve_turkey", "bow_for_grace", "look_under_table", "accuse_fake"])
+    .enum([
+      "carve_turkey",
+      "bow_for_grace",
+      "look_under_table",
+      "accuse_fake",
+      "wildcard_chaos",
+      "custom_action",
+    ])
     .optional()
     .nullable(),
+  customAction: z.string().max(400).optional().nullable(),
   eventTarget: z.string().max(120).optional().nullable(),
   whisperTo: z
     .object({
@@ -103,6 +111,7 @@ export async function POST(req: Request) {
         participants,
         previousLines: parsed.data.previousLines,
         tableEvent: parsed.data.tableEvent ?? null,
+        customAction: parsed.data.customAction ?? null,
         eventTarget: parsed.data.eventTarget ?? null,
         whisperTo: parsed.data.whisperTo ?? null,
         bodySwap: parsed.data.bodySwap ?? null,

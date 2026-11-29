@@ -250,14 +250,14 @@ export function RealityBleedEngine({
         )}
       </AnimatePresence>
 
-      {/* QUIET BACKROOM ACTIVITY NOTICE */}
+      {/* QUIET BACKROOM ACTIVITY NOTICE - Positioned bottom-right away from Watson */}
       <AnimatePresence>
         {ghostToast && (
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8 }}
-            className="fixed bottom-5 left-4 lg:left-[268px] z-[95] max-w-sm rounded-md border border-[#b8925a]/45 bg-[#1c130d]/96 px-5 py-4 text-[#f5e7ce] shadow-xl"
+            initial={{ opacity: 0, x: 16 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 16 }}
+            className="fixed bottom-5 right-5 z-[95] max-w-sm rounded-md border border-[#b8925a]/45 bg-[#1c130d]/96 px-5 py-4 text-[#f5e7ce] shadow-xl"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">

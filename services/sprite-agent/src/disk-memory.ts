@@ -488,6 +488,8 @@ export function buildSpriteDiskContextForPrompt(subjectCode?: string): string {
       "signed_forms.log",
       "form_44b_ledger.log",
       "convergence_minutes.log",
+      "internal_affairs_case.txt",
+      "crime_ledger.log",
     ]);
     const planted = fs
       .readdirSync(dir)
@@ -510,4 +512,192 @@ export function buildSpriteDiskContextForPrompt(subjectCode?: string): string {
   } catch {
     return "";
   }
+}
+
+/* ========================================================================= */
+/* PERSISTENT REALITY CRIMES, TIME RIFTS & INTERNAL AFFAIRS MANHUNT STATE    */
+/* ========================================================================= */
+
+export interface ManhuntEvidence {
+  id: string;
+  title: string;
+  detail: string;
+  location: string;
+  heatWeight: number;
+  status: "ACTIVE" | "BURIED" | "TAMPERED" | "FRAMED";
+  createdAt: string;
+  coverUpNote?: string;
+}
+
+export interface WorldRiftRecord {
+  id: string;
+  actionType: "STEAL_LIFE" | "ELIMINATE_SELF" | "CUSTOM_PARADOX";
+  targetName: string;
+  targetReality: string;
+  headline: string;
+  narrative: string;
+  riftEffect: string;
+  createdAt: string;
+}
+
+export interface ManhuntState {
+  heat: number;
+  warrantIssued: boolean;
+  stolenLives: Array<{
+    name: string;
+    realityCode: string;
+    title: string;
+    stolenAt: string;
+  }>;
+  eliminatedSelves: Array<{
+    name: string;
+    realityCode: string;
+    eliminatedAt: string;
+  }>;
+  framedTargets: string[];
+  rifts: WorldRiftRecord[];
+  evidence: ManhuntEvidence[];
+  coverUpLog: Array<{
+    timestamp: string;
+    move: string;
+    outcome: string;
+    summary: string;
+  }>;
+}
+
+const DEFAULT_MANHUNT: ManhuntState = {
+  heat: 0,
+  warrantIssued: false,
+  stolenLives: [],
+  eliminatedSelves: [],
+  framedTargets: [],
+  rifts: [],
+  evidence: [],
+  coverUpLog: [],
+};
+
+export function readManhuntState(subjectCode: string): ManhuntState {
+  try {
+    const dir = getSubjectDir(subjectCode);
+    const file = path.join(dir, ".manhunt_state.json");
+    if (!fs.existsSync(file)) {
+      return {
+        ...DEFAULT_MANHUNT,
+        stolenLives: [],
+        eliminatedSelves: [],
+        framedTargets: [],
+        rifts: [],
+        evidence: [],
+        coverUpLog: [],
+      };
+    }
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as Partial<ManhuntState>;
+    return {
+      heat: typeof parsed.heat === "number" ? parsed.heat : 0,
+      warrantIssued: Boolean(parsed.warrantIssued),
+      stolenLives: Array.isArray(parsed.stolenLives) ? parsed.stolenLives : [],
+      eliminatedSelves: Array.isArray(parsed.eliminatedSelves) ? parsed.eliminatedSelves : [],
+      framedTargets: Array.isArray(parsed.framedTargets) ? parsed.framedTargets : [],
+      rifts: Array.isArray(parsed.rifts) ? parsed.rifts : [],
+      evidence: Array.isArray(parsed.evidence) ? parsed.evidence : [],
+      coverUpLog: Array.isArray(parsed.coverUpLog) ? parsed.coverUpLog : [],
+    };
+  } catch {
+    return {
+      ...DEFAULT_MANHUNT,
+      stolenLives: [],
+      eliminatedSelves: [],
+      framedTargets: [],
+      rifts: [],
+      evidence: [],
+      coverUpLog: [],
+    };
+  }
+}
+
+export function writeManhuntState(
+  subjectCode: string,
+  subjectName: string,
+  state: ManhuntState
+): ManhuntState {
+  const dir = getSubjectDir(subjectCode);
+  fs.mkdirSync(dir, { recursive: true });
+  const normalized: ManhuntState = {
+    ...state,
+    heat: Math.max(0, Math.min(100, Math.round(state.heat))),
+    warrantIssued: state.heat >= 100 || state.warrantIssued,
+  };
+  fs.writeFileSync(
+    path.join(dir, ".manhunt_state.json"),
+    JSON.stringify(normalized, null, 2),
+    "utf8"
+  );
+
+  // Mirror human-readable Internal Affairs case file right into the Sprite Backroom Files!
+  const activeEv = normalized.evidence.filter((e) => e.status === "ACTIVE");
+  const buriedEv = normalized.evidence.filter((e) => e.status !== "ACTIVE");
+  const lines = [
+    `D.O.O.L. INTERNAL AFFAIRS: ACTIVE SUSPECT DOSSIER`,
+    `PRIME SUSPECT: ${subjectName} (${subjectCode})`,
+    `SUSPICION HEAT: ${normalized.heat}% | WARRANT ISSUED: ${normalized.warrantIssued ? "YES (CONTAINMENT ACTIVE)" : "PENDING"}`,
+    `STOLEN IDENTITIES: ${normalized.stolenLives.map((s) => `${s.name} (${s.realityCode})`).join(", ") || "None"}`,
+    `ELIMINATED ALTERNATE SELVES: ${normalized.eliminatedSelves.map((s) => `${s.name} (${s.realityCode})`).join(", ") || "None"}`,
+    `FRAMED SCAPEGOATS: ${normalized.framedTargets.join(", ") || "None"}`,
+    ``,
+    `ACTIVE INCRIMINATING EVIDENCE (${activeEv.length}):`,
+    ...(activeEv.length > 0
+      ? activeEv.map((e) => `- [${e.id}] ${e.title} (${e.location}): ${e.detail}`)
+      : ["- None currently exposed."]),
+    ``,
+    `BURIED / TAMPERED / REDIRECTED EVIDENCE (${buriedEv.length}):`,
+    ...(buriedEv.length > 0
+      ? buriedEv.map((e) => `- [${e.status}] ${e.title}: ${e.coverUpNote || "Altered"}`)
+      : ["- None."]),
+  ];
+  fs.writeFileSync(
+    path.join(dir, "internal_affairs_case.txt"),
+    lines.join("\n"),
+    "utf8"
+  );
+
+  return normalized;
+}
+
+export function buildWorldCrimeContext(subjectCode?: string): string {
+  if (!subjectCode) return "";
+  const state = readManhuntState(subjectCode);
+  if (
+    state.heat <= 0 &&
+    state.rifts.length === 0 &&
+    state.eliminatedSelves.length === 0 &&
+    state.stolenLives.length === 0
+  ) {
+    return "";
+  }
+  const bits: string[] = [];
+  bits.push(`INTERNAL AFFAIRS SUSPICION HEAT ON PLAYER: ${state.heat}%${state.warrantIssued ? " (ARREST WARRANT ACTIVE!)" : ""}`);
+  if (state.eliminatedSelves.length > 0) {
+    bits.push(
+      `ALTERNATE SELVES MURDERED/ERASED BY PLAYER: ${state.eliminatedSelves.map((e) => `${e.name} (${e.realityCode})`).join(", ")}`
+    );
+  }
+  if (state.stolenLives.length > 0) {
+    bits.push(
+      `LIVES STOLEN BY PLAYER: ${state.stolenLives.map((s) => `${s.name} (${s.realityCode}: ${s.title})`).join(", ")}`
+    );
+  }
+  if (state.framedTargets.length > 0) {
+    bits.push(`PEOPLE PLAYER TRIED TO FRAME: ${state.framedTargets.join(", ")}`);
+  }
+  const activeEv = state.evidence.filter((e) => e.status === "ACTIVE").slice(-3);
+  if (activeEv.length > 0) {
+    bits.push(
+      `UNBURIED EVIDENCE AGAINST PLAYER: ${activeEv.map((e) => e.title).join(" | ")}`
+    );
+  }
+  if (state.rifts.length > 0) {
+    const latest = state.rifts[0];
+    bits.push(`LATEST REALITY RIFT: ${latest.headline} (${latest.riftEffect})`);
+  }
+  return bits.join("\n");
 }

@@ -96,13 +96,17 @@ interface OtherLivesViewProps {
   onMinimizeWatson?: () => void;
   onAwardShard?: (sourceId: string, label: string) => void;
   onTriggerReversePrune?: (callerName: string) => void;
-  onOpenAnomalyTab?: (subTab: "convergence" | "pull" | "disk" | "voicemails" | "splice") => void;
+  onOpenAnomalyTab?: (
+    subTab: "convergence" | "rifts" | "pull" | "disk" | "voicemails" | "splice"
+  ) => void;
+  onManhuntUpdated?: (heat: number, watsonReaction?: string) => void;
 }
 
 const STATUS_PILL_STYLE: Record<string, string> = {
   ACTIVE: "bg-emerald-700 text-white",
   MISSING: "bg-[#b32d2a] text-white",
-  DECEASED: "bg-stone-700 text-stone-100",
+  DECEASED: "bg-stone-800 text-stone-200",
+  USURPED: "bg-[#7c4c1b] text-[#fff3da]",
   UNREACHABLE: "bg-[#2e5d82] text-white",
   CLASSIFIED: "bg-[#692f5c] text-white",
 };
@@ -121,8 +125,15 @@ export function OtherLivesView({
   onAwardShard,
   onTriggerReversePrune,
   onOpenAnomalyTab,
+  onManhuntUpdated,
 }: OtherLivesViewProps) {
   const { triggerTransition } = useSceneTransition();
+  const [crimeBusy, setCrimeBusy] = useState(false);
+  const [crimeBanner, setCrimeBanner] = useState<{
+    headline: string;
+    narrative: string;
+    riftEffect: string;
+  } | null>(null);
   const [alternates, setAlternates] = useState<AlternateLifeItem[]>([]);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [messages, setMessages] = useState<ChatMsg[]>([]);
@@ -485,10 +496,119 @@ export function OtherLivesView({
                   )}
                 </div>
               )}
+              {selected.status !== "DECEASED" && (
+                <div className="pt-3 border-t border-[#b58443]/30 space-y-2">
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-[#d8ad64]">
+                    Forbidden Timeline Moves
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={crimeBusy}
+                      onClick={async () => {
+                        setCrimeBusy(true);
+                        setCrimeBanner(null);
+                        doolAudio.playStampThud();
+                        try {
+                          const res = await fetch("/api/world/manhunt", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              mode: "CRIME",
+                              actionType: "STEAL_LIFE",
+                              alternateLifeId: selected.id,
+                            }),
+                          });
+                          const data = await res.json();
+                          if (res.ok && data.proposal) {
+                            setCrimeBanner({
+                              headline: data.proposal.headline,
+                              narrative: data.proposal.narrative,
+                              riftEffect: data.proposal.riftEffect,
+                            });
+                            setAlternates((prev) =>
+                              prev.map((a) =>
+                                a.id === selected.id ? { ...a, status: "USURPED" } : a
+                              )
+                            );
+                            onManhuntUpdated?.(
+                              data.proposal.manhunt?.heat || 26,
+                              data.proposal.watsonReaction
+                            );
+                          }
+                        } finally {
+                          setCrimeBusy(false);
+                        }
+                      }}
+                      className="px-2.5 py-2 rounded bg-[#3a2416] hover:bg-[#4e311d] border border-[#c99752]/55 text-[#f7ebd4] font-serif text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                    >
+                      {crimeBusy ? "Working..." : "Steal Their Life"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={crimeBusy}
+                      onClick={async () => {
+                        setCrimeBusy(true);
+                        setCrimeBanner(null);
+                        doolAudio.playStampThud();
+                        try {
+                          const res = await fetch("/api/world/manhunt", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              mode: "CRIME",
+                              actionType: "ELIMINATE_SELF",
+                              alternateLifeId: selected.id,
+                            }),
+                          });
+                          const data = await res.json();
+                          if (res.ok && data.proposal) {
+                            setCrimeBanner({
+                              headline: data.proposal.headline,
+                              narrative: data.proposal.narrative,
+                              riftEffect: data.proposal.riftEffect,
+                            });
+                            setAlternates((prev) =>
+                              prev.map((a) =>
+                                a.id === selected.id ? { ...a, status: "DECEASED" } : a
+                              )
+                            );
+                            onManhuntUpdated?.(
+                              data.proposal.manhunt?.heat || 34,
+                              data.proposal.watsonReaction
+                            );
+                          }
+                        } finally {
+                          setCrimeBusy(false);
+                        }
+                      }}
+                      className="px-2.5 py-2 rounded bg-[#3d1514] hover:bg-[#571d1b] border border-[#b8544d]/65 text-[#fce4df] font-serif text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                    >
+                      {crimeBusy ? "Working..." : "Eliminate Self"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {crimeBanner && (
+                <div className="p-3 rounded-md bg-[#2b1412] border border-[#c46b5d]/65 space-y-1.5 text-xs">
+                  <div className="font-serif font-bold text-[#fce4df]">
+                    {crimeBanner.headline}
+                  </div>
+                  <p className="text-[#dfc8be] leading-relaxed">
+                    {crimeBanner.narrative}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onOpenAnomalyTab?.("rifts")}
+                    className="mt-1 font-mono text-[10px] uppercase tracking-wider text-[#f3ca82] hover:underline cursor-pointer"
+                  >
+                    Open Cover-Up Desk to Bury Evidence →
+                  </button>
+                </div>
+              )}
             </div>
           </div>
-
-          {/* RIGHT: LIVE INTERROGATION ROOM WITH PRESENT EVIDENCE BUTTON! */}
           <div className="wood-panel rounded-2xl flex flex-col min-h-[580px] overflow-hidden">
             <div className="px-5 py-3.5 border-b border-[#b58443]/40 bg-gradient-to-r from-[#3a2315] to-[#23140c] flex flex-wrap items-center justify-between gap-2">
               <div>

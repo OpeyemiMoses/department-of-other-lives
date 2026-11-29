@@ -3,6 +3,7 @@ import { getConnectorStatus } from "./connector.js";
 import {
   getSpriteHostTelemetry,
   listSubjectDiskFiles,
+  readManhuntState,
   readSubjectDiskFile,
   recordFormAuditOnDisk,
   writeSubjectDiskFile,
@@ -11,7 +12,9 @@ import {
   runCharacterRespond,
   runContinuityCheck,
   runConvergenceRound,
+  runCoverUpMove,
   runPullRealitySelf,
+  runRealityCrime,
   runRegistrar,
   runSpliceChimera,
   runVoicemailScript,
@@ -22,9 +25,12 @@ import {
   CharacterChatInputSchema,
   ContinuityCheckInputSchema,
   ConvergenceInputSchema,
+  CoverUpInputSchema,
   FormAuditInputSchema,
+  ManhuntReadInputSchema,
   ProactiveWatsonInputSchema,
   PullRealityInputSchema,
+  RealityCrimeInputSchema,
   RegistrarInputSchema,
   SpliceInputSchema,
   SpriteDiskListInputSchema,
@@ -95,6 +101,8 @@ const server = http.createServer(async (req, res) => {
         "PULL_REALITY_SELF",
         "TIMELINE_SPLICER",
         "VOICEMAIL_INTERCEPT",
+        "REALITY_CRIME_ENGINE",
+        "COVER_UP_ENGINE",
       ],
       hostTelemetry: getSpriteHostTelemetry(),
       timestamp: new Date().toISOString(),
@@ -225,6 +233,33 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/v1/voicemail/generate") {
       const parsed = VoicemailInputSchema.parse(body);
       const result = await runVoicemailScript(parsed);
+      return sendJson(res, 200, { ok: true, ...result });
+    }
+
+    if (url.pathname === "/v1/world/manhunt") {
+      const parsed = ManhuntReadInputSchema.parse(body);
+      const state = readManhuntState(parsed.subjectCode);
+      return sendJson(res, 200, {
+        ok: true,
+        proposal: state,
+        meta: {
+          module: "REALITY_CRIME_ENGINE",
+          usedConnector: false,
+          provider: "fly-sprite-linux-fs",
+          model: "manhunt-ledger",
+        },
+      });
+    }
+
+    if (url.pathname === "/v1/world/crime-event") {
+      const parsed = RealityCrimeInputSchema.parse(body);
+      const result = await runRealityCrime(parsed);
+      return sendJson(res, 200, { ok: true, ...result });
+    }
+
+    if (url.pathname === "/v1/world/cover-up") {
+      const parsed = CoverUpInputSchema.parse(body);
+      const result = await runCoverUpMove(parsed);
       return sendJson(res, 200, { ok: true, ...result });
     }
 

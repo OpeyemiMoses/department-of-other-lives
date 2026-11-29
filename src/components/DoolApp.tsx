@@ -161,6 +161,18 @@ function DoolExperienceInner() {
   const [worldEvents, setWorldEvents] = useState<
     Array<{ id: string; title: string; summary: string; realityCode?: string | null }>
   >([]);
+  const [suspicionHeat, setSuspicionHeat] = useState<number>(0);
+
+  const refreshNotifications = useCallback(async () => {
+    try {
+      const notifRes = await fetch("/api/notifications", { cache: "no-store" });
+      const notifData = await notifRes.json().catch(() => ({}));
+      if (notifData.notifications) setNotifications(notifData.notifications);
+      if (notifData.worldEvents) setWorldEvents(notifData.worldEvents);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const loadDepartmentSession = useCallback(async (isFirstArrival = false) => {
     const [meRes, watsonRes, notifRes] = await Promise.all([
@@ -193,6 +205,16 @@ function DoolExperienceInner() {
     const notifData = await notifRes.json().catch(() => ({}));
     if (notifData.notifications) setNotifications(notifData.notifications);
     if (notifData.worldEvents) setWorldEvents(notifData.worldEvents);
+
+    // Load persisted Internal Affairs suspicion heat if any
+    fetch("/api/world/manhunt", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.manhunt && typeof d.manhunt.heat === "number") {
+          setSuspicionHeat(d.manhunt.heat);
+        }
+      })
+      .catch(() => {});
 
     setPhase("department");
 
@@ -355,6 +377,17 @@ function DoolExperienceInner() {
     setPhase("book_scene");
   };
 
+  const markOneNotificationRead = async (id: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
+    );
+    await fetch("/api/notifications", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    }).catch(() => {});
+  };
+
   const markNotificationsRead = async () => {
     await fetch("/api/notifications", {
       method: "PATCH",
@@ -363,6 +396,27 @@ function DoolExperienceInner() {
     });
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
   };
+
+  const handleManhuntUpdated = useCallback(
+    (heat: number, watsonReaction?: string) => {
+      setSuspicionHeat(heat);
+      refreshNotifications();
+      if (watsonReaction) {
+        setWatsonMessages((prev) => [
+          ...prev,
+          {
+            id: `watson-crime-${Date.now()}`,
+            sender: "WATSON",
+            content: watsonReaction,
+            expression: heat >= 60 ? "shocked" : "nervous",
+            createdAt: new Date().toISOString(),
+          },
+        ]);
+        setWatsonExpression(heat >= 60 ? "shocked" : "nervous");
+      }
+    },
+    [refreshNotifications]
+  );
 
   if (phase === "booting") {
     return (
@@ -415,6 +469,18 @@ function DoolExperienceInner() {
         subjectCode={me.subject.subjectCode}
         subjectName={me.subject.displayName}
         unreadCount={notifications.filter((n) => !n.isRead).length}
+        notifications={notifications}
+        onMarkOneRead={markOneNotificationRead}
+        onMarkAllRead={markNotificationsRead}
+        onSendInboxReply={(msg) => {
+          setBubbleOpen(true);
+          sendWatsonMessage(msg);
+        }}
+        suspicionHeat={suspicionHeat}
+        onOpenCoverUp={() => {
+          setAnomalySubTab("rifts");
+          navigateSection("anomaly-lab", "Opening Cover-Up & Rifts Desk...");
+        }}
         clock={me.clock}
         sprite={me.sprite}
         muted={muted}
@@ -472,9 +538,10 @@ function DoolExperienceInner() {
           onMinimizeWatson={() => setBubbleOpen(false)}
           onAwardShard={awardShard}
           onTriggerReversePrune={triggerReversePrune}
+          onManhuntUpdated={handleManhuntUpdated}
           onOpenAnomalyTab={(tab) => {
             setAnomalySubTab(tab);
-            navigateSection("anomaly-lab", "Entering Unsanctioned Wing...");
+            navigateSection("anomaly-lab", "Opening the Gathering Room...");
           }}
         />
       )}
@@ -489,6 +556,7 @@ function DoolExperienceInner() {
           onTriggerFormAudit={(idx) => setForcedFormIdx(idx)}
           onTriggerReversePrune={triggerReversePrune}
           onAwardShard={awardShard}
+          onManhuntUpdated={handleManhuntUpdated}
           onJumpToOtherLives={() =>
             navigateSection("other-lives", "Opening Alternate Lives Gallery...")
           }

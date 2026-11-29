@@ -28,7 +28,60 @@ import {
 } from "@/lib/voicemail-audio";
 import { doolAudio } from "@/lib/audio";
 
-export type AnomalySubTab = "convergence" | "pull" | "disk" | "voicemails" | "splice";
+export type AnomalySubTab =
+  | "convergence"
+  | "rifts"
+  | "pull"
+  | "disk"
+  | "voicemails"
+  | "splice";
+
+interface ManhuntEvidenceItem {
+  id: string;
+  title: string;
+  detail: string;
+  location: string;
+  heatWeight: number;
+  status: "ACTIVE" | "BURIED" | "TAMPERED" | "FRAMED";
+  createdAt: string;
+  coverUpNote?: string;
+}
+
+interface WorldRiftItem {
+  id: string;
+  actionType: "STEAL_LIFE" | "ELIMINATE_SELF" | "CUSTOM_PARADOX";
+  targetName: string;
+  targetReality: string;
+  headline: string;
+  narrative: string;
+  riftEffect: string;
+  createdAt: string;
+}
+
+interface ManhuntStateData {
+  heat: number;
+  warrantIssued: boolean;
+  stolenLives: Array<{
+    name: string;
+    realityCode: string;
+    title: string;
+    stolenAt: string;
+  }>;
+  eliminatedSelves: Array<{
+    name: string;
+    realityCode: string;
+    eliminatedAt: string;
+  }>;
+  framedTargets: string[];
+  rifts: WorldRiftItem[];
+  evidence: ManhuntEvidenceItem[];
+  coverUpLog: Array<{
+    timestamp: string;
+    move: string;
+    outcome: string;
+    summary: string;
+  }>;
+}
 
 interface AlternateItem {
   id: string;
@@ -106,6 +159,7 @@ interface AnomalyLabViewProps {
   onTriggerReversePrune: (callerName: string) => void;
   onAwardShard?: (sourceId: string, label: string) => void;
   onJumpToOtherLives?: () => void;
+  onManhuntUpdated?: (heat: number, watsonReaction?: string) => void;
 }
 
 const ALT_FALLBACK_VARIANTS: PortraitVariant[] = [
@@ -168,6 +222,7 @@ export function AnomalyLabView({
   onTriggerReversePrune,
   onAwardShard,
   onJumpToOtherLives,
+  onManhuntUpdated,
 }: AnomalyLabViewProps) {
   const [subTab, setSubTab] = useState<AnomalySubTab>(initialSubTab);
   const [alternates, setAlternates] = useState<AlternateItem[]>([]);
@@ -177,6 +232,40 @@ export function AnomalyLabView({
   // 1. Thanksgiving Dinner Table State
   const [inviteUncle, setInviteUncle] = useState(true);
   const [topicDraft, setTopicDraft] = useState("");
+  const [customTableActionOpen, setCustomTableActionOpen] = useState(false);
+  const [customTableActionDraft, setCustomTableActionDraft] = useState("");
+
+  // 1b. Reality Crimes, Rifts & Cover-Up Manhunt State
+  const [manhunt, setManhunt] = useState<ManhuntStateData>({
+    heat: 0,
+    warrantIssued: false,
+    stolenLives: [],
+    eliminatedSelves: [],
+    framedTargets: [],
+    rifts: [],
+    evidence: [],
+    coverUpLog: [],
+  });
+  const [crimeTargetId, setCrimeTargetId] = useState<string>("");
+  const [customParadoxDraft, setCustomParadoxDraft] = useState("");
+  const [crimeLoading, setCrimeLoading] = useState(false);
+  const [crimeOutcome, setCrimeOutcome] = useState<{
+    headline: string;
+    narrative: string;
+    riftEffect: string;
+    victimLastWords: string;
+    watsonReaction: string;
+  } | null>(null);
+  const [coverUpLoadingId, setCoverUpLoadingId] = useState<string | null>(null);
+  const [frameTarget, setFrameTarget] = useState<string>("Uncle Barnaby");
+  const [customCoverUpDraft, setCustomCoverUpDraft] = useState("");
+  const [coverUpOutcome, setCoverUpOutcome] = useState<{
+    outcome: string;
+    heatDelta: number;
+    storyResult: string;
+    watsonReaction: string;
+  } | null>(null);
+  const [riftError, setRiftError] = useState<string | null>(null);
   const [messages, setMessages] = useState<DinnerMessage[]>([]);
   const [typingGuest, setTypingGuest] = useState<string | null>(null);
   const [watsonWhisper, setWatsonWhisper] = useState<string>(
@@ -282,10 +371,124 @@ export function AnomalyLabView({
     }
   }, []);
 
+  const loadManhunt = useCallback(async () => {
+    try {
+      const res = await fetch("/api/world/manhunt", { cache: "no-store" });
+      const data = await res.json();
+      if (res.ok && data.manhunt) {
+        setManhunt(data.manhunt);
+        onManhuntUpdated?.(data.manhunt.heat || 0);
+      }
+    } catch {
+      // non-fatal
+    }
+  }, [onManhuntUpdated]);
+
   useEffect(() => {
     loadAlternates();
     loadSpriteDisk();
-  }, [loadAlternates, loadSpriteDisk]);
+    loadManhunt();
+  }, [loadAlternates, loadSpriteDisk, loadManhunt]);
+
+  useEffect(() => {
+    if (!crimeTargetId && alternates.length > 0) {
+      const alive = alternates.find((a) => a.status !== "DECEASED") || alternates[0];
+      if (alive) setCrimeTargetId(alive.id);
+    }
+  }, [alternates, crimeTargetId]);
+
+  const executeRealityCrime = async (
+    actionType: "STEAL_LIFE" | "ELIMINATE_SELF" | "CUSTOM_PARADOX"
+  ) => {
+    if (crimeLoading) return;
+    if (actionType === "CUSTOM_PARADOX" && !customParadoxDraft.trim()) return;
+    setRiftError(null);
+    setCrimeLoading(true);
+    doolAudio.playStampThud();
+    try {
+      const res = await fetch("/api/world/manhunt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "CRIME",
+          actionType,
+          alternateLifeId: crimeTargetId || null,
+          customDescription:
+            actionType === "CUSTOM_PARADOX" ? customParadoxDraft.trim() : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.proposal) {
+        setRiftError(data.error || "Could not alter reality right now.");
+        return;
+      }
+      if (actionType === "CUSTOM_PARADOX") setCustomParadoxDraft("");
+      setCrimeOutcome({
+        headline: data.proposal.headline,
+        narrative: data.proposal.narrative,
+        riftEffect: data.proposal.riftEffect,
+        victimLastWords: data.proposal.victimLastWords,
+        watsonReaction: data.proposal.watsonReaction,
+      });
+      if (data.proposal.manhunt) {
+        setManhunt(data.proposal.manhunt);
+        onManhuntUpdated?.(
+          data.proposal.manhunt.heat || 0,
+          data.proposal.watsonReaction
+        );
+      }
+      loadAlternates();
+      loadSpriteDisk();
+    } finally {
+      setCrimeLoading(false);
+    }
+  };
+
+  const executeCoverUp = async (
+    moveType: "BURY" | "TAMPER" | "FRAME" | "CUSTOM",
+    evidenceId?: string | null
+  ) => {
+    if (coverUpLoadingId) return;
+    if (moveType === "CUSTOM" && !customCoverUpDraft.trim()) return;
+    setRiftError(null);
+    setCoverUpLoadingId(evidenceId || moveType);
+    doolAudio.playPageTurn();
+    try {
+      const res = await fetch("/api/world/manhunt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "COVER_UP",
+          evidenceId: evidenceId || null,
+          moveType,
+          frameTargetName: moveType === "FRAME" ? frameTarget : null,
+          customScheme: moveType === "CUSTOM" ? customCoverUpDraft.trim() : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.proposal) {
+        setRiftError(data.error || "Cover-up attempt failed.");
+        return;
+      }
+      if (moveType === "CUSTOM") setCustomCoverUpDraft("");
+      setCoverUpOutcome({
+        outcome: data.proposal.outcome,
+        heatDelta: data.proposal.heatDelta,
+        storyResult: data.proposal.storyResult,
+        watsonReaction: data.proposal.watsonReaction,
+      });
+      if (data.proposal.manhunt) {
+        setManhunt(data.proposal.manhunt);
+        onManhuntUpdated?.(
+          data.proposal.manhunt.heat || 0,
+          data.proposal.watsonReaction
+        );
+      }
+      loadSpriteDisk();
+    } finally {
+      setCoverUpLoadingId(null);
+    }
+  };
 
   const toggleSeat = (id: string) => {
     doolAudio.playKeySnap();
@@ -302,7 +505,14 @@ export function AnomalyLabView({
   const sendDinnerMessage = async (
     rawText: string,
     opts?: {
-      tableEvent?: "carve_turkey" | "bow_for_grace" | "look_under_table" | "accuse_fake";
+      tableEvent?:
+        | "carve_turkey"
+        | "bow_for_grace"
+        | "look_under_table"
+        | "accuse_fake"
+        | "wildcard_chaos"
+        | "custom_action";
+      customAction?: string;
       eventTarget?: string;
       overrideBodySwap?: { guestA: string; guestB: string } | null;
     }
@@ -361,6 +571,7 @@ export function AnomalyLabView({
               text: m.text,
             })),
           tableEvent: opts?.tableEvent ?? null,
+          customAction: opts?.customAction ?? null,
           eventTarget: opts?.eventTarget ?? null,
           whisperTo: whisperGuest
             ? { name: whisperGuest.name, realityCode: whisperGuest.realityCode }
@@ -810,6 +1021,13 @@ export function AnomalyLabView({
           {(
             [
               { id: "convergence", label: "Thanksgiving Table" },
+              {
+                id: "rifts",
+                label:
+                  manhunt.heat > 0
+                    ? `Cover-Up & Rifts (${manhunt.heat}% Heat)`
+                    : "Cover-Up & Rifts",
+              },
               { id: "pull", label: "Pull From 20 Realities" },
               { id: "disk", label: "Backroom Files" },
               { id: "voicemails", label: "Voicemails" },
@@ -1228,7 +1446,75 @@ export function AnomalyLabView({
                 >
                   Accuse a Fake
                 </button>
+                <button
+                  type="button"
+                  disabled={tableLoading || Boolean(typingGuest) || loadingAlts}
+                  onClick={() =>
+                    sendDinnerMessage(
+                      "Something completely unexpected just ruptured reality right in the middle of dinner.",
+                      { tableEvent: "wildcard_chaos" }
+                    )
+                  }
+                  className="px-3 py-1.5 rounded-md bg-[#341c17] hover:bg-[#4b231d] border border-[#c99752]/50 text-xs font-serif text-[#f7e7cc] disabled:opacity-40 cursor-pointer"
+                >
+                  Surprise Chaos
+                </button>
+                <button
+                  type="button"
+                  disabled={tableLoading || Boolean(typingGuest) || loadingAlts}
+                  onClick={() => setCustomTableActionOpen((v) => !v)}
+                  className={`px-3 py-1.5 rounded-md border text-xs font-serif disabled:opacity-40 cursor-pointer ${
+                    customTableActionOpen
+                      ? "bg-[#402819] border-[#d8ad64] text-[#fff3da]"
+                      : "bg-[#241912] hover:bg-[#332318] border-[#b8925a]/35 text-[#ebd8ba]"
+                  }`}
+                >
+                  Do Anything
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    doolAudio.playKeySnap();
+                    setSubTab("rifts");
+                  }}
+                  className="px-3 py-1.5 rounded-md bg-[#2a1312] hover:bg-[#441b19] border border-[#a84942]/60 text-xs font-serif text-[#f5ccc6] cursor-pointer"
+                >
+                  Steal a Life / Cover-Up
+                </button>
               </div>
+
+              {/* Endless Free-Form Table Action Input */}
+              {customTableActionOpen && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const act = customTableActionDraft.trim();
+                    if (!act) return;
+                    setCustomTableActionDraft("");
+                    setCustomTableActionOpen(false);
+                    sendDinnerMessage(act, {
+                      tableEvent: "custom_action",
+                      customAction: act,
+                    });
+                  }}
+                  className="rounded-md bg-[#21150f] border border-[#b8925a]/40 p-3 flex flex-wrap sm:flex-nowrap items-center gap-2"
+                >
+                  <input
+                    type="text"
+                    value={customTableActionDraft}
+                    onChange={(e) => setCustomTableActionDraft(e.target.value)}
+                    placeholder="Type literally anything you do at the table (e.g. flip the table, swap plates with the horse, confess a murder)..."
+                    className="flex-1 min-w-[200px] rounded bg-[#160f0b] border border-[#b8925a]/35 px-3 py-2 text-xs text-[#f7ebd4] placeholder:text-[#8c7860] focus:outline-none focus:border-[#d8ad64]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!customTableActionDraft.trim() || tableLoading}
+                    className="px-3.5 py-2 rounded bg-[#6b2622] hover:bg-[#822f2a] text-[#fff4de] text-xs font-serif font-semibold disabled:opacity-40 cursor-pointer"
+                  >
+                    Do It
+                  </button>
+                </form>
+              )}
 
               {/* Clean Inline Accusation Guest Picker */}
               {accusePickerOpen && (
@@ -1301,6 +1587,387 @@ export function AnomalyLabView({
                   <Send className="h-3.5 w-3.5" />
                 </button>
               </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* TAB 1B: REALITY CRIMES, TIME RIFTS & INTERNAL AFFAIRS COVER-UP       */}
+      {/* ==================================================================== */}
+      {subTab === "rifts" && (
+        <div className="space-y-6">
+          {/* Suspicion Heat & Manhunt Status Bar */}
+          <div className="rounded-lg bg-[#1c130d]/95 border border-[#b8925a]/40 p-6 space-y-4 shadow-lg">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="font-serif text-xl font-bold text-[#f7ebd4]">
+                  Reality Crimes, Time Rifts &amp; Cover-Up Desk
+                </h2>
+                <p className="mt-1 text-sm text-[#c7b398] leading-relaxed">
+                  Steal another version&apos;s life, eliminate a rival self, or invent any timeline paradox. Every act fractures reality and puts D.O.O.L. Internal Affairs on your trail until you bury the evidence.
+                </p>
+              </div>
+              <div className="text-right font-mono">
+                <div className="text-[10px] uppercase tracking-[0.18em] text-[#c7a169]">
+                  Internal Affairs Suspicion
+                </div>
+                <div
+                  className={`text-2xl font-bold ${
+                    manhunt.heat >= 70
+                      ? "text-[#e57c73]"
+                      : manhunt.heat >= 30
+                        ? "text-[#e3b971]"
+                        : "text-[#d5c3a7]"
+                  }`}
+                >
+                  {manhunt.heat}%
+                </div>
+              </div>
+            </div>
+
+            <div className="h-2.5 w-full rounded bg-[#120b07] border border-[#b8925a]/30 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-[#8f6734] via-[#b84b3e] to-[#961e1c] transition-all duration-500"
+                style={{ width: `${Math.min(100, manhunt.heat)}%` }}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 text-xs font-mono">
+              <div className="rounded bg-[#150e0a] border border-[#b8925a]/25 px-3 py-2.5">
+                <div className="text-[#9e896e] uppercase text-[10px]">Status</div>
+                <div className="mt-0.5 text-[#f5e7ce] font-semibold">
+                  {manhunt.warrantIssued
+                    ? "Warrant Active"
+                    : manhunt.heat >= 30
+                      ? "Under Investigation"
+                      : "Clean Cover"}
+                </div>
+              </div>
+              <div className="rounded bg-[#150e0a] border border-[#b8925a]/25 px-3 py-2.5">
+                <div className="text-[#9e896e] uppercase text-[10px]">Lives Stolen</div>
+                <div className="mt-0.5 text-[#f5e7ce] font-semibold">
+                  {manhunt.stolenLives.length}
+                </div>
+              </div>
+              <div className="rounded bg-[#150e0a] border border-[#b8925a]/25 px-3 py-2.5">
+                <div className="text-[#9e896e] uppercase text-[10px]">Selves Eliminated</div>
+                <div className="mt-0.5 text-[#f5e7ce] font-semibold">
+                  {manhunt.eliminatedSelves.length}
+                </div>
+              </div>
+              <div className="rounded bg-[#150e0a] border border-[#b8925a]/25 px-3 py-2.5">
+                <div className="text-[#9e896e] uppercase text-[10px]">Unburied Clues</div>
+                <div className="mt-0.5 text-[#f5e7ce] font-semibold">
+                  {manhunt.evidence.filter((e) => e.status === "ACTIVE").length}
+                </div>
+              </div>
+            </div>
+
+            {riftError && (
+              <div className="rounded border border-[#b34942] bg-[#361412] px-4 py-2.5 text-xs text-[#f6cbc5]">
+                {riftError}
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            {/* LEFT: ALTER REALITY (STEAL LIFE / MURDER SELF / CUSTOM PARADOX) */}
+            <div className="rounded-lg bg-[#1c130d]/95 border border-[#b8925a]/35 p-6 space-y-5 shadow-lg">
+              <div>
+                <h3 className="font-serif text-lg font-bold text-[#f7ebd4]">
+                  Commit a Reality-Altering Act
+                </h3>
+                <p className="mt-1 text-xs text-[#b59f82] leading-relaxed">
+                  Pick any alternate self below. Stealing their life or eliminating them permanently alters their record, ripples into the Dinner Table, and triggers an Internal Affairs manhunt on you.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <label className="block font-mono text-[10px] uppercase tracking-[0.16em] text-[#c7a169]">
+                  Target Alternate Self
+                </label>
+                <select
+                  value={crimeTargetId}
+                  onChange={(e) => setCrimeTargetId(e.target.value)}
+                  className="w-full rounded-md bg-[#140d09] border border-[#b8925a]/45 px-3.5 py-2.5 text-sm text-[#f7ebd4] focus:outline-none focus:border-[#d8ad64]"
+                >
+                  {alternates.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.realityCode}: {a.name} ({a.status})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  disabled={crimeLoading || !crimeTargetId}
+                  onClick={() => executeRealityCrime("STEAL_LIFE")}
+                  className="px-4 py-3 rounded-md bg-[#3c2718] hover:bg-[#4e331f] border border-[#cfa258]/60 text-left transition-colors disabled:opacity-40 cursor-pointer"
+                >
+                  <div className="font-serif text-sm font-bold text-[#f7ebd4]">
+                    Steal Their Life
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[#cbb698]">
+                    Hijack their timeline, job, and identity. Tears a time rift.
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  disabled={crimeLoading || !crimeTargetId}
+                  onClick={() => executeRealityCrime("ELIMINATE_SELF")}
+                  className="px-4 py-3 rounded-md bg-[#3d1514] hover:bg-[#571d1b] border border-[#b8544d]/70 text-left transition-colors disabled:opacity-40 cursor-pointer"
+                >
+                  <div className="font-serif text-sm font-bold text-[#fce4df]">
+                    Eliminate Alternate Self
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[#e0b2ac]">
+                    Permanently erase them. Ripples across realities and opens a murder inquiry on you.
+                  </div>
+                </button>
+              </div>
+
+              {/* Endless Custom Paradox Box */}
+              <div className="pt-4 border-t border-[#b8925a]/25 space-y-2.5">
+                <label className="block font-mono text-[10px] uppercase tracking-[0.16em] text-[#c7a169]">
+                  Or Invent Any Custom Paradox / Crime
+                </label>
+                <div className="flex flex-wrap sm:flex-nowrap gap-2">
+                  <input
+                    type="text"
+                    value={customParadoxDraft}
+                    onChange={(e) => setCustomParadoxDraft(e.target.value)}
+                    disabled={crimeLoading}
+                    placeholder="e.g. Swap R02's wedding with a horse race, erase Tuesday from R09..."
+                    className="flex-1 min-w-[180px] rounded-md bg-[#140d09] border border-[#b8925a]/45 px-3.5 py-2.5 text-sm text-[#f7ebd4] placeholder:text-[#8c7860] focus:outline-none focus:border-[#d8ad64]"
+                  />
+                  <button
+                    type="button"
+                    disabled={crimeLoading || !customParadoxDraft.trim()}
+                    onClick={() => executeRealityCrime("CUSTOM_PARADOX")}
+                    className="px-4 py-2.5 rounded-md bg-[#5e221e] hover:bg-[#772b26] border border-[#c99752]/55 text-xs font-serif font-semibold text-[#fff3de] disabled:opacity-40 cursor-pointer shrink-0"
+                  >
+                    {crimeLoading ? "Fracturing..." : "Cause Rift"}
+                  </button>
+                </div>
+              </div>
+
+              {crimeOutcome && (
+                <div className="rounded-md bg-[#241610] border border-[#c77c66]/55 p-4 space-y-2.5">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#e29788]">
+                    Time Rift Confirmed
+                  </div>
+                  <div className="font-serif text-base font-bold text-[#fff3de]">
+                    {crimeOutcome.headline}
+                  </div>
+                  <p className="text-sm text-[#dfd0b8] leading-relaxed">
+                    {crimeOutcome.narrative}
+                  </p>
+                  <div className="text-xs text-[#cfb793] border-t border-[#b8925a]/25 pt-2">
+                    <strong>Reality Ripple:</strong> {crimeOutcome.riftEffect}
+                  </div>
+                  <div className="text-xs italic text-[#e7d4b5]">
+                    &ldquo;{crimeOutcome.victimLastWords}&rdquo;
+                  </div>
+                  <div className="text-xs text-[#bfa786] pt-1">
+                    <strong>Watson:</strong> {crimeOutcome.watsonReaction}
+                  </div>
+                </div>
+              )}
+
+              {manhunt.rifts.length > 0 && (
+                <div className="pt-3 border-t border-[#b8925a]/20 space-y-2">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#b59f82]">
+                    Active Multiverse Rifts ({manhunt.rifts.length})
+                  </div>
+                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                    {manhunt.rifts.map((r) => (
+                      <div
+                        key={r.id}
+                        className="rounded bg-[#150e0a] border border-[#b8925a]/25 p-3 text-xs space-y-1"
+                      >
+                        <div className="font-serif font-bold text-[#f5e7ce]">
+                          {r.headline} ({r.targetReality})
+                        </div>
+                        <div className="text-[#bda78a]">{r.riftEffect}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* RIGHT: BURY EVIDENCE / COVER UP BEFORE YOU GET CAUGHT */}
+            <div className="rounded-lg bg-[#1c130d]/95 border border-[#b8925a]/35 p-6 space-y-5 shadow-lg">
+              <div>
+                <h3 className="font-serif text-lg font-bold text-[#f7ebd4]">
+                  Bury Evidence &amp; Evade Internal Affairs
+                </h3>
+                <p className="mt-1 text-xs text-[#b59f82] leading-relaxed">
+                  Destroy clues, tamper with the Fly.io Sprite forensic file, frame an alternate self, or invent any cover-up scheme before Suspicion hits 100%.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#c7a169]">
+                  Frame Target:
+                </span>
+                <select
+                  value={frameTarget}
+                  onChange={(e) => setFrameTarget(e.target.value)}
+                  className="rounded bg-[#140d09] border border-[#b8925a]/40 px-2.5 py-1.5 text-xs text-[#f5e7ce]"
+                >
+                  <option value="Uncle Barnaby">Uncle Barnaby (U-99)</option>
+                  {alternates
+                    .filter((a) => a.status !== "DECEASED")
+                    .map((a) => (
+                      <option key={a.id} value={`${a.name} (${a.realityCode})`}>
+                        {a.name} ({a.realityCode})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              {coverUpOutcome && (
+                <div
+                  className={`rounded-md border p-4 space-y-1.5 ${
+                    coverUpOutcome.outcome === "BACKFIRED"
+                      ? "bg-[#341413] border-[#c45b52] text-[#fce0dc]"
+                      : "bg-[#1f2419] border-[#7b9a67]/60 text-[#e7f0de]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider">
+                    <span>Cover-Up Result: {coverUpOutcome.outcome.replace("_", " ")}</span>
+                    <span>
+                      Heat {coverUpOutcome.heatDelta > 0 ? `+${coverUpOutcome.heatDelta}%` : `${coverUpOutcome.heatDelta}%`}
+                    </span>
+                  </div>
+                  <p className="text-sm leading-relaxed">{coverUpOutcome.storyResult}</p>
+                  <p className="text-xs opacity-85 pt-1">
+                    <strong>Watson:</strong> {coverUpOutcome.watsonReaction}
+                  </p>
+                </div>
+              )}
+
+              <div className="space-y-3">
+                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#c7a169]">
+                  Evidence Against You ({manhunt.evidence.filter((e) => e.status === "ACTIVE").length} active)
+                </div>
+
+                {manhunt.evidence.filter((e) => e.status === "ACTIVE").length === 0 ? (
+                  <div className="rounded bg-[#150e0a] border border-[#b8925a]/20 p-5 text-sm text-[#a89275]">
+                    No active forensic evidence on the Internal Affairs desk right now. Steal a life or eliminate a rival self on the left to start a manhunt.
+                  </div>
+                ) : (
+                  manhunt.evidence
+                    .filter((e) => e.status === "ACTIVE")
+                    .map((ev) => (
+                      <div
+                        key={ev.id}
+                        className="rounded-md bg-[#241811] border border-[#b8925a]/40 p-4 space-y-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="font-serif text-base font-bold text-[#f7ebd4]">
+                              {ev.title}
+                            </div>
+                            <div className="font-mono text-[10px] text-[#bfa582] mt-0.5">
+                              {ev.id} · Found at {ev.location}
+                            </div>
+                          </div>
+                          <span className="font-mono text-[10px] text-[#e29788] shrink-0">
+                            +{ev.heatWeight}% risk
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#d6c2a5] leading-relaxed">
+                          {ev.detail}
+                        </p>
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          <button
+                            type="button"
+                            disabled={Boolean(coverUpLoadingId)}
+                            onClick={() => executeCoverUp("BURY", ev.id)}
+                            className="px-3 py-1.5 rounded bg-[#332216] hover:bg-[#472f1e] border border-[#b8925a]/45 text-xs font-serif text-[#f5e7ce] disabled:opacity-40 cursor-pointer"
+                          >
+                            {coverUpLoadingId === ev.id ? "Working..." : "Bury Evidence"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={Boolean(coverUpLoadingId)}
+                            onClick={() => executeCoverUp("TAMPER", ev.id)}
+                            className="px-3 py-1.5 rounded bg-[#2b2016] hover:bg-[#3d2d1f] border border-[#b8925a]/45 text-xs font-serif text-[#f5e7ce] disabled:opacity-40 cursor-pointer"
+                          >
+                            Tamper Sprite Log
+                          </button>
+                          <button
+                            type="button"
+                            disabled={Boolean(coverUpLoadingId)}
+                            onClick={() => executeCoverUp("FRAME", ev.id)}
+                            className="px-3 py-1.5 rounded bg-[#3c1917] hover:bg-[#54221f] border border-[#b8544d]/55 text-xs font-serif text-[#f7d4ce] disabled:opacity-40 cursor-pointer"
+                          >
+                            Frame {frameTarget.split(" (")[0]}
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                )}
+              </div>
+
+              {manhunt.heat > 0 && (
+                <div className="pt-4 border-t border-[#b8925a]/25 space-y-2">
+                  <label className="block font-mono text-[10px] uppercase tracking-[0.16em] text-[#c7a169]">
+                    Invent Any Cover-Up Move
+                  </label>
+                  <div className="flex flex-wrap sm:flex-nowrap gap-2">
+                    <input
+                      type="text"
+                      value={customCoverUpDraft}
+                      onChange={(e) => setCustomCoverUpDraft(e.target.value)}
+                      disabled={Boolean(coverUpLoadingId)}
+                      placeholder="e.g. Blame a stray horse, bribe the archivist, fake my own disappearance..."
+                      className="flex-1 min-w-[180px] rounded-md bg-[#140d09] border border-[#b8925a]/45 px-3.5 py-2.5 text-sm text-[#f7ebd4] placeholder:text-[#8c7860] focus:outline-none focus:border-[#d8ad64]"
+                    />
+                    <button
+                      type="button"
+                      disabled={Boolean(coverUpLoadingId) || !customCoverUpDraft.trim()}
+                      onClick={() => executeCoverUp("CUSTOM")}
+                      className="px-4 py-2.5 rounded-md bg-[#3c2718] hover:bg-[#523521] border border-[#cfa258]/55 text-xs font-serif font-semibold text-[#f7ebd4] disabled:opacity-40 cursor-pointer shrink-0"
+                    >
+                      Try Scheme
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {manhunt.evidence.filter((e) => e.status !== "ACTIVE").length > 0 && (
+                <div className="pt-3 border-t border-[#b8925a]/20 space-y-2">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#a38f74]">
+                    Buried &amp; Redirected Clues
+                  </div>
+                  <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                    {manhunt.evidence
+                      .filter((e) => e.status !== "ACTIVE")
+                      .map((ev) => (
+                        <div
+                          key={ev.id}
+                          className="rounded bg-[#150e0a] border border-[#b8925a]/20 px-3 py-2 text-xs text-[#b59f82]"
+                        >
+                          <span className="font-mono text-[10px] text-[#cfa258] mr-2">
+                            [{ev.status}]
+                          </span>
+                          <span className="line-through opacity-80">{ev.title}</span>
+                          {ev.coverUpNote && (
+                            <div className="mt-0.5 text-[11px] text-[#9b876d]">
+                              {ev.coverUpNote}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -232,9 +232,17 @@ export const ConvergenceInputSchema = z.object({
     .max(16)
     .default([]),
   tableEvent: z
-    .enum(["carve_turkey", "bow_for_grace", "look_under_table", "accuse_fake"])
+    .enum([
+      "carve_turkey",
+      "bow_for_grace",
+      "look_under_table",
+      "accuse_fake",
+      "wildcard_chaos",
+      "custom_action",
+    ])
     .optional()
     .nullable(),
+  customAction: z.string().max(400).optional().nullable(),
   eventTarget: z.string().max(120).optional().nullable(),
   whisperTo: z
     .object({
@@ -308,4 +316,73 @@ export const VoicemailProposalSchema = z.object({
   recordedAtLabel: z.string().min(3).max(80),
   frequencyMhz: z.string().min(3).max(40),
   anomalyTag: z.string().min(3).max(80),
+});
+
+export const ManhuntReadInputSchema = z.object({
+  subjectCode: z.string().min(1),
+});
+
+export const RealityCrimeInputSchema = z.object({
+  subjectCode: z.string().min(1),
+  subjectName: z.string().min(1),
+  keyDecision: z.string().min(1),
+  actionType: z.enum(["STEAL_LIFE", "ELIMINATE_SELF", "CUSTOM_PARADOX"]),
+  targetName: z.string().min(1).max(120),
+  targetReality: z.string().min(2).max(20),
+  targetTitle: z.string().max(140).default("Alternate Self"),
+  targetPersonality: z.string().max(300).default("guarded, sharp"),
+  customDescription: z.string().max(400).optional().nullable(),
+  survivingAlternates: z.array(z.string()).max(16).default([]),
+});
+
+export const RealityCrimeProposalSchema = z.object({
+  headline: z.string().min(4).max(140),
+  narrative: z.string().min(20).max(650),
+  riftEffect: z.string().min(10).max(320),
+  victimLastWords: z.string().min(6).max(320),
+  stolenTitle: z.string().max(120).optional().nullable(),
+  heatDelta: z.number().int().min(10).max(45).default(26),
+  evidenceLeftBehind: z
+    .array(
+      z.object({
+        title: z.string().min(4).max(120),
+        detail: z.string().min(10).max(300),
+        location: z.string().min(2).max(90),
+        heatWeight: z.number().int().min(8).max(30).default(18),
+      })
+    )
+    .min(1)
+    .max(3),
+  investigatorDispatchTitle: z.string().min(4).max(120),
+  investigatorDispatchBody: z.string().min(15).max(420),
+  watsonReaction: z.string().min(8).max(300),
+});
+
+export const CoverUpInputSchema = z.object({
+  subjectCode: z.string().min(1),
+  subjectName: z.string().min(1),
+  evidenceId: z.string().optional().nullable(),
+  moveType: z.enum(["BURY", "TAMPER", "FRAME", "CUSTOM"]),
+  frameTargetName: z.string().max(120).optional().nullable(),
+  customScheme: z.string().max(400).optional().nullable(),
+  survivingAlternates: z.array(z.string()).max(16).default([]),
+});
+
+export const CoverUpProposalSchema = z.object({
+  outcome: z.enum(["CLEARED", "SHIFTED_BLAME", "BACKFIRED"]),
+  heatDelta: z.number().int().min(-35).max(25),
+  storyResult: z.string().min(15).max(520),
+  coverUpNote: z.string().min(6).max(220),
+  newEvidence: z
+    .object({
+      title: z.string().min(4).max(120),
+      detail: z.string().min(10).max(300),
+      location: z.string().min(2).max(90),
+      heatWeight: z.number().int().min(8).max(25).default(16),
+    })
+    .optional()
+    .nullable(),
+  dispatchTitle: z.string().min(4).max(120),
+  dispatchBody: z.string().min(12).max(380),
+  watsonReaction: z.string().min(8).max(280),
 });
