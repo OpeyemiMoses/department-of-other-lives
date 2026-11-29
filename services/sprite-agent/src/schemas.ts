@@ -229,7 +229,14 @@ export const ConvergenceInputSchema = z.object({
   participants: z.array(ConvergenceParticipantSchema).min(1).max(16),
   deceasedNames: z.array(z.string()).max(16).default([]),
   previousLines: z
-    .array(z.object({ speaker: z.string(), realityCode: z.string(), text: z.string() }))
+    .array(
+      z.object({
+        speaker: z.string(),
+        realityCode: z.string(),
+        text: z.string(),
+        isUser: z.boolean().optional(),
+      })
+    )
     .max(16)
     .default([]),
   tableEvent: z

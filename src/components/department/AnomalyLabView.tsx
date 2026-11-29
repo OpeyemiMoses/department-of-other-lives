@@ -727,6 +727,7 @@ export function AnomalyLabView({
               speaker: m.speakerName,
               realityCode: m.realityCode,
               text: m.text,
+              isUser: m.sender === "USER",
             })),
           tableEvent: opts?.tableEvent ?? null,
           customAction: opts?.customAction ?? null,
@@ -747,7 +748,7 @@ export function AnomalyLabView({
         return;
       }
 
-      const turns: Array<{
+      const rawTurns: Array<{
         speakerName: string;
         realityCode: string;
         mood: string;
@@ -756,6 +757,28 @@ export function AnomalyLabView({
         isUncleU99?: boolean;
         isWhisper?: boolean;
       }> = data.proposal.turns;
+
+      // Defensive client shield: never render raw JSON strings inside a speech bubble
+      const turns = rawTurns.flatMap((t) => {
+        const trimmedText = (t.text || "").trim();
+        if (
+          (trimmedText.startsWith("[") || trimmedText.startsWith("{")) &&
+          trimmedText.includes('"speakerName"')
+        ) {
+          try {
+            const parsed = JSON.parse(trimmedText);
+            const arr = Array.isArray(parsed)
+              ? parsed
+              : Array.isArray(parsed?.turns)
+                ? parsed.turns
+                : [];
+            if (arr.length > 0) return arr;
+          } catch {
+            return [];
+          }
+        }
+        return [t];
+      });
 
       if (data.proposal.watsonWhisper) {
         setWatsonWhisper(data.proposal.watsonWhisper);

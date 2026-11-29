@@ -14,6 +14,7 @@ const ConvergenceRequestSchema = z.object({
         speaker: z.string(),
         realityCode: z.string(),
         text: z.string(),
+        isUser: z.boolean().optional(),
       })
     )
     .max(16)

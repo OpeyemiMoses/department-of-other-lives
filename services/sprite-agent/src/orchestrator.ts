@@ -38,25 +38,131 @@ import {
   WatsonProposalSchema,
 } from "./schemas.js";
 
+function looksLikeJsonOrCode(text: string): boolean {
+  const t = text.trim();
+  if (!t) return false;
+  if (t.startsWith("{") || t.startsWith("[") || t.startsWith("```")) return true;
+  if (
+    /"(speakerName|realityCode|tableChaosDelta|isUncleU99|isWhisper|watsonWhisper|turns|reply|suggestedReplies)"\s*:/.test(
+      t
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function recoverTurnsFromTruncatedJson(candidate: string): Array<Record<string, unknown>> {
+  // Scan balanced {...} objects inside a possibly truncated array or object
+  const found: Array<Record<string, unknown>> = [];
+  let depth = 0;
+  let start = -1;
+  let inStr = false;
+  let escaped = false;
+
+  for (let i = 0; i < candidate.length; i++) {
+    const ch = candidate[i];
+    if (inStr) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === '"') {
+        inStr = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inStr = true;
+      continue;
+    }
+    if (ch === "{") {
+      if (depth === 0) start = i;
+      depth++;
+    } else if (ch === "}") {
+      depth--;
+      if (depth === 0 && start !== -1) {
+        const piece = candidate
+          .slice(start, i + 1)
+          .replace(/,\s*([}\]])/g, "$1")
+          .replace(/:\s*\+(\d)/g, ": $1");
+        try {
+          const parsed = JSON.parse(piece) as Record<string, unknown>;
+          if (
+            parsed &&
+            typeof parsed === "object" &&
+            (typeof parsed.text === "string" || typeof parsed.message === "string") &&
+            (typeof parsed.speakerName === "string" || typeof parsed.speaker === "string")
+          ) {
+            found.push(parsed);
+          }
+        } catch {
+          // skip malformed fragment
+        }
+        start = -1;
+      }
+    }
+  }
+  return found;
+}
+
 function extractJsonObject(raw: string): Record<string, unknown> {
   const trimmed = raw.trim();
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const candidate = (fenced ? fenced[1] : trimmed).trim();
+
+  const parseCleaned = (slice: string): unknown => {
+    try {
+      return JSON.parse(slice);
+    } catch {
+      const cleaned = slice
+        .replace(/,\s*([}\]])/g, "$1")
+        .replace(/:\s*\+(\d)/g, ": $1");
+      return JSON.parse(cleaned);
+    }
+  };
+
+  // Case 1: Model returned a top-level JSON array (e.g. [ {"speakerName": ...}, ... ])
+  const firstBracket = candidate.indexOf("[");
   const firstBrace = candidate.indexOf("{");
+  if (firstBracket !== -1 && (firstBrace === -1 || firstBracket < firstBrace)) {
+    const lastBracket = candidate.lastIndexOf("]");
+    if (lastBracket > firstBracket) {
+      try {
+        const parsedArr = parseCleaned(candidate.slice(firstBracket, lastBracket + 1));
+        if (Array.isArray(parsedArr)) {
+          return { turns: parsedArr };
+        }
+      } catch {
+        // Fall through to object recovery below
+      }
+    }
+    const recovered = recoverTurnsFromTruncatedJson(candidate);
+    if (recovered.length > 0) {
+      return { turns: recovered };
+    }
+  }
+
+  // Case 2: Standard JSON object { ... }
   const lastBrace = candidate.lastIndexOf("}");
-  if (firstBrace === -1 || lastBrace === -1) {
-    throw new Error("No JSON object found in model output");
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    try {
+      const parsedObj = parseCleaned(candidate.slice(firstBrace, lastBrace + 1));
+      if (parsedObj && typeof parsedObj === "object" && !Array.isArray(parsedObj)) {
+        return parsedObj as Record<string, unknown>;
+      }
+    } catch {
+      // Fall through to truncated turn recovery
+    }
   }
-  const slice = candidate.slice(firstBrace, lastBrace + 1);
-  try {
-    return JSON.parse(slice) as Record<string, unknown>;
-  } catch {
-    // Strip trailing commas and leading '+' on positive numbers (e.g. "trustDelta": +18)
-    const cleaned = slice
-      .replace(/,\s*([}\]])/g, "$1")
-      .replace(/:\s*\+(\d)/g, ": $1");
-    return JSON.parse(cleaned) as Record<string, unknown>;
+
+  // Case 3: Truncated JSON containing one or more complete speaker turn objects
+  const recovered = recoverTurnsFromTruncatedJson(candidate);
+  if (recovered.length > 0) {
+    return { turns: recovered };
   }
+
+  throw new Error("No JSON object found in model output");
 }
 
 const VALID_EXPRESSIONS = new Set([
@@ -347,7 +453,7 @@ async function proposeStructured<T extends z.ZodTypeAny>(opts: {
             .replace(/^["']|["']$/g, "")
             .trim()
         );
-        if (rawText.length >= 8 && !rawText.startsWith("{")) {
+        if (rawText.length >= 8 && !looksLikeJsonOrCode(rawText)) {
           if (
             opts.roleName === "CHARACTER_ENGINE" ||
             opts.roleName === "WATSON_ORCHESTRATOR" ||
@@ -1149,7 +1255,7 @@ export async function runConvergenceRound(
   const diskContext = buildSpriteDiskContextForPrompt(input.subjectCode);
 
   const recentAssistantReplies = input.previousLines
-    .filter((l) => l.realityCode !== "R01")
+    .filter((l) => (l.isUser !== undefined ? !l.isUser : l.realityCode !== "R01"))
     .map((l) => l.text);
 
   // Build TRUE multi-turn chat history, coalescing consecutive guest lines into ONE
@@ -1181,7 +1287,11 @@ export async function runConvergenceRound(
   };
 
   for (const line of input.previousLines.slice(-10)) {
-    if (line.realityCode === "R01") {
+    const isPlayerLine =
+      line.isUser !== undefined
+        ? line.isUser
+        : !input.pilotedSelf && line.realityCode === "R01";
+    if (isPlayerLine) {
       flushGuests();
       historyTurns.push({ role: "user", content: line.text });
     } else {
@@ -1466,7 +1576,7 @@ Return ONLY strictly valid JSON (no markdown):
     messages: normalizeChatHistory(historyTurns, latestUserMessage),
     recentAssistantReplies,
     schema: ConvergenceProposalSchema,
-    maxTokens: 1150,
+    maxTokens: 1500,
     temperature: input.tableEvent === "wildcard_chaos" ? 0.92 : 0.82,
     fallback: (): z.infer<typeof ConvergenceProposalSchema> => {
       const p0 = livingParticipants[0] || {
