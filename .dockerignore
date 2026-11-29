@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+.postgres-data
+.sprite
+.env
+.env.local
+services/sprite-agent/node_modules
+services/sprite-agent/.env
+*.log
+*.tgz
+.DS_Store

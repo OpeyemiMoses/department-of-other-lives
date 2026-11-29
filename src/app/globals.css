@@ -1,0 +1,307 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-serif: "Cormorant Garamond", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-typewriter: "Special Elite", "American Typewriter", "Courier New", monospace;
+  --dool-obsidian: #100e0c;
+  --dool-mahogany: #241a15;
+  --dool-paper: #e6d7bb;
+  --dool-burgundy: #792b29;
+  --dool-gold: #b28a55;
+  --dool-amber: #d6a568;
+  --dool-muted: #8d877c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: #100c0a;
+  color: #f2e4c9;
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* Warm antique mahogany desk surface */
+.desk-wood-surface {
+  background-color: #170f0b;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 50% 42%, rgba(214, 165, 104, 0.16) 0%, rgba(44, 29, 20, 0.5) 48%, rgba(14, 10, 8, 0.96) 88%),
+    linear-gradient(180deg, #21150f 0%, #140d09 60%, #0d0907 100%);
+}
+
+/* Aged dark leather cover texture */
+.leather-cover {
+  background-color: #2c1a12;
+  background-image:
+    radial-gradient(circle at 30% 24%, rgba(236, 185, 114, 0.18), transparent 55%),
+    radial-gradient(circle at 78% 82%, rgba(0, 0, 0, 0.65), transparent 62%),
+    repeating-radial-gradient(
+      circle at 0 0,
+      rgba(255, 255, 255, 0.022) 0,
+      rgba(255, 255, 255, 0.022) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    linear-gradient(145deg, #43281b 0%, #2a1810 48%, #180d09 100%);
+}
+
+/* Tactile carved leather-and-brass navigation tab (matches exact design) */
+.leather-nav-tab {
+  background: linear-gradient(180deg, #442b1c 0%, #2c1b12 52%, #22140d 100%);
+  border: 1.5px solid rgba(196, 150, 88, 0.42);
+  box-shadow:
+    0 5px 14px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 224, 172, 0.2),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.45);
+}
+
+.leather-nav-tab:hover {
+  border-color: rgba(235, 188, 115, 0.8);
+  background: linear-gradient(180deg, #563623 0%, #372216 55%, #29180f 100%);
+}
+
+.leather-nav-tab-active {
+  background: linear-gradient(180deg, #8b5626 0%, #5c3518 55%, #442510 100%);
+  border: 2px solid #f4c675;
+  box-shadow:
+    0 0 22px rgba(244, 198, 117, 0.48),
+    0 6px 16px rgba(0, 0, 0, 0.72),
+    inset 0 1px 1px rgba(255, 240, 200, 0.55);
+}
+
+/* Warm parchment clipboard card with brass trim (exact Image 3 match) */
+.parchment-clipboard {
+  background-color: #ecdcc0;
+  color: #241911;
+  background-image:
+    radial-gradient(ellipse at 18% 12%, rgba(255, 251, 240, 0.65), transparent 55%),
+    radial-gradient(ellipse at 85% 88%, rgba(154, 108, 54, 0.24), transparent 62%),
+    linear-gradient(180deg, #f1e3c9 0%, #e4d1af 100%);
+  border: 3px solid #6b4728;
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.75),
+    inset 0 0 0 1px rgba(255, 240, 206, 0.65),
+    inset 0 0 32px rgba(122, 82, 38, 0.22);
+}
+
+/* Aged antique cotton rag paper */
+.archival-paper {
+  background-color: #ecdcc0;
+  color: #221810;
+  background-image:
+    radial-gradient(ellipse at 18% 12%, rgba(255, 250, 238, 0.6), transparent 52%),
+    radial-gradient(ellipse at 85% 88%, rgba(138, 97, 48, 0.25), transparent 58%),
+    linear-gradient(90deg, rgba(64, 42, 22, 0.16) 0%, rgba(64, 42, 22, 0.02) 4%, transparent 10%, transparent 94%, rgba(64, 42, 22, 0.09) 100%),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0px,
+      transparent 31px,
+      rgba(74, 62, 51, 0.08) 31px,
+      rgba(74, 62, 51, 0.08) 32px
+    );
+}
+
+/* Warm carved dark wood container frame */
+.wood-panel {
+  background: linear-gradient(180deg, rgba(44, 28, 19, 0.94) 0%, rgba(25, 16, 11, 0.96) 100%);
+  border: 2px solid rgba(196, 148, 84, 0.52);
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 224, 172, 0.22);
+}
+
+/* Beveled glowing gold button ("UNLOCK THE FILE") */
+.gold-bevel-btn {
+  background: linear-gradient(180deg, #915f2a 0%, #613917 50%, #43240d 100%);
+  border: 2px solid #f2c472;
+  color: #fff4dd;
+  box-shadow:
+    0 0 26px rgba(242, 196, 114, 0.42),
+    0 10px 24px rgba(0, 0, 0, 0.72),
+    inset 0 1px 1px rgba(255, 240, 200, 0.55);
+  transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
+}
+
+.gold-bevel-btn:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 34px rgba(242, 196, 114, 0.65),
+    0 12px 28px rgba(0, 0, 0, 0.8),
+    inset 0 1px 1px rgba(255, 245, 215, 0.75);
+}
+
+/* Corkboard detective surface */
+.corkboard-surface {
+  background-color: #7c5230;
+  background-image:
+    radial-gradient(ellipse at 50% 20%, rgba(255, 220, 150, 0.24), transparent 62%),
+    radial-gradient(ellipse at 50% 90%, rgba(20, 10, 4, 0.55), transparent 70%),
+    repeating-radial-gradient(
+      circle at 15% 25%,
+      rgba(56, 32, 14, 0.22) 0px,
+      rgba(56, 32, 14, 0.22) 1px,
+      transparent 1px,
+      transparent 5px
+    );
+  border: 8px solid #3c2414;
+  box-shadow:
+    0 24px 54px rgba(0, 0, 0, 0.85),
+    inset 0 0 44px rgba(26, 14, 6, 0.65);
+}
+
+/* Paper stack edges visible beside book cover */
+.paper-edges {
+  background-image: repeating-linear-gradient(
+    90deg,
+    #d8c5a0 0px,
+    #d8c5a0 2px,
+    #a9926c 2px,
+    #a9926c 3px,
+    #e5d5b7 3px,
+    #e5d5b7 5px
+  );
+}
+
+.paper-edges-bottom {
+  background-image: repeating-linear-gradient(
+    180deg,
+    #d8c5a0 0px,
+    #d8c5a0 2px,
+    #9f8761 2px,
+    #9f8761 3px,
+    #e5d5b7 3px,
+    #e5d5b7 5px
+  );
+}
+
+/* Ink-like focus input on paper */
+.ink-input {
+  background: rgba(255, 248, 232, 0.35);
+  border: 1.5px solid rgba(58, 39, 24, 0.32);
+  border-radius: 4px;
+  padding-left: 10px;
+  padding-right: 10px;
+  color: #1b140f;
+  transition: border-color 220ms ease, background-color 220ms ease;
+}
+
+.ink-input:focus {
+  outline: none;
+  border-color: #792b29;
+  background-color: rgba(255, 252, 244, 0.72);
+}
+
+.ink-input::placeholder {
+  color: rgba(74, 62, 51, 0.52);
+  font-style: italic;
+}
+
+@keyframes dustFloat {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.14;
+  }
+  50% {
+    transform: translate3d(14px, -24px, 0);
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(-8px, -48px, 0);
+    opacity: 0.1;
+  }
+}
+
+@keyframes portalOrbitCW {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes portalOrbitCCW {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes voiceWave {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes watsonBob {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-dust {
+  animation: dustFloat 12s ease-in-out infinite;
+}
+
+.animate-orbit-slow {
+  animation: portalOrbitCW 36s linear infinite;
+}
+
+.animate-orbit-reverse {
+  animation: portalOrbitCCW 24s linear infinite;
+}
+
+.animate-orbit-fast {
+  animation: portalOrbitCW 10s linear infinite;
+}
+
+.animate-voice-bar {
+  animation: voiceWave 0.6s ease-in-out infinite;
+}
+
+.animate-watson-bob {
+  animation: watsonBob 3.2s ease-in-out infinite;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #170f0b;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #5b3b24;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #d6a568;
+}
+
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.05s !important;
+}

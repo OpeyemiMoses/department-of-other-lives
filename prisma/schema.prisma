@@ -1,0 +1,377 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  sessions     Session[]
+  subject      Subject?
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  tokenHash String   @unique
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Subject {
+  id                       String                 @id @default(uuid()) @db.Uuid
+  userId                   String                 @unique @db.Uuid
+  user                     User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectCode              String                 @unique
+  displayName              String
+  nickname                 String?
+  originLocation           String?
+  occupation               String?
+  keyDecision              String
+  regret                   String?
+  ambition                 String?
+  signature                String
+  biography                String
+  originalExistenceSummary String
+  departmentNote           String
+  portraitSeed             String
+  originRealityCode        String                 @default("R01")
+  status                   String                 @default("ACTIVE")
+  observationStatus        String                 @default("ONGOING")
+  visitedRealities         Json                   @default("[\"R01\"]")
+  personalTimeline         Json                   @default("[]")
+  discoveries              Json                   @default("[]")
+  lastWorldTickAt          DateTime               @default(now())
+  createdAt                DateTime               @default(now())
+  updatedAt                DateTime               @updatedAt
+
+  alternateLives        AlternateLife[]
+  characterMemories     CharacterMemory[]
+  conversations         Conversation[]
+  subjectCases          SubjectCase[]
+  caseDecisions         CaseDecision[]
+  worldEvents           WorldEvent[]
+  incidentContributions IncidentContribution[]
+  watsonRelationship    WatsonRelationship?
+  notifications         Notification[]
+}
+
+model Reality {
+  id                String              @id @default(uuid()) @db.Uuid
+  code              String              @unique
+  orderIndex        Int                 @unique
+  name              String
+  tagline           String
+  atmosphereTheme   String
+  paletteAccent     String
+  lightingMood      String
+  architectureStyle String
+  soundProfile      String
+  description       String
+  rules             Json
+  population        String
+  history           String
+  knownAnomalies    Json
+  accessStatus      String              @default("ACCESSIBLE")
+  restrictionReason String?
+  globalState       String              @default("STABLE")
+  depthTier         Int                 @default(1)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  outgoingConnections RealityConnection[] @relation("FromReality")
+  incomingConnections RealityConnection[] @relation("ToReality")
+}
+
+model RealityConnection {
+  id             String   @id @default(uuid()) @db.Uuid
+  fromRealityId  String   @db.Uuid
+  toRealityId    String   @db.Uuid
+  fromReality    Reality  @relation("FromReality", fields: [fromRealityId], references: [id], onDelete: Cascade)
+  toReality      Reality  @relation("ToReality", fields: [toRealityId], references: [id], onDelete: Cascade)
+  connectionType String
+  stability      String
+  note           String
+  createdAt      DateTime @default(now())
+
+  @@unique([fromRealityId, toRealityId])
+  @@index([fromRealityId])
+  @@index([toRealityId])
+}
+
+model AlternateLife {
+  id                     String         @id @default(uuid()) @db.Uuid
+  subjectId              String         @db.Uuid
+  subject                Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  realityCode            String
+  name                   String
+  title                  String
+  status                 String         @default("ACTIVE")
+  biography              String
+  personality            String
+  lifeEvents             Json
+  regrets                Json
+  secrets                Json
+  relationshipToOriginal String
+  divergencePoint        String
+  portraitConfig         Json
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+
+  character     Character?
+  conversations Conversation[]
+
+  @@index([subjectId])
+  @@index([realityCode])
+}
+
+model Character {
+  id               String            @id @default(uuid()) @db.Uuid
+  code             String            @unique
+  name             String
+  role             String
+  realityCode      String
+  alternateLifeId  String?           @unique @db.Uuid
+  alternateLife    AlternateLife?    @relation(fields: [alternateLifeId], references: [id], onDelete: Cascade)
+  isCanonical      Boolean           @default(false)
+  caseCode         String?
+  personaPrompt    String
+  biography        String
+  appearanceConfig Json
+  secrecyLevel     String            @default("CONFIDENTIAL")
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  memories      CharacterMemory[]
+  conversations Conversation[]
+
+  @@index([realityCode])
+  @@index([caseCode])
+}
+
+model CharacterMemory {
+  id          String    @id @default(uuid()) @db.Uuid
+  characterId String    @db.Uuid
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  subjectId   String    @db.Uuid
+  subject     Subject   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  memoryType  String
+  content     String
+  importance  Int       @default(1)
+  createdAt   DateTime  @default(now())
+
+  @@index([characterId, subjectId])
+}
+
+model Conversation {
+  id              String         @id @default(uuid()) @db.Uuid
+  subjectId       String         @db.Uuid
+  subject         Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  characterId     String?        @db.Uuid
+  character       Character?     @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  alternateLifeId String?        @db.Uuid
+  alternateLife   AlternateLife? @relation(fields: [alternateLifeId], references: [id], onDelete: Cascade)
+  isWatson        Boolean        @default(false)
+  title           String
+  contextTag      String         @default("office")
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  messages Message[]
+
+  @@index([subjectId, isWatson])
+  @@index([subjectId, characterId])
+  @@index([subjectId, alternateLifeId])
+}
+
+model Message {
+  id               String       @id @default(uuid()) @db.Uuid
+  conversationId   String       @db.Uuid
+  conversation     Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender           String
+  content          String
+  expression       String?
+  suggestedReplies Json?
+  metadata         Json?
+  createdAt        DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model Case {
+  id                 String         @id @default(uuid()) @db.Uuid
+  code               String         @unique
+  title              String
+  subtitle           String
+  classification     String         @default("CONFIDENTIAL")
+  priority           String         @default("HIGH")
+  summary            String
+  openingBrief       String
+  connectedRealities Json
+  decisionOptions    Json
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  evidence      Evidence[]
+  subjectCases  SubjectCase[]
+  caseDecisions CaseDecision[]
+}
+
+model SubjectCase {
+  id                    String   @id @default(uuid()) @db.Uuid
+  subjectId             String   @db.Uuid
+  subject               Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  caseId                String   @db.Uuid
+  case                  Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  status                String   @default("ACTIVE")
+  progress              Int      @default(15)
+  discoveredEvidenceIds Json     @default("[]")
+  interviewedWitnessIds Json     @default("[]")
+  boardLinks            Json     @default("[]")
+  notes                 String   @default("")
+  outcomeSummary        String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@unique([subjectId, caseId])
+  @@index([subjectId])
+}
+
+model Evidence {
+  id                 String   @id @default(uuid()) @db.Uuid
+  caseId             String   @db.Uuid
+  case               Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  code               String   @unique
+  title              String
+  evidenceType       String
+  realityCode        String
+  summary            String
+  inspectableDetails Json
+  hiddenClue         String
+  redactionText      String?
+  isClassified       Boolean  @default(false)
+  createdAt          DateTime @default(now())
+
+  @@index([caseId])
+  @@index([realityCode])
+}
+
+model CaseDecision {
+  id                 String   @id @default(uuid()) @db.Uuid
+  subjectId          String   @db.Uuid
+  subject            Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  caseId             String   @db.Uuid
+  case               Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  optionKey          String
+  choiceLabel        String
+  rationale          String?
+  consequenceSummary String
+  worldImpactTag     String
+  createdAt          DateTime @default(now())
+
+  @@unique([subjectId, caseId])
+  @@index([subjectId])
+}
+
+model WorldEvent {
+  id           String    @id @default(uuid()) @db.Uuid
+  scope        String    @default("GLOBAL")
+  subjectId    String?   @db.Uuid
+  subject      Subject?  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  realityCode  String?
+  eventType    String
+  title        String
+  summary      String
+  payload      Json?
+  scheduledFor DateTime  @default(now())
+  processedAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([scope, scheduledFor])
+  @@index([subjectId, processedAt])
+}
+
+model GlobalIncident {
+  id                  String                 @id @default(uuid()) @db.Uuid
+  code                String                 @unique
+  title               String
+  summary             String
+  status              String                 @default("INVESTIGATING")
+  severity            String                 @default("ELEVATED")
+  affectedRealities   Json
+  timeline            Json
+  progress            Int                    @default(20)
+  targetContributions Int                    @default(5)
+  canonicalResolution String?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  contributions IncidentContribution[]
+}
+
+model IncidentContribution {
+  id                  String         @id @default(uuid()) @db.Uuid
+  incidentId          String         @db.Uuid
+  incident            GlobalIncident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  subjectId           String         @db.Uuid
+  subject             Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  subjectCodeSnapshot String
+  realityCode         String
+  evidenceCode        String
+  findingSummary      String
+  verified            Boolean        @default(true)
+  verifiedBy          String         @default("CONTINUITY_CHECKER")
+  createdAt           DateTime       @default(now())
+
+  @@unique([incidentId, subjectId, evidenceCode])
+  @@index([incidentId, createdAt])
+}
+
+model WatsonRelationship {
+  id              String    @id @default(uuid()) @db.Uuid
+  subjectId       String    @unique @db.Uuid
+  subject         Subject   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  trustScore      Int       @default(55)
+  suspicionScore  Int       @default(20)
+  currentMood     String    @default("curious")
+  lastExpression  String    @default("curious")
+  lastProactiveAt DateTime?
+  greetedCount    Int       @default(0)
+  rememberedFacts Json      @default("[]")
+  activeContext   String    @default("office")
+  updatedAt       DateTime  @updatedAt
+}
+
+model Notification {
+  id         String   @id @default(uuid()) @db.Uuid
+  subjectId  String   @db.Uuid
+  subject    Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  category   String
+  title      String
+  body       String
+  linkTarget String?
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([subjectId, isRead, createdAt])
+}
+
+model WorldClock {
+  id           String   @id @default(uuid()) @db.Uuid
+  singletonKey String   @unique @default("CANONICAL")
+  cycleNumber  Int      @default(418)
+  eraLabel     String   @default("EPOCH IV — MERIDIAN DRIFT")
+  anomalyIndex Int      @default(37)
+  lastTickAt   DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}

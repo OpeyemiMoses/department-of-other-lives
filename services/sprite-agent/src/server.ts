@@ -1,0 +1,136 @@
+import http from "node:http";
+import { getConnectorStatus } from "./connector.js";
+import {
+  runCharacterRespond,
+  runContinuityCheck,
+  runRegistrar,
+  runWatsonProactive,
+  runWatsonRespond,
+} from "./orchestrator.js";
+import {
+  CharacterChatInputSchema,
+  ContinuityCheckInputSchema,
+  ProactiveWatsonInputSchema,
+  RegistrarInputSchema,
+  WatsonInputSchema,
+} from "./schemas.js";
+
+const PORT = Number(process.env.PORT || 8080);
+const SERVICE_TOKEN =
+  process.env.SPRITE_SERVICE_TOKEN || "dool-local-sprite-token-7x29";
+
+function sendJson(
+  res: http.ServerResponse,
+  status: number,
+  body: Record<string, unknown>
+) {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, {
+    "Content-Type": "application/json",
+    "Content-Length": Buffer.byteLength(payload),
+  });
+  res.end(payload);
+}
+
+async function readJsonBody(req: http.IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += buf.length;
+    if (total > 1_000_000) {
+      throw new Error("Payload too large");
+    }
+    chunks.push(buf);
+  }
+  const raw = Buffer.concat(chunks).toString("utf8");
+  return raw ? JSON.parse(raw) : {};
+}
+
+function isAuthorized(req: http.IncomingMessage): boolean {
+  const token = req.headers["x-dool-service-token"];
+  return typeof token === "string" && token === SERVICE_TOKEN;
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+
+  if (req.method === "GET" && url.pathname === "/health") {
+    const connector = getConnectorStatus();
+    return sendJson(res, 200, {
+      ok: true,
+      service: "dool-sprite-agent",
+      runtime: connector.runningInSprite ? "fly-sprite" : "local-node",
+      connectorConfigured: connector.configured,
+      connectorEndpoint: connector.endpoint,
+      model: connector.model,
+      modules: [
+        "DIRECTOR",
+        "ARCHIVIST",
+        "INVESTIGATOR",
+        "CHARACTER_ENGINE",
+        "REGISTRAR",
+        "CONTINUITY_CHECKER",
+      ],
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  if (!isAuthorized(req)) {
+    return sendJson(res, 401, {
+      error: "Unauthorized internal Sprite agent request.",
+    });
+  }
+
+  if (req.method !== "POST") {
+    return sendJson(res, 405, { error: "Method not allowed" });
+  }
+
+  try {
+    const body = await readJsonBody(req);
+
+    if (url.pathname === "/v1/registrar/generate-subject") {
+      const parsed = RegistrarInputSchema.parse(body);
+      const result = await runRegistrar(parsed);
+      return sendJson(res, 200, { ok: true, ...result });
+    }
+
+    if (url.pathname === "/v1/watson/respond") {
+      const parsed = WatsonInputSchema.parse(body);
+      const result = await runWatsonRespond(parsed);
+      return sendJson(res, 200, { ok: true, ...result });
+    }
+
+    if (url.pathname === "/v1/watson/proactive") {
+      const parsed = ProactiveWatsonInputSchema.parse(body);
+      const result = await runWatsonProactive(parsed);
+      return sendJson(res, 200, { ok: true, ...result });
+    }
+
+    if (url.pathname === "/v1/character/respond") {
+      const parsed = CharacterChatInputSchema.parse(body);
+      const result = await runCharacterRespond(parsed);
+      return sendJson(res, 200, { ok: true, ...result });
+    }
+
+    if (url.pathname === "/v1/continuity/validate-contribution") {
+      const parsed = ContinuityCheckInputSchema.parse(body);
+      const result = await runContinuityCheck(parsed);
+      return sendJson(res, 200, { ok: true, ...result });
+    }
+
+    return sendJson(res, 404, { error: "Unknown agent route" });
+  } catch (err) {
+    return sendJson(res, 400, {
+      ok: false,
+      error: err instanceof Error ? err.message : "Bad request",
+    });
+  }
+});
+
+server.listen(PORT, "0.0.0.0", () => {
+  const connector = getConnectorStatus();
+  console.log(
+    `[D.O.O.L. Sprite Agent] Listening on 0.0.0.0:${PORT} | Connector configured: ${connector.configured} | Model: ${connector.model}`
+  );
+});
