@@ -138,8 +138,10 @@ async function proposeStructured<T extends z.ZodTypeAny>(opts: {
   };
 }> {
   const skipModels: string[] = [];
+  const maxAttempts = opts.roleName === "REGISTRAR" ? 1 : 2;
+  const budgetMs = opts.roleName === "REGISTRAR" ? 16_000 : 11_000;
 
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const res = await callOpenRouterViaSpritesConnector({
       systemPrompt:
         attempt === 1
@@ -150,6 +152,7 @@ async function proposeStructured<T extends z.ZodTypeAny>(opts: {
       maxTokens: opts.maxTokens ?? 1200,
       temperature: attempt === 1 ? 0.96 : 0.88,
       skipModels,
+      totalBudgetMs: budgetMs,
     });
 
     if (res.usedConnector && res.content) {

@@ -157,8 +157,9 @@ export async function callOpenRouterViaSpritesConnector(opts: {
   temperature?: number;
   maxTokens?: number;
   skipModels?: string[];
+  totalBudgetMs?: number;
 }): Promise<ConnectorCallResult> {
-  const cascade = getModelCascade(opts.skipModels);
+  const cascade = getModelCascade(opts.skipModels).slice(0, 3);
   const gatewayBase = await discoverOpenRouterGateway();
 
   if (!gatewayBase) {
@@ -188,11 +189,17 @@ export async function callOpenRouterViaSpritesConnector(opts: {
       ];
 
   const errors: string[] = [];
+  const deadline = Date.now() + (opts.totalBudgetMs ?? 15_000);
 
   for (const model of cascade) {
+    const remaining = deadline - Date.now();
+    if (remaining < 2_500) break;
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 14_000);
+      const timer = setTimeout(
+        () => controller.abort(),
+        Math.min(9_500, remaining)
+      );
 
       const requestPayload: Record<string, unknown> = {
         model,
