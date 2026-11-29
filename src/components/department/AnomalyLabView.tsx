@@ -1,40 +1,34 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  AlertTriangle,
-  CassetteTape,
-  Dna,
-  Eye,
-  FileCode2,
-  Flame,
-  HardDrive,
+  Check,
+  FileText,
+  FolderOpen,
   Play,
+  Plus,
   RefreshCw,
   Scissors,
   Send,
-  Sparkles,
   Square,
   Stamp,
-  Terminal,
-  Upload,
-  Users,
+  UserPlus,
   Volume2,
-  Zap,
 } from "lucide-react";
 import {
   IllustratedPortrait,
   PortraitVariant,
 } from "@/components/art/IllustratedPortrait";
 import { UNHINGED_FORMS } from "@/components/weird/RealityBleedEngine";
+import { REALITY_PULL_CATALOG } from "@/lib/reality-pull-catalog";
 import {
   voicemailAudio,
   VoicemailVoiceProfile,
 } from "@/lib/voicemail-audio";
 import { doolAudio } from "@/lib/audio";
 
-export type AnomalySubTab = "convergence" | "disk" | "voicemails" | "splice";
+export type AnomalySubTab = "convergence" | "pull" | "disk" | "voicemails" | "splice";
 
 interface AlternateItem {
   id: string;
@@ -45,16 +39,24 @@ interface AlternateItem {
   biography: string;
   personality: string;
   secrets?: string[];
+  portraitConfig?: {
+    variant?: string;
+    species?: string;
+    category?: string;
+  } | null;
   character?: { id: string; code: string; name: string; role: string } | null;
 }
 
-interface ConvergenceTurn {
+interface DinnerMessage {
+  id: string;
+  sender: "USER" | "GUEST" | "SYSTEM";
   speakerName: string;
   realityCode: string;
-  mood: string;
+  mood?: string;
   text: string;
   interrupted?: string | null;
   isUncleU99?: boolean;
+  portraitVariant?: PortraitVariant;
 }
 
 interface DiskFileMeta {
@@ -104,14 +106,14 @@ interface AnomalyLabViewProps {
   onJumpToOtherLives?: () => void;
 }
 
-const DINNER_PROMPTS = [
-  "Be honest: which one of us actually ruined our life?",
-  "Fly.io says our Linux Sprite is low on RAM — who gets pruned tonight?",
-  "Pass the cranberry dossier and confess the worst secret you're hiding!",
-  "Wait — prove to me that I'm the real R01 Prime and not a backup branch.",
+const DINNER_STARTERS = [
+  "Be honest — who at this table actually got the best life?",
+  "Pass the mashed potatoes. Also, why does everyone think they handled our life better than me?",
+  "Wait — why is there a horse from another reality sitting at my Thanksgiving table?",
+  "Who didn't invite Uncle Barnaby, and what is actually inside that dish he brought?",
 ];
 
-const ALT_VARIANTS: PortraitVariant[] = [
+const ALT_FALLBACK_VARIANTS: PortraitVariant[] = [
   "alt-0",
   "alt-1",
   "alt-2",
@@ -119,7 +121,19 @@ const ALT_VARIANTS: PortraitVariant[] = [
   "alt-4",
 ];
 
-function getVariantForSpeaker(
+function resolvePortraitVariant(
+  alt: AlternateItem | undefined,
+  fallbackIndex = 0
+): PortraitVariant {
+  if (!alt) return ALT_FALLBACK_VARIANTS[fallbackIndex % ALT_FALLBACK_VARIANTS.length];
+  const configured = alt.portraitConfig?.variant as PortraitVariant | undefined;
+  if (configured) return configured;
+  if (alt.realityCode === "R-ERR") return "chimera";
+  if (alt.realityCode === "U-99") return "uncle-u99";
+  return ALT_FALLBACK_VARIANTS[fallbackIndex % ALT_FALLBACK_VARIANTS.length];
+}
+
+function resolveSpeakerVariant(
   realityCode: string,
   isUncle?: boolean,
   alternates?: AlternateItem[]
@@ -127,15 +141,17 @@ function getVariantForSpeaker(
   if (isUncle || realityCode === "U-99") return "uncle-u99";
   if (realityCode === "R-ERR") return "chimera";
   const idx = alternates?.findIndex((a) => a.realityCode === realityCode) ?? -1;
-  if (idx >= 0) return ALT_VARIANTS[idx % ALT_VARIANTS.length];
-  if (realityCode === "R02") return "alt-0";
-  if (realityCode === "R09") return "alt-1";
-  if (realityCode === "R12") return "alt-2";
-  if (realityCode === "R14") return "alt-3";
-  return "alt-4";
+  if (idx >= 0 && alternates) {
+    return resolvePortraitVariant(alternates[idx], idx);
+  }
+  const catalogMatch = REALITY_PULL_CATALOG.find(
+    (c) => c.realityCode === realityCode
+  );
+  if (catalogMatch) return catalogMatch.portraitVariant;
+  return "alt-0";
 }
 
-function getVoiceProfileForSpeaker(
+function resolveVoiceProfile(
   realityCode: string,
   isUncle?: boolean,
   alternates?: AlternateItem[]
@@ -160,21 +176,28 @@ export function AnomalyLabView({
 }: AnomalyLabViewProps) {
   const [subTab, setSubTab] = useState<AnomalySubTab>(initialSubTab);
   const [alternates, setAlternates] = useState<AlternateItem[]>([]);
+  const [seatedIds, setSeatedIds] = useState<string[]>([]);
   const [loadingAlts, setLoadingAlts] = useState(true);
 
-  // 1. Convergence Table State
+  // 1. Thanksgiving Dinner Table State
   const [inviteUncle, setInviteUncle] = useState(true);
   const [topicDraft, setTopicDraft] = useState("");
-  const [tableTurns, setTableTurns] = useState<ConvergenceTurn[]>([]);
-  const [tableChaos, setTableChaos] = useState(24);
+  const [messages, setMessages] = useState<DinnerMessage[]>([]);
+  const [typingGuest, setTypingGuest] = useState<string | null>(null);
   const [watsonWhisper, setWatsonWhisper] = useState<string>(
-    "All five alternate versions of you seated around one candlelit table. Do NOT mention RAM quotas or Uncle Barnaby."
+    "Pull up a chair. Everyone here is a version of you who made different choices — and they all brought opinions."
   );
-  const [leakedNote, setLeakedNote] = useState<string | null>(null);
   const [tableLoading, setTableLoading] = useState(false);
   const [tableError, setTableError] = useState<string | null>(null);
+  const feedEndRef = useRef<HTMLDivElement | null>(null);
+  const revealTimersRef = useRef<number[]>([]);
 
-  // 2. Haunted Sprite Disk Inspector State
+  // 2. Pull From 20 Realities State
+  const [pullCategory, setPullCategory] = useState<string>("All");
+  const [pullingCode, setPullingCode] = useState<string | null>(null);
+  const [pullNotice, setPullNotice] = useState<string | null>(null);
+
+  // 3. Backroom Files (Sprite Disk) State
   const [diskFiles, setDiskFiles] = useState<DiskFileMeta[]>([]);
   const [diskTelemetry, setDiskTelemetry] = useState<HostTelemetry | null>(null);
   const [diskDir, setDiskDir] = useState<string>("");
@@ -183,18 +206,18 @@ export function AnomalyLabView({
   const [selectedFile, setSelectedFile] = useState<DiskFileMeta | null>(null);
   const [fileContent, setFileContent] = useState<string>("");
   const [snoopAlert, setSnoopAlert] = useState<string | null>(null);
-  const [plantName, setPlantName] = useState("prime_warning.txt");
+  const [plantName, setPlantName] = useState("note_for_the_table.txt");
   const [plantBody, setPlantBody] = useState("");
   const [planting, setPlanting] = useState(false);
   const [plantSuccess, setPlantSuccess] = useState<string | null>(null);
 
-  // 3. Intercepted 144 Hz Voicemail Tape Deck State
+  // 4. Voicemails State
   const [activeVoicemail, setActiveVoicemail] = useState<VoicemailState | null>(null);
   const [voicemailLoadingId, setVoicemailLoadingId] = useState<string | null>(null);
   const [voicemailPlaying, setVoicemailPlaying] = useState(false);
   const [oscBars, setOscBars] = useState<number[]>(Array(16).fill(10));
 
-  // 4. Timeline Splice Chamber State
+  // 5. Timeline Merge (Splice) State
   const [sourceAId, setSourceAId] = useState<string>("");
   const [sourceBId, setSourceBId] = useState<string>("");
   const [splicing, setSplicing] = useState(false);
@@ -211,8 +234,13 @@ export function AnomalyLabView({
   useEffect(() => {
     return () => {
       voicemailAudio.stop();
+      revealTimersRef.current.forEach((id) => window.clearTimeout(id));
     };
   }, []);
+
+  useEffect(() => {
+    feedEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, typingGuest]);
 
   const loadAlternates = useCallback(async () => {
     setLoadingAlts(true);
@@ -221,6 +249,11 @@ export function AnomalyLabView({
       const data = await res.json();
       if (Array.isArray(data.alternateLives)) {
         setAlternates(data.alternateLives);
+        setSeatedIds((prev) =>
+          prev.length > 0
+            ? prev
+            : data.alternateLives.map((a: AlternateItem) => a.id)
+        );
         if (data.alternateLives.length >= 2) {
           setSourceAId((prev) => prev || data.alternateLives[0].id);
           setSourceBId((prev) => prev || data.alternateLives[1].id);
@@ -252,56 +285,200 @@ export function AnomalyLabView({
     loadSpriteDisk();
   }, [loadAlternates, loadSpriteDisk]);
 
-  /* === CONVERGENCE TABLE ACTION === */
-  const runTableTopic = async (topic: string) => {
-    if (!topic.trim() || tableLoading) return;
-    setTableLoading(true);
+  const toggleSeat = (id: string) => {
+    doolAudio.playKeySnap();
+    setSeatedIds((prev) => {
+      if (prev.includes(id)) {
+        if (prev.length <= 2) return prev; // keep at least 2 seated
+        return prev.filter((x) => x !== id);
+      }
+      return [...prev, id];
+    });
+  };
+
+  /* === THANKSGIVING TABLE: SHOW USER MESSAGE IMMEDIATELY + REVEAL REPLIES ONE BY ONE === */
+  const sendDinnerMessage = async (rawText: string) => {
+    const trimmed = rawText.trim();
+    if (!trimmed || tableLoading || typingGuest) return;
+
     setTableError(null);
     setTopicDraft("");
-    doolAudio.playStampThud();
+    setTableLoading(true);
+    doolAudio.playPageTurn();
+
+    // 1. Immediately display the user's own message in the conversation!
+    const userMsg: DinnerMessage = {
+      id: `user-${Date.now()}`,
+      sender: "USER",
+      speakerName: subjectName,
+      realityCode: "R01",
+      text: trimmed,
+    };
+    const nextHistory = [...messages, userMsg];
+    setMessages(nextHistory);
+
+    const activeSeated = alternates.filter((a) => seatedIds.includes(a.id));
+    setTypingGuest(activeSeated[0]?.name || "Someone across the table");
 
     try {
       const res = await fetch("/api/anomalies/convergence", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          topic: topic.trim(),
+          topic: trimmed,
           inviteUncle,
-          previousLines: tableTurns.slice(-10).map((t) => ({
-            speaker: t.speakerName,
-            realityCode: t.realityCode,
-            text: t.text,
-          })),
+          seatedIds,
+          previousLines: nextHistory
+            .filter((m) => m.sender !== "SYSTEM")
+            .slice(-10)
+            .map((m) => ({
+              speaker: m.speakerName,
+              realityCode: m.realityCode,
+              text: m.text,
+            })),
         }),
       });
       const data = await res.json();
-      if (!res.ok || !data.proposal?.turns) {
-        setTableError(data.error || "Convergence signal collapsed — try again.");
+      if (!res.ok || !Array.isArray(data.proposal?.turns)) {
+        setTableError(data.error || "No one answered — try speaking up again.");
+        setTypingGuest(null);
+        setTableLoading(false);
         return;
       }
 
-      const incoming: ConvergenceTurn[] = data.proposal.turns;
-      setTableTurns((prev) => [...prev, ...incoming]);
-      setTableChaos((prev) =>
-        Math.min(100, prev + (data.proposal.tableChaosDelta ?? 16))
-      );
+      const turns: Array<{
+        speakerName: string;
+        realityCode: string;
+        mood: string;
+        text: string;
+        interrupted?: string | null;
+        isUncleU99?: boolean;
+      }> = data.proposal.turns;
+
       if (data.proposal.watsonWhisper) {
         setWatsonWhisper(data.proposal.watsonWhisper);
       }
-      if (data.proposal.leakedDiskNote) {
-        setLeakedNote(data.proposal.leakedDiskNote);
-      }
-      doolAudio.playPageTurn();
-      onAwardShard?.("convergence-table", "Convened all Alternate Selves at The Convergence Table");
-      loadSpriteDisk();
+
+      setTableLoading(false);
+
+      // 2. Stagger each guest reply one by one with live typing indicator!
+      revealTimersRef.current.forEach((id) => window.clearTimeout(id));
+      revealTimersRef.current = [];
+
+      let elapsed = 550;
+      turns.forEach((turn, index) => {
+        // Show who is currently typing before their message lands
+        const typeStartTimer = window.setTimeout(() => {
+          setTypingGuest(turn.speakerName);
+        }, Math.max(0, elapsed - 550));
+        revealTimersRef.current.push(typeStartTimer);
+
+        const landTimer = window.setTimeout(() => {
+          const isUncle = Boolean(turn.isUncleU99 || turn.realityCode === "U-99");
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `guest-${Date.now()}-${index}`,
+              sender: "GUEST",
+              speakerName: turn.speakerName,
+              realityCode: turn.realityCode,
+              mood: turn.mood,
+              text: turn.text,
+              interrupted: turn.interrupted,
+              isUncleU99: isUncle,
+              portraitVariant: resolveSpeakerVariant(
+                turn.realityCode,
+                isUncle,
+                alternates
+              ),
+            },
+          ]);
+          doolAudio.playPageTurn();
+
+          if (index === turns.length - 1) {
+            setTypingGuest(null);
+            onAwardShard?.("convergence-table", "Hosted the Thanksgiving Table");
+            loadSpriteDisk();
+          } else {
+            setTypingGuest(turns[index + 1].speakerName);
+          }
+        }, elapsed);
+        revealTimersRef.current.push(landTimer);
+
+        elapsed += 1450;
+      });
     } catch {
-      setTableError("Failed to reach the Fly.io Sprite Convergence orchestrator.");
-    } finally {
+      setTableError("Connection to the dining room dropped. Try again.");
+      setTypingGuest(null);
       setTableLoading(false);
     }
   };
 
-  /* === HAUNTED SPRITE DISK ACTIONS === */
+  /* === PULL SELF FROM ANY OF THE 20 REALITIES === */
+  const handlePullReality = async (realityCode: string) => {
+    if (pullingCode) return;
+    setPullingCode(realityCode);
+    setPullNotice(null);
+    doolAudio.playPortalTransit();
+
+    try {
+      const res = await fetch("/api/anomalies/pull-reality", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ realityCode }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.alternateLife) {
+        setPullNotice(data.error || `Could not reach ${realityCode}.`);
+        return;
+      }
+
+      const pulled: AlternateItem = data.alternateLife;
+      doolAudio.playKeyUnlock();
+
+      setAlternates((prev) =>
+        prev.some((a) => a.id === pulled.id) ? prev : [...prev, pulled]
+      );
+      setSeatedIds((prev) =>
+        prev.includes(pulled.id) ? prev : [...prev, pulled.id]
+      );
+
+      // Post their arrival right into the Thanksgiving Dinner Table!
+      if (data.tableArrivalLine) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `sys-join-${Date.now()}`,
+            sender: "SYSTEM",
+            speakerName: "Department",
+            realityCode,
+            text: `${pulled.name} (${realityCode}) pulled up a chair at the Thanksgiving table.`,
+          },
+          {
+            id: `arrive-${Date.now()}`,
+            sender: "GUEST",
+            speakerName: pulled.name,
+            realityCode: pulled.realityCode,
+            mood: "arrived",
+            text: data.tableArrivalLine,
+            portraitVariant: resolvePortraitVariant(pulled),
+          },
+        ]);
+      }
+
+      setPullNotice(
+        `${pulled.name} (${realityCode}) has been pulled into the Department and seated at the Thanksgiving table.`
+      );
+      onAwardShard?.(`pull-${realityCode}`, `Pulled ${pulled.name} from ${realityCode}`);
+      loadSpriteDisk();
+    } catch {
+      setPullNotice("Could not pull from that reality right now.");
+    } finally {
+      setPullingCode(null);
+    }
+  };
+
+  /* === BACKROOM FILES (SPRITE DISK) === */
   const openDiskFile = async (fileName: string) => {
     setDiskLoading(true);
     setSnoopAlert(null);
@@ -320,7 +497,7 @@ export function AnomalyLabView({
         if (data.file.classification === "FORBIDDEN") {
           doolAudio.playStampThud();
         }
-        onAwardShard?.("sprite-disk-snoop", "Snooped hidden files on the Fly.io Sprite Linux disk");
+        onAwardShard?.("sprite-disk-snoop", "Opened a private file in the Backroom");
         loadSpriteDisk();
       }
     } finally {
@@ -346,7 +523,7 @@ export function AnomalyLabView({
       const data = await res.json();
       if (res.ok && data.file) {
         doolAudio.playKeyUnlock();
-        setPlantSuccess(data.message || "File written to Sprite disk!");
+        setPlantSuccess(data.message || "Saved to the folder.");
         setPlantBody("");
         setSelectedFile(data.file);
         await loadSpriteDisk();
@@ -357,8 +534,8 @@ export function AnomalyLabView({
     }
   };
 
-  /* === 144 Hz INTERCEPTED VOICEMAIL ACTION === */
-  const interceptAndPlayVoicemail = async (opts: {
+  /* === VOICEMAILS === */
+  const playVoicemail = async (opts: {
     id: string;
     alternateLifeId?: string;
     isUncleU99?: boolean;
@@ -383,12 +560,12 @@ export function AnomalyLabView({
         realityCode: data.realityCode,
         voiceProfile: data.voiceProfile as VoicemailVoiceProfile,
         transcript: data.voicemail.transcript,
-        recordedAtLabel: data.voicemail.recordedAtLabel || "03:14 AM // 144 Hz",
-        frequencyMhz: data.voicemail.frequencyMhz || "144.00 Hz",
-        anomalyTag: data.voicemail.anomalyTag || "INTERCEPTED SIGNAL",
+        recordedAtLabel: data.voicemail.recordedAtLabel || "Late-Night Line",
+        frequencyMhz: data.voicemail.frequencyMhz || "144.1 Hz",
+        anomalyTag: data.voicemail.anomalyTag || "Recorded Message",
       };
       setActiveVoicemail(vm);
-      onAwardShard?.("voicemail-144hz", "Intercepted a 144 Hz alternate-life voicemail");
+      onAwardShard?.("voicemail-144hz", "Listened to an alternate-life voicemail");
 
       await voicemailAudio.playVoicemail({
         text: vm.transcript,
@@ -402,21 +579,21 @@ export function AnomalyLabView({
     }
   };
 
-  const playDirectLineThroughTape = async (turn: ConvergenceTurn) => {
-    const profile = getVoiceProfileForSpeaker(
-      turn.realityCode,
-      turn.isUncleU99,
+  const playGuestLine = async (msg: DinnerMessage) => {
+    const profile = resolveVoiceProfile(
+      msg.realityCode,
+      msg.isUncleU99,
       alternates
     );
     await voicemailAudio.playVoicemail({
-      text: turn.text,
+      text: msg.text,
       voiceProfile: profile,
       onStart: () => setVoicemailPlaying(true),
       onEnd: () => setVoicemailPlaying(false),
     });
   };
 
-  /* === TIMELINE SPLICE CHAMBER ACTION === */
+  /* === TIMELINE MERGE === */
   const handleSplice = async () => {
     if (!sourceAId || !sourceBId || sourceAId === sourceBId || splicing) return;
     setSplicing(true);
@@ -432,7 +609,7 @@ export function AnomalyLabView({
       });
       const data = await res.json();
       if (!res.ok || !data.alternateLife) {
-        setSpliceError(data.error || "Timeline splice destabilized.");
+        setSpliceError(data.error || "Could not merge those two files.");
         return;
       }
       doolAudio.playKeyUnlock();
@@ -440,52 +617,54 @@ export function AnomalyLabView({
         alternateLife: data.alternateLife,
         openingOutburst: data.openingOutburst,
       });
-      onAwardShard?.("chimera-splice", "Spliced 2 timelines into a cursed 6th Chimera (R-ERR)");
+      onAwardShard?.("chimera-splice", "Merged two alternate selves into one file");
       loadAlternates();
       loadSpriteDisk();
     } catch {
-      setSpliceError("Could not reach the Timeline Splice Chamber.");
+      setSpliceError("Could not reach the splice desk.");
     } finally {
       setSplicing(false);
     }
   };
 
+  const pulledCodes = new Set(alternates.map((a) => a.realityCode));
+  const filteredCatalog =
+    pullCategory === "All"
+      ? REALITY_PULL_CATALOG
+      : REALITY_PULL_CATALOG.filter((c) => c.category === pullCategory);
+
   return (
-    <div className="space-y-5 pb-24">
-      {/* HEADER BANNER */}
-      <div className="relative overflow-hidden rounded-2xl border-2 border-[#d17aff]/65 bg-gradient-to-r from-[#210f29]/95 via-[#2e1424]/95 to-[#162129]/95 px-5 py-4 shadow-[0_14px_45px_rgba(0,0,0,0.75)]">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.25em] text-[#ea9eff] uppercase">
-              <span className="h-2 w-2 rounded-full bg-[#e36bff] animate-ping" />
-              ANNEX U-99 // LIVE FLY.IO SPRITE ANOMALY LAB
+    <div className="space-y-8 pb-24">
+      {/* QUIET EDITORIAL HEADER + CLEAN UNDERLINE TABS */}
+      <div className="rounded-lg bg-[#1c130d]/95 border border-[#b8925a]/35 px-6 sm:px-8 pt-6 pb-0 shadow-lg">
+        <div className="flex flex-wrap items-end justify-between gap-4 pb-5">
+          <div className="max-w-2xl">
+            <div className="font-mono text-[11px] tracking-[0.2em] text-[#c7a169] uppercase">
+              The Gathering Room
             </div>
-            <h1 className="mt-1 font-serif text-2xl sm:text-3xl font-bold text-[#fff4de]">
-              The Unsanctioned Wing — Convergence, Sprite Disk &amp; Splicing
+            <h1 className="mt-1.5 font-serif text-2xl sm:text-3xl font-bold text-[#f7ebd4]">
+              Thanksgiving With Every Version of You
             </h1>
-            <p className="mt-0.5 text-xs sm:text-sm text-[#e5cde8]">
-              Where all 5 versions of <strong>{subjectName}</strong> argue live, leave real files on the Fly.io Linux Sprite disk, call on 144 Hz, and refuse to stay inside their dossiers.
+            <p className="mt-2 text-sm text-[#ccb89c] leading-relaxed">
+              Seat your alternate selves at one table, pull stranger versions of yourself out of all 20 realities — including opposite-gender and animal timelines — or inspect the real files this agent leaves behind on its disk.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-3 py-1 rounded-full bg-black/55 border border-[#8cf5a2]/50 font-mono text-[10px] text-[#9affb3]">
-              HOST: {diskTelemetry?.hostname || "dool-agent"} • PID {diskTelemetry?.pid || "—"}
-            </span>
-            <span className="px-3 py-1 rounded-full bg-black/55 border border-[#e39cff]/50 font-mono text-[10px] text-[#f2b8ff]">
-              BLEED: {bleedLevel === 0 ? "CALM" : bleedLevel === 1 ? "UNCANNY" : "UNHINGED"}
-            </span>
+          <div className="text-right font-mono text-[11px] text-[#a89276]">
+            <div>{alternates.length} versions in your file</div>
+            <div>{seatedIds.length + (inviteUncle ? 1 : 0)} seated at dinner</div>
           </div>
         </div>
 
-        {/* 4 SUB-TABS */}
-        <div className="mt-4 flex flex-wrap gap-2">
+        {/* Clean Hairline Underline Tabs (No pills, no emojis, generous spacing) */}
+        <div className="flex flex-wrap gap-6 border-t border-[#b8925a]/20 pt-1 -mb-px">
           {(
             [
-              { id: "convergence", label: "🕯️ Convergence Table", badge: "LIVE GROUP" },
-              { id: "disk", label: "🖥️ Sprite Linux Disk", badge: `${diskFiles.length} FILES` },
-              { id: "voicemails", label: "📼 144 Hz Voicemails", badge: "AUDIO DSP" },
-              { id: "splice", label: "🧬 Splice & Bleed Lab", badge: "R-ERR / 44-B" },
+              { id: "convergence", label: "Thanksgiving Table" },
+              { id: "pull", label: "Pull From 20 Realities" },
+              { id: "disk", label: "Backroom Files" },
+              { id: "voicemails", label: "Voicemails" },
+              { id: "splice", label: "Merge & Forms" },
             ] as const
           ).map((t) => {
             const active = subTab === t.id;
@@ -497,16 +676,13 @@ export function AnomalyLabView({
                   doolAudio.playKeySnap();
                   setSubTab(t.id);
                 }}
-                className={`px-4 py-2 rounded-lg font-serif text-sm font-bold flex items-center gap-2 border-2 transition-all cursor-pointer ${
+                className={`py-3.5 text-sm font-serif tracking-wide border-b-2 transition-colors cursor-pointer ${
                   active
-                    ? "bg-gradient-to-b from-[#6e2466] to-[#41143d] border-[#f4b0ff] text-white shadow-[0_0_20px_rgba(224,112,255,0.45)]"
-                    : "bg-black/45 border-[#a87b42]/45 text-[#e8d5b3] hover:border-[#e0a2ff]/70"
+                    ? "border-[#d8ad64] text-[#fff3da] font-semibold"
+                    : "border-transparent text-[#b59f82] hover:text-[#f0dfc2]"
                 }`}
               >
-                <span>{t.label}</span>
-                <span className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-black/55 text-[#ffd88a]">
-                  {t.badge}
-                </span>
+                {t.label}
               </button>
             );
           })}
@@ -514,118 +690,121 @@ export function AnomalyLabView({
       </div>
 
       {/* ==================================================================== */}
-      {/* TAB 1: THE CONVERGENCE TABLE (ALL 5 SELVES + UNCLE BARNABY U-99)      */}
+      {/* TAB 1: THANKSGIVING TABLE                                            */}
       {/* ==================================================================== */}
       {subTab === "convergence" && (
-        <div className="space-y-4">
-          {/* Seated Table Roster Bar */}
-          <div className="wood-panel rounded-2xl p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="font-mono text-[10px] tracking-[0.22em] text-[#f5cf87] uppercase flex items-center gap-1.5">
-                  <Flame className="h-3.5 w-3.5 text-amber-400" />
-                  THE CONVERGENCE TABLE — THANKSGIVING FROM ANOTHER DIMENSION
-                </div>
-                <div className="font-serif text-lg font-bold text-[#fff3da]">
-                  All {alternates.length} Versions of You Seated Around One Candlelit Table
-                </div>
-              </div>
-
-              {/* Chaos Meter + Uncle Barnaby Toggle */}
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    doolAudio.playKeySnap();
-                    setInviteUncle((v) => !v);
-                  }}
-                  className={`px-3 py-1.5 rounded-full border-2 font-mono text-[11px] font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                    inviteUncle
-                      ? "bg-[#1a3a22] border-[#8eff9d] text-[#c7ffd0] shadow-[0_0_14px_rgba(142,255,157,0.35)]"
-                      : "bg-black/45 border-[#8f6c47] text-[#baa280]"
-                  }`}
-                >
-                  <span>🥃 Uncle Barnaby (U-99):</span>
-                  <span>{inviteUncle ? "CRASHING TABLE" : "LOCKED IN /tmp"}</span>
-                </button>
-
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/55 border border-[#d6a65d]/50">
-                  <span className="font-mono text-[10px] text-[#f2c676]">CHAOS</span>
-                  <div className="w-20 h-2 rounded-full bg-[#24160e] overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-amber-400 via-fuchsia-500 to-red-500 transition-all duration-500"
-                      style={{ width: `${tableChaos}%` }}
-                    />
-                  </div>
-                  <span className="font-mono text-[11px] font-bold text-[#ffe5a3]">
-                    {tableChaos}%
-                  </span>
-                </div>
-              </div>
+        <div className="grid grid-cols-1 lg:grid-cols-[290px_1fr] gap-6 items-start">
+          {/* LEFT: SEATED GUESTS LIST */}
+          <div className="rounded-lg bg-[#1c130d]/95 border border-[#b8925a]/35 p-5 space-y-5 shadow-lg">
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif text-lg font-bold text-[#f5e7ce]">
+                Seated Guests
+              </h2>
+              <button
+                type="button"
+                onClick={() => setSubTab("pull")}
+                className="inline-flex items-center gap-1 text-xs font-mono text-[#d8ad64] hover:underline cursor-pointer"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                Pull More
+              </button>
             </div>
 
-            {/* Portrait Seating Ring */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-              {alternates.map((alt, idx) => (
-                <div
-                  key={alt.id}
-                  className="rounded-lg bg-black/45 border border-[#b58443]/40 p-2 flex items-center gap-2"
-                >
-                  <div className="h-11 w-10 shrink-0 rounded overflow-hidden border border-[#d4a55f]/50">
-                    <IllustratedPortrait
-                      variant={
-                        alt.realityCode === "R-ERR"
-                          ? "chimera"
-                          : ALT_VARIANTS[idx % ALT_VARIANTS.length]
-                      }
-                      realityCode={alt.realityCode}
-                      className="h-full w-full"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-mono text-[9px] font-bold text-[#f2c472]">
-                      {alt.realityCode}
-                    </div>
-                    <div className="font-serif text-xs font-bold text-[#fff3da] truncate">
-                      {alt.name}
-                    </div>
-                  </div>
-                </div>
-              ))}
+            <p className="text-xs text-[#b59f82] leading-relaxed">
+              Click any version of yourself to seat or excuse them from dinner. Pull a horse, cat, crow, or opposite-gender version from any of the 20 realities.
+            </p>
 
-              {/* Anomaly U-99 Folding Chair */}
-              <div
-                className={`rounded-lg p-2 flex items-center gap-2 border-2 transition-all ${
+            <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+              {alternates.map((alt, idx) => {
+                const seated = seatedIds.includes(alt.id);
+                return (
+                  <button
+                    key={alt.id}
+                    type="button"
+                    onClick={() => toggleSeat(alt.id)}
+                    className={`w-full text-left rounded-md p-2.5 border transition-colors flex items-center gap-3 cursor-pointer ${
+                      seated
+                        ? "bg-[#291c14] border-[#c59b57]/55 text-[#f7ebd4]"
+                        : "bg-[#150e09]/60 border-[#b8925a]/15 text-[#8f7b63] opacity-65 hover:opacity-90"
+                    }`}
+                  >
+                    <div className="h-12 w-10 shrink-0 rounded-sm overflow-hidden border border-[#b8925a]/35">
+                      <IllustratedPortrait
+                        variant={resolvePortraitVariant(alt, idx)}
+                        realityCode={alt.realityCode}
+                        className="h-full w-full"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-serif text-sm font-semibold truncate">
+                        {alt.name}
+                      </div>
+                      <div className="font-mono text-[10px] text-[#b89c78] truncate">
+                        {alt.realityCode} · {alt.portraitConfig?.species && alt.portraitConfig.species !== "human" ? alt.portraitConfig.species : alt.title}
+                      </div>
+                    </div>
+                    <span className="font-mono text-[10px] text-[#cfa258]">
+                      {seated ? "In" : "Out"}
+                    </span>
+                  </button>
+                );
+              })}
+
+              {/* Uncle Barnaby Chair */}
+              <button
+                type="button"
+                onClick={() => {
+                  doolAudio.playKeySnap();
+                  setInviteUncle((v) => !v);
+                }}
+                className={`w-full text-left rounded-md p-2.5 border transition-colors flex items-center gap-3 cursor-pointer ${
                   inviteUncle
-                    ? "bg-[#15291a]/80 border-[#84f294]/70"
-                    : "bg-black/30 border-dashed border-[#705538] opacity-50"
+                    ? "bg-[#291c14] border-[#c59b57]/55 text-[#f7ebd4]"
+                    : "bg-[#150e09]/60 border-[#b8925a]/15 text-[#8f7b63] opacity-65"
                 }`}
               >
-                <div className="h-11 w-10 shrink-0 rounded overflow-hidden border border-[#84f294]/60">
+                <div className="h-12 w-10 shrink-0 rounded-sm overflow-hidden border border-[#b8925a]/35">
                   <IllustratedPortrait
                     variant="uncle-u99"
                     realityCode="U-99"
                     className="h-full w-full"
                   />
                 </div>
-                <div className="min-w-0">
-                  <div className="font-mono text-[9px] font-bold text-[#98ff9e]">
-                    U-99 • UNPRUNABLE
-                  </div>
-                  <div className="font-serif text-xs font-bold text-[#eaffea] truncate">
+                <div className="min-w-0 flex-1">
+                  <div className="font-serif text-sm font-semibold truncate">
                     Uncle Barnaby
                   </div>
+                  <div className="font-mono text-[10px] text-[#b89c78] truncate">
+                    Uninvited Relative
+                  </div>
                 </div>
-              </div>
+                <span className="font-mono text-[10px] text-[#cfa258]">
+                  {inviteUncle ? "In" : "Out"}
+                </span>
+              </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setSubTab("pull")}
+              className="w-full py-2.5 px-4 rounded-md border border-[#c59b57]/55 bg-[#2a1c13] hover:bg-[#382519] text-[#f5e5c7] font-serif text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              Pull Another Reality to Dinner
+            </button>
           </div>
 
-          {/* Live Group Argument Stream */}
-          <div className="wood-panel rounded-2xl overflow-hidden flex flex-col">
-            <div className="px-5 py-3 bg-gradient-to-r from-[#2c152e] via-[#341a14] to-[#1e120b] border-b border-[#b58443]/40 flex flex-wrap items-center justify-between gap-2">
-              <div className="font-mono text-xs text-[#f5cf87] flex items-center gap-2">
-                <Users className="h-4 w-4 text-[#eb9cff]" />
-                <span>LIVE MULTI-AGENT TRANSCRIPT (SAVED TO convergence_minutes.log ON SPRITE)</span>
+          {/* RIGHT: CONVERSATION STREAM (USER MESSAGES VISIBLE + SEQUENTIAL REPLIES) */}
+          <div className="rounded-lg bg-[#1c130d]/95 border border-[#b8925a]/35 flex flex-col min-h-[600px] shadow-lg overflow-hidden">
+            {/* Subtle Header */}
+            <div className="px-6 py-4 border-b border-[#b8925a]/25 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="font-serif text-xl font-bold text-[#f7ebd4]">
+                  The Dining Room
+                </h2>
+                <p className="text-xs text-[#b59f82] mt-0.5">
+                  {watsonWhisper}
+                </p>
               </div>
               {voicemailPlaying && (
                 <button
@@ -634,93 +813,107 @@ export function AnomalyLabView({
                     voicemailAudio.stop();
                     setVoicemailPlaying(false);
                   }}
-                  className="px-2.5 py-1 rounded bg-[#8a1f1c] text-white font-mono text-[10px] flex items-center gap-1"
+                  className="px-3 py-1.5 rounded border border-[#9e3a35] bg-[#5c1b18] text-xs font-mono text-[#fce4df] inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Square className="h-3 w-3" /> Stop Tape
+                  <Square className="h-3 w-3" /> Stop Audio
                 </button>
               )}
             </div>
 
-            <div className="p-5 space-y-3.5 min-h-[300px] max-h-[460px] overflow-y-auto">
-              {tableTurns.length === 0 ? (
-                <div className="py-10 text-center space-y-2">
-                  <div className="font-serif text-xl text-[#fce4b4]">
-                    The candles are lit. All five of you are staring silently across the mahogany table.
-                  </div>
-                  <p className="text-xs font-mono text-[#cbb28d] max-w-lg mx-auto">
-                    Throw a provocation onto the table below — your alternate selves will argue WITH EACH OTHER live via the Fly.io Sprite + OpenRouter Connector (and call you out if you snooped their Sprite disk files or signed Form 44-B!).
+            {/* Chat Feed with Generous Breathing Room */}
+            <div className="flex-1 px-6 py-6 space-y-5 overflow-y-auto max-h-[480px]">
+              {messages.length === 0 ? (
+                <div className="py-12 max-w-lg mx-auto text-center space-y-3">
+                  <p className="font-serif text-xl text-[#f5e7ce]">
+                    Everyone is seated. Nobody wants to speak first.
+                  </p>
+                  <p className="text-sm text-[#b59f82] leading-relaxed">
+                    Say something below — ask who has the best life, bring up old family drama, or pull a horse or opposite-gender version of yourself from another reality to join the table.
                   </p>
                 </div>
               ) : (
-                tableTurns.map((turn, i) => {
-                  const isUncle = Boolean(turn.isUncleU99 || turn.realityCode === "U-99");
-                  const isChimera = turn.realityCode === "R-ERR";
+                messages.map((msg) => {
+                  if (msg.sender === "SYSTEM") {
+                    return (
+                      <div
+                        key={msg.id}
+                        className="py-1 text-center font-mono text-[11px] text-[#b59c7a] border-y border-[#b8925a]/15"
+                      >
+                        {msg.text}
+                      </div>
+                    );
+                  }
+
+                  if (msg.sender === "USER") {
+                    return (
+                      <motion.div
+                        key={msg.id}
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="flex justify-end"
+                      >
+                        <div className="max-w-[78%] rounded-md bg-[#3c2516] border border-[#c59b57]/45 px-5 py-3.5 text-[#fdf3e1] shadow">
+                          <div className="font-mono text-[10px] tracking-wider uppercase text-[#d8b377] mb-1">
+                            You · R01
+                          </div>
+                          <p className="text-[15px] leading-relaxed">
+                            {msg.text}
+                          </p>
+                        </div>
+                      </motion.div>
+                    );
+                  }
+
                   return (
                     <motion.div
-                      key={`${turn.speakerName}-${i}`}
-                      initial={{ opacity: 0, y: 12 }}
+                      key={msg.id}
+                      initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: (i % 4) * 0.14 }}
-                      className={`flex items-start gap-3 rounded-xl p-3.5 border-2 shadow-md ${
-                        isUncle
-                          ? "bg-gradient-to-r from-[#162d1c] to-[#272013] border-[#8eff9d]/70 text-[#ecffef]"
-                          : isChimera
-                            ? "bg-gradient-to-r from-[#2c1038] to-[#112a36] border-[#ff66e6]/70 text-[#fce8ff]"
-                            : "bg-gradient-to-b from-[#faf0dc] to-[#ead7b2] border-[#8b5d31] text-[#22160d]"
-                      }`}
+                      className="flex items-start gap-3.5 max-w-[88%]"
                     >
-                      <div className="h-14 w-12 shrink-0 rounded overflow-hidden border border-[#8f6332]/70 shadow">
+                      <div className="h-12 w-10 shrink-0 rounded-sm overflow-hidden border border-[#8e673a]/60 mt-0.5">
                         <IllustratedPortrait
-                          variant={getVariantForSpeaker(
-                            turn.realityCode,
-                            isUncle,
-                            alternates
-                          )}
-                          realityCode={turn.realityCode}
+                          variant={
+                            msg.portraitVariant ||
+                            resolveSpeakerVariant(
+                              msg.realityCode,
+                              msg.isUncleU99,
+                              alternates
+                            )
+                          }
+                          realityCode={msg.realityCode}
                           className="h-full w-full"
                         />
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className={`font-serif text-sm font-bold ${
-                                isUncle
-                                  ? "text-[#a4ffad]"
-                                  : isChimera
-                                    ? "text-[#ff8ef0]"
-                                    : "text-dool-burgundy"
-                              }`}
-                            >
-                              {turn.speakerName}
+
+                      <div className="flex-1 rounded-md bg-[#f4ead6] border border-[#a88252]/60 px-5 py-3.5 text-[#22170f] shadow-sm">
+                        <div className="flex items-center justify-between gap-3 mb-1.5">
+                          <div className="flex items-baseline gap-2 flex-wrap">
+                            <span className="font-serif text-sm font-bold text-[#6e1f1c]">
+                              {msg.speakerName}
                             </span>
-                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-black/25 font-bold">
-                              {turn.realityCode}
+                            <span className="font-mono text-[10px] text-[#785c3f]">
+                              {msg.realityCode}
+                              {msg.mood ? ` · ${msg.mood}` : ""}
                             </span>
-                            <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-black/15">
-                              {turn.mood}
-                            </span>
-                            {turn.interrupted && (
-                              <span className="font-mono text-[9px] italic opacity-80">
-                                ↳ cutting off {turn.interrupted}
+                            {msg.interrupted && (
+                              <span className="text-[11px] italic text-[#806346]">
+                                cutting off {msg.interrupted}
                               </span>
                             )}
                           </div>
                           <button
                             type="button"
-                            onClick={() => playDirectLineThroughTape(turn)}
-                            title="Hear this line through the 144 Hz voice filter"
-                            className={`px-2 py-0.5 rounded font-mono text-[9px] inline-flex items-center gap-1 border cursor-pointer ${
-                              isUncle || isChimera
-                                ? "border-white/30 text-white hover:bg-white/10"
-                                : "border-[#8b5d31]/50 text-[#5e3a1a] hover:bg-[#d8be8e]"
-                            }`}
+                            onClick={() => playGuestLine(msg)}
+                            className="text-[11px] font-mono text-[#735334] hover:text-[#22170f] inline-flex items-center gap-1 cursor-pointer"
+                            title="Hear spoken line"
                           >
-                            <Volume2 className="h-3 w-3" /> Hear
+                            <Volume2 className="h-3 w-3" />
+                            Listen
                           </button>
                         </div>
-                        <p className="mt-1.5 font-serif text-[15px] leading-snug">
-                          &ldquo;{turn.text}&rdquo;
+                        <p className="font-serif text-[16px] leading-relaxed text-[#24180f]">
+                          {msg.text}
                         </p>
                       </div>
                     </motion.div>
@@ -728,69 +921,61 @@ export function AnomalyLabView({
                 })
               )}
 
-              {tableLoading && (
-                <div className="rounded-xl bg-[#2a152e]/85 border border-[#e39cff]/60 p-4 text-center font-serif italic text-sm text-[#f7dcff] flex items-center justify-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[#f09eff] animate-spin" />
-                  All {alternates.length} versions of you are talking over each other on the Fly.io Sprite...
+              {/* Natural One-at-a-Time Typing Indicator */}
+              {(tableLoading || typingGuest) && (
+                <div className="flex items-center gap-2.5 text-sm italic font-serif text-[#cbb596] pl-14">
+                  <span>{typingGuest || "Someone across the table"} is speaking...</span>
                 </div>
               )}
 
               {tableError && (
-                <div className="rounded-lg bg-[#5b1d1b] border border-[#df6d69] p-3 font-mono text-xs text-[#ffe0de]">
+                <div className="rounded-md bg-[#4a1a18] border border-[#9e3e39] px-4 py-3 text-xs font-mono text-[#f7dad8]">
                   {tableError}
                 </div>
               )}
+
+              <div ref={feedEndRef} />
             </div>
 
-            {/* Watson's Whisper + Sprite Disk Note */}
-            <div className="px-5 py-2.5 bg-black/50 border-t border-[#b58443]/35 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="font-serif italic text-[#f2d6a4]">
-                🦉 <strong>Watson whispers:</strong> &ldquo;{watsonWhisper}&rdquo;
-              </div>
-              {leakedNote && (
-                <div className="font-mono text-[10px] text-[#9affb3] bg-black/55 px-2.5 py-1 rounded border border-[#65d484]/40">
-                  {leakedNote}
+            {/* Quiet Conversation Starters + Clean Input Bar */}
+            <div className="px-6 py-5 border-t border-[#b8925a]/25 bg-[#160e0a] space-y-4">
+              {messages.length === 0 && (
+                <div className="grid sm:grid-cols-2 gap-2.5">
+                  {DINNER_STARTERS.map((starter) => (
+                    <button
+                      key={starter}
+                      type="button"
+                      disabled={tableLoading || Boolean(typingGuest) || loadingAlts}
+                      onClick={() => sendDinnerMessage(starter)}
+                      className="text-left px-4 py-2.5 rounded-md bg-[#241912] hover:bg-[#312218] border border-[#b8925a]/30 text-sm font-serif text-[#ead8ba] transition-colors disabled:opacity-45 cursor-pointer"
+                    >
+                      &ldquo;{starter}&rdquo;
+                    </button>
+                  ))}
                 </div>
               )}
-            </div>
-
-            {/* Dinner Provocation Chips + Free Input */}
-            <div className="p-4 bg-black/40 border-t border-[#b58443]/40 space-y-3">
-              <div className="grid sm:grid-cols-2 gap-2">
-                {DINNER_PROMPTS.map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    disabled={tableLoading || loadingAlts}
-                    onClick={() => runTableTopic(prompt)}
-                    className="text-left px-3.5 py-2 rounded-lg bg-[#f6e8cb] hover:bg-[#fff4dc] border border-[#8e6236] font-serif text-xs sm:text-sm font-semibold text-[#22160d] transition-all disabled:opacity-45 cursor-pointer"
-                  >
-                    🕯️ &ldquo;{prompt}&rdquo;
-                  </button>
-                ))}
-              </div>
 
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  runTableTopic(topicDraft);
+                  sendDinnerMessage(topicDraft);
                 }}
-                className="flex items-center gap-2"
+                className="flex items-center gap-3"
               >
                 <input
                   type="text"
                   value={topicDraft}
                   onChange={(e) => setTopicDraft(e.target.value)}
-                  disabled={tableLoading}
-                  placeholder={`Throw any topic, accusation, or Thanksgiving question onto the table...`}
-                  className="flex-1 rounded-full bg-[#1a110b] border-2 border-[#c89652]/65 px-4 py-2.5 text-sm text-[#fff4de] placeholder:text-[#9c8264] focus:outline-none focus:border-[#f09eff]"
+                  disabled={tableLoading || Boolean(typingGuest)}
+                  placeholder="Say something to the table..."
+                  className="flex-1 rounded-md bg-[#1f150f] border border-[#b8925a]/45 px-4 py-3 text-sm text-[#f7ebd4] placeholder:text-[#8c7860] focus:outline-none focus:border-[#d8ad64]"
                 />
                 <button
                   type="submit"
-                  disabled={tableLoading || !topicDraft.trim()}
-                  className="gold-bevel-btn px-5 py-2.5 rounded-full inline-flex items-center gap-1.5 font-serif text-sm font-bold disabled:opacity-40 cursor-pointer"
+                  disabled={tableLoading || Boolean(typingGuest) || !topicDraft.trim()}
+                  className="px-5 py-3 rounded-md bg-[#7d221f] hover:bg-[#962a26] border border-[#c99752]/50 text-[#fdf3e1] font-serif text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-40 transition-colors cursor-pointer"
                 >
-                  Stir Chaos
+                  Speak
                   <Send className="h-3.5 w-3.5" />
                 </button>
               </form>
@@ -800,30 +985,146 @@ export function AnomalyLabView({
       )}
 
       {/* ==================================================================== */}
-      {/* TAB 2: HAUNTED FLY.IO SPRITE LINUX DISK INSPECTOR                    */}
+      {/* TAB 2: PULL YOURSELF FROM ANY OF THE 20 REALITIES                    */}
+      {/* ==================================================================== */}
+      {subTab === "pull" && (
+        <div className="space-y-6">
+          <div className="rounded-lg bg-[#1c130d]/95 border border-[#b8925a]/35 p-6 flex flex-wrap items-center justify-between gap-4">
+            <div className="max-w-2xl">
+              <h2 className="font-serif text-2xl font-bold text-[#f7ebd4]">
+                Pull Another Version of Yourself
+              </h2>
+              <p className="mt-1.5 text-sm text-[#c7b398] leading-relaxed">
+                You are not human, the same gender, or the same tax bracket in all 20 realities. Pull any version below into the Department — they will appear in <strong>Other Lives</strong> and immediately pull up a chair at the <strong>Thanksgiving Table</strong>.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {["All", "Animal", "Opposite Gender", "Status & Wealth", "Strange Branch"].map(
+                (cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setPullCategory(cat)}
+                    className={`px-3.5 py-1.5 rounded-md text-xs font-mono border transition-colors cursor-pointer ${
+                      pullCategory === cat
+                        ? "bg-[#382518] border-[#d8ad64] text-[#fff3da]"
+                        : "bg-[#150e09] border-[#b8925a]/25 text-[#a89378] hover:text-[#ebd8ba]"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                )
+              )}
+            </div>
+          </div>
+
+          {pullNotice && (
+            <div className="rounded-md bg-[#261b12] border border-[#c59b57]/55 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm text-[#f7ebd4]">
+              <span>{pullNotice}</span>
+              <button
+                type="button"
+                onClick={() => setSubTab("convergence")}
+                className="font-serif text-sm font-semibold text-[#dfb267] hover:underline cursor-pointer"
+              >
+                Return to Thanksgiving Table →
+              </button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            {filteredCatalog.map((item) => {
+              const alreadyPulled = pulledCodes.has(item.realityCode);
+              const isPulling = pullingCode === item.realityCode;
+              return (
+                <div
+                  key={item.realityCode}
+                  className="rounded-lg bg-[#f4ead6] border border-[#a88252]/65 p-5 text-[#22170f] flex flex-col justify-between gap-4 shadow"
+                >
+                  <div className="flex items-start gap-4">
+                    <div className="h-24 w-20 shrink-0 rounded-sm overflow-hidden border border-[#7d5a34]/50 bg-[#1e140e]">
+                      <IllustratedPortrait
+                        variant={item.portraitVariant}
+                        realityCode={item.realityCode}
+                        className="h-full w-full"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="font-mono text-[10px] tracking-wider uppercase text-[#7d221f]">
+                        {item.realityCode} · {item.category}
+                      </div>
+                      <h3 className="font-serif text-lg font-bold text-[#1f150e] leading-snug">
+                        {item.shortLabel}
+                      </h3>
+                      <p className="text-xs text-[#59432d] leading-relaxed">
+                        {item.blurb}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-[#8f6c43]/25 flex items-center justify-between gap-3">
+                    <span className="font-mono text-[10px] text-[#755a3e] uppercase">
+                      {item.species === "human" ? "Human branch" : `Species: ${item.species}`}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isPulling || Boolean(pullingCode)}
+                      onClick={() =>
+                        alreadyPulled
+                          ? setSubTab("convergence")
+                          : handlePullReality(item.realityCode)
+                      }
+                      className={`px-4 py-2 rounded-md text-xs font-serif font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        alreadyPulled
+                          ? "bg-[#e3d2b3] text-[#45311e] border border-[#9c794e]"
+                          : "bg-[#261810] hover:bg-[#3a2519] text-[#f7ebd4]"
+                      } disabled:opacity-45`}
+                    >
+                      {alreadyPulled ? (
+                        <>
+                          <Check className="h-3.5 w-3.5" />
+                          Seated at Table
+                        </>
+                      ) : isPulling ? (
+                        "Pulling across..."
+                      ) : (
+                        <>
+                          <UserPlus className="h-3.5 w-3.5" />
+                          Pull Into Dinner
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* TAB 3: BACKROOM FILES (REAL SPRITE LINUX DISK — CLEAN & CLEAR)       */}
       {/* ==================================================================== */}
       {subTab === "disk" && (
-        <div className="space-y-4">
-          {/* Live Linux Host Bar */}
-          <div className="rounded-xl bg-[#0c1210] border-2 border-[#4cc97a]/55 px-4 py-3 font-mono text-xs text-[#a5f5bf] flex flex-wrap items-center justify-between gap-3 shadow-lg">
-            <div className="flex items-center gap-2">
-              <Terminal className="h-4 w-4 text-[#58f293]" />
-              <span className="font-bold">
-                sprite@{diskTelemetry?.hostname || "dool-agent"}:{diskDir || `/home/sprite/annex-memory/${subjectCode}`} $ ls -la
-              </span>
+        <div className="space-y-6">
+          <div className="rounded-lg bg-[#1c130d]/95 border border-[#b8925a]/35 p-6 flex flex-wrap items-center justify-between gap-4">
+            <div className="max-w-2xl">
+              <h2 className="font-serif text-2xl font-bold text-[#f7ebd4]">
+                Backroom Files
+              </h2>
+              <p className="mt-1.5 text-sm text-[#c7b398] leading-relaxed">
+                These are real text files living on the agent&apos;s Fly.io Linux computer ({diskTelemetry?.hostname || "dool-agent"}, {diskTelemetry?.kernel || "Linux"}). If you open a private note, the person who wrote it will know — and if you leave your own note here, they will read it.
+              </p>
             </div>
-            <div className="flex flex-wrap items-center gap-3 text-[11px]">
-              <span>OS: {diskTelemetry?.platform || "Linux"}</span>
-              <span>RSS: {diskTelemetry?.memoryRssMb ?? 0}MB</span>
-              <span className="text-[#ff9b9b] font-bold">
-                SNOOP TRAPS TRIGGERED: {snoopCount}
-              </span>
+
+            <div className="flex items-center gap-4 font-mono text-xs text-[#b8a286]">
+              <span>Files opened: {snoopCount}</span>
               <button
                 type="button"
                 onClick={loadSpriteDisk}
-                className="px-2.5 py-1 rounded bg-[#183324] hover:bg-[#234d36] border border-[#58f293]/50 inline-flex items-center gap-1 cursor-pointer"
+                className="px-3.5 py-2 rounded-md bg-[#291c14] hover:bg-[#38261b] border border-[#b8925a]/35 text-[#f2e2c6] inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <RefreshCw className={`h-3 w-3 ${diskLoading ? "animate-spin" : ""}`} />
+                <RefreshCw className={`h-3.5 w-3.5 ${diskLoading ? "animate-spin" : ""}`} />
                 Refresh
               </button>
             </div>
@@ -832,143 +1133,131 @@ export function AnomalyLabView({
           <AnimatePresence>
             {snoopAlert && (
               <motion.div
-                initial={{ opacity: 0, y: -8 }}
+                initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
-                className="rounded-xl bg-[#541418] border-2 border-[#ff7070] px-4 py-3 font-mono text-xs text-[#ffe3e3] flex items-center gap-2 shadow-lg"
+                className="rounded-md bg-[#3c1917] border border-[#9e4742] px-5 py-3 text-sm text-[#fae2e0]"
               >
-                <Eye className="h-4 w-4 text-[#ff8787] shrink-0 animate-pulse" />
-                <span>{snoopAlert}</span>
+                {snoopAlert}
               </motion.div>
             )}
           </AnimatePresence>
 
-          <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-5 items-start">
-            {/* LEFT: REAL LINUX DIRECTORY LISTING */}
-            <div className="rounded-2xl bg-[#0e1513] border-2 border-[#428f61]/60 overflow-hidden shadow-xl">
-              <div className="px-4 py-3 bg-[#14241e] border-b border-[#428f61]/45 flex items-center justify-between">
-                <div className="font-mono text-xs font-bold text-[#95f5b4] flex items-center gap-1.5">
-                  <HardDrive className="h-4 w-4" />
-                  LIVE SPRITE FILESYSTEM
+          <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6 items-start">
+            {/* LEFT: CLEAN FILE LIST + LEAVE A NOTE */}
+            <div className="space-y-5">
+              <div className="rounded-lg bg-[#1c130d]/95 border border-[#b8925a]/35 overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-[#b8925a]/25 flex items-center justify-between">
+                  <span className="font-serif text-base font-bold text-[#f5e7ce] inline-flex items-center gap-2">
+                    <FolderOpen className="h-4 w-4 text-[#cfa258]" />
+                    Folder Contents
+                  </span>
+                  <span className="font-mono text-[10px] text-[#9e8970]">
+                    {diskFiles.length} files
+                  </span>
                 </div>
-                <span className="font-mono text-[10px] text-[#7cc998]">
-                  REAL LINUX INODES
-                </span>
-              </div>
 
-              <div className="divide-y divide-[#254534]">
-                {diskFiles.map((file) => {
-                  const active = selectedFile?.name === file.name;
-                  return (
-                    <button
-                      key={file.name}
-                      type="button"
-                      onClick={() => openDiskFile(file.name)}
-                      className={`w-full text-left px-4 py-3 transition-colors cursor-pointer ${
-                        active
-                          ? "bg-[#1d3b2d] text-white"
-                          : "hover:bg-[#152920] text-[#cdebd7]"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-bold truncate flex items-center gap-1.5">
-                          <FileCode2 className="h-3.5 w-3.5 text-[#75eb9d] shrink-0" />
-                          {file.name}
-                        </span>
-                        <span
-                          className={`font-mono text-[9px] px-1.5 py-0.5 rounded font-bold shrink-0 ${
-                            file.classification === "FORBIDDEN"
-                              ? "bg-[#8f1f24] text-[#ffe1e1]"
-                              : file.classification === "CONTRABAND"
-                                ? "bg-[#1c5e2c] text-[#caffd6]"
-                                : file.classification === "USER_PLANTED"
-                                  ? "bg-[#6b267d] text-[#f8d4ff]"
-                                  : "bg-[#3d311a] text-[#ffe3a3]"
-                          }`}
-                        >
-                          {file.classification}
-                        </span>
-                      </div>
-                      <div className="mt-1 font-mono text-[10px] text-[#7ba88d] flex items-center justify-between">
-                        <span>
-                          {file.mode} • {file.ownerLabel}
-                        </span>
-                        <span>
-                          {file.sizeBytes}B • ino:{file.inode}
-                        </span>
-                      </div>
-                      {file.snoopedCount > 0 && (
-                        <div className="mt-1 font-mono text-[9px] text-[#ff9898]">
-                          👁 Snooped {file.snoopedCount}× (characters notified)
+                <div className="divide-y divide-[#b8925a]/15">
+                  {diskFiles.map((file) => {
+                    const active = selectedFile?.name === file.name;
+                    return (
+                      <button
+                        key={file.name}
+                        type="button"
+                        onClick={() => openDiskFile(file.name)}
+                        className={`w-full text-left px-5 py-3.5 transition-colors cursor-pointer ${
+                          active
+                            ? "bg-[#2e2016] text-[#fff5e2]"
+                            : "hover:bg-[#241912] text-[#dfcfb4]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs font-semibold truncate flex items-center gap-2">
+                            <FileText className="h-3.5 w-3.5 text-[#c79d58] shrink-0" />
+                            {file.name}
+                          </span>
+                          <span className="font-mono text-[10px] text-[#a68f73] shrink-0">
+                            {file.sizeBytes} B
+                          </span>
                         </div>
-                      )}
-                    </button>
-                  );
-                })}
+                        <div className="mt-1 flex items-center justify-between text-[11px] text-[#9c866b]">
+                          <span>{file.ownerLabel}</span>
+                          {file.classification === "FORBIDDEN" && (
+                            <span className="text-[#c96e68]">Private</span>
+                          )}
+                          {file.snoopedCount > 0 && (
+                            <span className="text-[#cfa258]">
+                              Opened {file.snoopedCount}×
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              {/* Plant Your Own File Onto the Sprite Disk! */}
+              {/* Leave a Note in the Folder */}
               <form
                 onSubmit={handlePlantFile}
-                className="p-4 border-t-2 border-[#428f61]/45 bg-[#0a100e] space-y-2.5"
+                className="rounded-lg bg-[#1c130d]/95 border border-[#b8925a]/35 p-5 space-y-3.5"
               >
-                <div className="font-mono text-[10px] tracking-[0.16em] text-[#e5a8ff] uppercase flex items-center gap-1.5">
-                  <Upload className="h-3.5 w-3.5" />
-                  PLANT A FILE ON THE SPRITE DISK (THEY WILL READ IT!)
+                <div>
+                  <h3 className="font-serif text-base font-bold text-[#f5e7ce]">
+                    Leave a Note on Disk
+                  </h3>
+                  <p className="text-xs text-[#ab967c] mt-0.5">
+                    Write a file into the folder. Watson and your dinner guests will read it.
+                  </p>
                 </div>
                 <input
                   type="text"
                   value={plantName}
                   onChange={(e) => setPlantName(e.target.value)}
-                  placeholder="filename.txt"
-                  className="w-full rounded bg-[#14201c] border border-[#428f61]/60 px-3 py-1.5 font-mono text-xs text-[#dcffe6] focus:outline-none focus:border-[#8dffb3]"
+                  placeholder="note.txt"
+                  className="w-full rounded-md bg-[#140d09] border border-[#b8925a]/35 px-3.5 py-2 font-mono text-xs text-[#f5e7ce] focus:outline-none focus:border-[#d8ad64]"
                 />
                 <textarea
-                  rows={2}
+                  rows={3}
                   value={plantBody}
                   onChange={(e) => setPlantBody(e.target.value)}
-                  placeholder="Leave a message on the Sprite disk for Watson & your Alternate Selves to discover..."
-                  className="w-full rounded bg-[#14201c] border border-[#428f61]/60 px-3 py-1.5 font-mono text-xs text-[#dcffe6] focus:outline-none focus:border-[#8dffb3]"
+                  placeholder="Write something for the others to find..."
+                  className="w-full rounded-md bg-[#140d09] border border-[#b8925a]/35 px-3.5 py-2.5 text-sm text-[#f5e7ce] placeholder:text-[#7d6a54] focus:outline-none focus:border-[#d8ad64]"
                 />
                 <button
                   type="submit"
                   disabled={planting || !plantBody.trim()}
-                  className="w-full py-2 rounded bg-[#21663c] hover:bg-[#2a804b] text-white font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-40 cursor-pointer"
+                  className="w-full py-2.5 rounded-md bg-[#332216] hover:bg-[#452e1e] border border-[#c59b57]/50 text-[#f7ebd4] font-serif text-sm font-semibold disabled:opacity-40 cursor-pointer"
                 >
-                  {planting ? "Writing to Linux FS..." : "echo > Write Directly to Sprite Disk"}
+                  {planting ? "Saving..." : "Save File to Folder"}
                 </button>
                 {plantSuccess && (
-                  <div className="font-mono text-[10px] text-[#8dffb3]">
-                    ✓ {plantSuccess}
-                  </div>
+                  <p className="text-xs text-[#d8b473]">{plantSuccess}</p>
                 )}
               </form>
             </div>
 
-            {/* RIGHT: FILE VIEWER */}
-            <div className="rounded-2xl bg-[#0b110f] border-2 border-[#428f61]/60 overflow-hidden min-h-[440px] flex flex-col shadow-xl">
-              <div className="px-4 py-3 bg-[#14241e] border-b border-[#428f61]/45 flex items-center justify-between">
-                <div className="font-mono text-xs text-[#b6f7ca] truncate">
+            {/* RIGHT: CLEAN DOCUMENT SHEET */}
+            <div className="rounded-lg bg-[#f4ead6] border border-[#a88252]/65 min-h-[480px] flex flex-col text-[#22170f] shadow">
+              <div className="px-6 py-4 border-b border-[#8f6c43]/30 flex flex-wrap items-center justify-between gap-2">
+                <div className="font-mono text-xs text-[#694d32] truncate">
                   {selectedFile
-                    ? `$ cat ${selectedFile.fullPath}`
-                    : "$ select any file on the left to inspect the Sprite's real Linux disk"}
+                    ? selectedFile.fullPath
+                    : diskDir || `/home/sprite/annex-memory/${subjectCode}`}
                 </div>
                 {selectedFile && (
-                  <span className="font-mono text-[10px] text-[#7cc998] shrink-0">
-                    {selectedFile.sizeBytes} bytes
-                  </span>
+                  <div className="font-mono text-[11px] text-[#7a5d40]">
+                    inode {selectedFile.inode} · {selectedFile.mode}
+                  </div>
                 )}
               </div>
 
-              <div className="flex-1 p-5 font-mono text-xs sm:text-[13px] leading-relaxed text-[#d9ffe6] whitespace-pre-wrap overflow-x-auto">
+              <div className="flex-1 p-6 sm:p-8 font-mono text-[13px] leading-7 text-[#261a11] whitespace-pre-wrap overflow-x-auto">
                 {selectedFile ? (
                   fileContent
                 ) : (
-                  <div className="h-full flex flex-col items-center justify-center text-center py-16 text-[#7ba88d] space-y-2">
-                    <Terminal className="h-10 w-10 opacity-60" />
-                    <p className="max-w-md">
-                      Every file on the left physically exists on the Fly.io Sprite&apos;s persistent Linux filesystem. Open <strong className="text-[#ff9c9c]">watson_private_psych_eval.txt</strong> or <strong className="text-[#ff9c9c]">alt_r02_deleted_drafts.md</strong> — then talk to Watson or your alternates to watch them catch you snooping!
-                    </p>
+                  <div className="h-full py-16 text-center font-serif text-base text-[#6e553b] max-w-md mx-auto leading-relaxed">
+                    Select any file on the left to read it directly off the Fly.io Sprite&apos;s disk. Opening <strong>watson_private_notes.txt</strong> or <strong>unsent_draft_r02.txt</strong> leaves a read record they will bring up later.
                   </div>
                 )}
               </div>
@@ -978,29 +1267,21 @@ export function AnomalyLabView({
       )}
 
       {/* ==================================================================== */}
-      {/* TAB 3: INTERCEPTED 144 Hz LO-FI VOICEMAIL TAPE DECK                  */}
+      {/* TAB 4: VOICEMAILS (QUIET BRASS TAPE DECK)                            */}
       {/* ==================================================================== */}
       {subTab === "voicemails" && (
-        <div className="space-y-5">
-          {/* Vintage Cassette Receiver + Live Web Audio Oscilloscope */}
-          <div className="wood-panel rounded-2xl p-5 border-2 border-[#d4a259]/70 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="h-12 w-12 rounded-xl bg-[#29140c] border-2 border-[#e0ab58] flex items-center justify-center text-[#ffd785]">
-                  <CassetteTape
-                    className={`h-6 w-6 ${voicemailPlaying ? "animate-spin" : ""}`}
-                  />
+        <div className="space-y-6">
+          <div className="rounded-lg bg-[#1c130d]/95 border border-[#b8925a]/35 p-6 space-y-5 shadow-lg">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="font-mono text-[11px] tracking-[0.18em] text-[#c7a169] uppercase">
+                  Answering Machine · Late-Night Recordings
                 </div>
-                <div>
-                  <div className="font-mono text-[10px] tracking-[0.22em] text-[#f5cf87] uppercase">
-                    ANNEX R19 INTERCEPT RECEIVER • 144.00 Hz BANDPASS + TAPE FLUTTER DSP
-                  </div>
-                  <div className="font-serif text-xl font-bold text-[#fff4de]">
-                    {activeVoicemail
-                      ? `Now Playing: ${activeVoicemail.callerName} (${activeVoicemail.realityCode})`
-                      : "Select Any Alternate Self or Anomaly U-99 to Intercept a Midnight Voicemail"}
-                  </div>
-                </div>
+                <h2 className="mt-1 font-serif text-2xl font-bold text-[#f7ebd4]">
+                  {activeVoicemail
+                    ? `${activeVoicemail.callerName} (${activeVoicemail.realityCode})`
+                    : "Intercepted Voicemails"}
+                </h2>
               </div>
 
               {voicemailPlaying && (
@@ -1010,117 +1291,102 @@ export function AnomalyLabView({
                     voicemailAudio.stop();
                     setVoicemailPlaying(false);
                   }}
-                  className="px-4 py-2 rounded-full bg-[#9b221e] hover:bg-[#b52a25] text-white font-mono text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2 rounded-md bg-[#7d221f] hover:bg-[#962a26] text-[#fdf3e1] text-xs font-mono inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Square className="h-3.5 w-3.5" />
-                  Stop Tape
+                  Stop Playback
                 </button>
               )}
             </div>
 
-            {/* Live 16-Bar Web Audio Oscilloscope + Transcript */}
-            <div className="rounded-xl bg-[#0e0b0a] border border-[#b58443]/50 p-4 space-y-3">
-              <div className="flex items-end justify-center gap-1.5 h-16 px-2">
+            {/* Subtle Warm Brass Audio Levels + Transcript */}
+            <div className="rounded-md bg-[#130d09] border border-[#b8925a]/25 p-5 space-y-4">
+              <div className="flex items-end justify-center gap-1.5 h-12 px-2">
                 {oscBars.map((h, i) => (
                   <div
                     key={i}
-                    className="flex-1 rounded-t transition-all duration-75"
+                    className="flex-1 rounded-sm transition-all duration-75"
                     style={{
-                      height: `${voicemailPlaying ? h : 10}%`,
-                      background: voicemailPlaying
-                        ? i % 2 === 0
-                          ? "linear-gradient(to top, #c84bff, #ffd67d)"
-                          : "linear-gradient(to top, #48e5a4, #82f4ff)"
-                        : "#3a281d",
+                      height: `${voicemailPlaying ? h : 12}%`,
+                      backgroundColor: voicemailPlaying ? "#cfa258" : "#38291d",
                     }}
                   />
                 ))}
               </div>
 
               {activeVoicemail ? (
-                <div className="pt-2 border-t border-[#b58443]/30 space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-[#e8b86b]">
+                <div className="pt-3 border-t border-[#b8925a]/20 space-y-2">
+                  <div className="flex items-center justify-between font-mono text-[11px] text-[#b39876]">
                     <span>{activeVoicemail.recordedAtLabel}</span>
-                    <span>
-                      {activeVoicemail.frequencyMhz} • {activeVoicemail.anomalyTag}
-                    </span>
+                    <span>{activeVoicemail.anomalyTag}</span>
                   </div>
-                  <p className="font-serif italic text-base sm:text-lg text-[#fff2d6] leading-relaxed">
+                  <p className="font-serif italic text-base sm:text-lg text-[#f5e7ce] leading-relaxed">
                     &ldquo;{activeVoicemail.transcript}&rdquo;
                   </p>
                 </div>
               ) : (
-                <div className="text-center font-mono text-[11px] text-[#9e8669]">
-                  AWAITING 144 Hz CARRIER LOCK — CLICK ANY TAPE BELOW TO HEAR A REAL NEURAL VOICE THROUGH THE VINTAGE TELEPHONE FILTER
-                </div>
+                <p className="text-center text-xs font-mono text-[#9c876d]">
+                  Select any caller below to hear their late-night voicemail through the telephone receiver.
+                </p>
               )}
             </div>
           </div>
 
-          {/* Tape Grid: All Alternates + Uncle Barnaby U-99 */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {/* Highlighted Uncle Barnaby U-99 Contraband Tape */}
-            <div className="rounded-xl bg-gradient-to-b from-[#17301d] to-[#111e14] border-2 border-[#7ff593]/75 p-4 flex flex-col justify-between gap-3 shadow-lg">
-              <div className="flex items-center gap-3">
-                <div className="h-16 w-14 shrink-0 rounded overflow-hidden border border-[#7ff593]/60">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {/* Uncle Barnaby Tape */}
+            <div className="rounded-lg bg-[#f4ead6] border border-[#a88252]/65 p-5 text-[#22170f] flex flex-col justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="h-16 w-14 shrink-0 rounded-sm overflow-hidden border border-[#7c5834]/50">
                   <IllustratedPortrait
                     variant="uncle-u99"
                     realityCode="U-99"
                     className="h-full w-full"
                   />
                 </div>
-                <div>
-                  <div className="font-mono text-[10px] font-bold text-[#98ffaa]">
-                    TAPE #U-99 • CONTRABAND
+                <div className="min-w-0">
+                  <div className="font-mono text-[10px] text-[#7d221f] uppercase">
+                    Unlisted Caller
                   </div>
-                  <div className="font-serif text-lg font-bold text-white">
-                    Uncle Barnaby Vance
+                  <div className="font-serif text-lg font-bold truncate">
+                    Uncle Barnaby
                   </div>
-                  <div className="text-xs text-[#bfeac7]">
-                    Calling from /tmp/.gravy_meridian (survived 14 checkpoints)
+                  <div className="text-xs text-[#634b34]">
+                    Calling from the storage room
                   </div>
                 </div>
               </div>
               <button
                 type="button"
                 disabled={voicemailLoadingId !== null}
-                onClick={() =>
-                  interceptAndPlayVoicemail({ id: "u99", isUncleU99: true })
-                }
-                className="w-full py-2.5 rounded-lg bg-[#247a3c] hover:bg-[#2d964b] text-white font-mono text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 disabled:opacity-45 cursor-pointer"
+                onClick={() => playVoicemail({ id: "u99", isUncleU99: true })}
+                className="w-full py-2.5 rounded-md bg-[#261810] hover:bg-[#3a2519] text-[#f7ebd4] font-serif text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-45 cursor-pointer"
               >
                 <Play className="h-3.5 w-3.5" />
-                {voicemailLoadingId === "u99"
-                  ? "Tuning 144.99 Hz..."
-                  : "Play Uncle U-99 Voicemail"}
+                {voicemailLoadingId === "u99" ? "Loading tape..." : "Play Message"}
               </button>
             </div>
 
             {alternates.map((alt, idx) => (
               <div
                 key={alt.id}
-                className="parchment-clipboard rounded-xl p-4 flex flex-col justify-between gap-3"
+                className="rounded-lg bg-[#f4ead6] border border-[#a88252]/65 p-5 text-[#22170f] flex flex-col justify-between gap-4"
               >
-                <div className="flex items-center gap-3">
-                  <div className="h-16 w-14 shrink-0 rounded overflow-hidden border border-[#7c5834]/60">
+                <div className="flex items-center gap-3.5">
+                  <div className="h-16 w-14 shrink-0 rounded-sm overflow-hidden border border-[#7c5834]/50">
                     <IllustratedPortrait
-                      variant={
-                        alt.realityCode === "R-ERR"
-                          ? "chimera"
-                          : ALT_VARIANTS[idx % ALT_VARIANTS.length]
-                      }
+                      variant={resolvePortraitVariant(alt, idx)}
                       realityCode={alt.realityCode}
                       className="h-full w-full"
                     />
                   </div>
                   <div className="min-w-0">
-                    <div className="font-mono text-[10px] font-bold text-dool-burgundy">
-                      TAPE #{alt.realityCode} • 144 Hz
+                    <div className="font-mono text-[10px] text-[#7d221f] uppercase">
+                      {alt.realityCode}
                     </div>
-                    <div className="font-serif text-base font-bold text-[#22160d] truncate">
+                    <div className="font-serif text-base font-bold truncate">
                       {alt.name}
                     </div>
-                    <div className="text-xs text-[#593c23] truncate">
+                    <div className="text-xs text-[#634b34] truncate">
                       {alt.title}
                     </div>
                   </div>
@@ -1129,17 +1395,12 @@ export function AnomalyLabView({
                   type="button"
                   disabled={voicemailLoadingId !== null}
                   onClick={() =>
-                    interceptAndPlayVoicemail({
-                      id: alt.id,
-                      alternateLifeId: alt.id,
-                    })
+                    playVoicemail({ id: alt.id, alternateLifeId: alt.id })
                   }
-                  className="w-full py-2.5 rounded-lg bg-[#3b2113] hover:bg-[#57311c] text-[#ffe8ba] font-mono text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 disabled:opacity-45 cursor-pointer"
+                  className="w-full py-2.5 rounded-md bg-[#261810] hover:bg-[#3a2519] text-[#f7ebd4] font-serif text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-45 cursor-pointer"
                 >
                   <Play className="h-3.5 w-3.5" />
-                  {voicemailLoadingId === alt.id
-                    ? "Intercepting Signal..."
-                    : `Play ${alt.realityCode} Voicemail`}
+                  {voicemailLoadingId === alt.id ? "Loading tape..." : "Play Message"}
                 </button>
               </div>
             ))}
@@ -1148,59 +1409,53 @@ export function AnomalyLabView({
       )}
 
       {/* ==================================================================== */}
-      {/* TAB 4: TIMELINE SPLICE CHAMBER + FOURTH-WALL & FORM 44-B CONTROLS    */}
+      {/* TAB 5: MERGE TWO SELVES & BUREAUCRATIC FORMS                         */}
       {/* ==================================================================== */}
       {subTab === "splice" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-          {/* LEFT: TIMELINE SPLICE CHAMBER (CREATE CURSED 6TH CHIMERA!) */}
-          <div className="wood-panel rounded-2xl p-5 border-2 border-[#e06eff]/65 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="h-11 w-11 rounded-xl bg-[#34103f] border-2 border-[#f28aff] flex items-center justify-center text-[#ffa8ff]">
-                <Dna className="h-6 w-6" />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          {/* LEFT: MERGE TWO SELVES */}
+          <div className="rounded-lg bg-[#1c130d]/95 border border-[#b8925a]/35 p-6 space-y-5 shadow-lg">
+            <div>
+              <div className="font-mono text-[11px] tracking-[0.18em] text-[#c7a169] uppercase">
+                Unsanctioned File Merge
               </div>
-              <div>
-                <div className="font-mono text-[10px] tracking-[0.22em] text-[#f09eff] uppercase">
-                  ILLEGAL SPRITE MEMORY FUSION • SPAWNS BRANCH R-ERR
-                </div>
-                <h2 className="font-serif text-xl font-bold text-white">
-                  Timeline Splice Chamber (Create a 6th Chimera Self)
-                </h2>
-              </div>
+              <h2 className="mt-1 font-serif text-2xl font-bold text-[#f7ebd4]">
+                Combine Two Alternate Selves
+              </h2>
+              <p className="mt-2 text-sm text-[#c7b398] leading-relaxed">
+                Merge any two versions of yourself into one conflicted person. They will share a single mind, interrupt themselves mid-sentence, and join both Other Lives and the Thanksgiving table.
+              </p>
             </div>
 
-            <p className="text-xs sm:text-sm text-[#e7d4ee] leading-relaxed">
-              Fuse any <strong>two</strong> of your Alternate Selves into ONE cursed, persistent 6th Chimera entity saved permanently to your file. It shares one skull, argues with <em>itself</em> mid-sentence, shows up in <strong>Other Lives</strong>, and joins <strong>The Convergence Table</strong>.
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block font-mono text-[10px] uppercase text-[#f5cf87] mb-1">
-                  Source Branch A
+                <label className="block font-mono text-[11px] text-[#c7a169] uppercase mb-1.5">
+                  First Version
                 </label>
                 <select
                   value={sourceAId}
                   onChange={(e) => setSourceAId(e.target.value)}
-                  className="w-full rounded-lg bg-[#191014] border-2 border-[#c89652]/65 px-3 py-2 text-xs font-serif text-[#fff4de]"
+                  className="w-full rounded-md bg-[#140d09] border border-[#b8925a]/45 px-3 py-2.5 text-sm font-serif text-[#f7ebd4]"
                 >
                   {alternates.map((a) => (
                     <option key={a.id} value={a.id}>
-                      [{a.realityCode}] {a.name}
+                      {a.realityCode} — {a.name}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block font-mono text-[10px] uppercase text-[#f5cf87] mb-1">
-                  Source Branch B
+                <label className="block font-mono text-[11px] text-[#c7a169] uppercase mb-1.5">
+                  Second Version
                 </label>
                 <select
                   value={sourceBId}
                   onChange={(e) => setSourceBId(e.target.value)}
-                  className="w-full rounded-lg bg-[#191014] border-2 border-[#c89652]/65 px-3 py-2 text-xs font-serif text-[#fff4de]"
+                  className="w-full rounded-md bg-[#140d09] border border-[#b8925a]/45 px-3 py-2.5 text-sm font-serif text-[#f7ebd4]"
                 >
                   {alternates.map((a) => (
                     <option key={a.id} value={a.id}>
-                      [{a.realityCode}] {a.name}
+                      {a.realityCode} — {a.name}
                     </option>
                   ))}
                 </select>
@@ -1211,28 +1466,21 @@ export function AnomalyLabView({
               type="button"
               disabled={splicing || !sourceAId || !sourceBId || sourceAId === sourceBId}
               onClick={handleSplice}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-[#7d1c87] via-[#b82c8b] to-[#236b87] hover:brightness-110 border-2 border-[#ff9eff] text-white font-mono text-xs font-bold uppercase tracking-widest inline-flex items-center justify-center gap-2 shadow-[0_0_24px_rgba(232,85,197,0.45)] disabled:opacity-45 cursor-pointer"
+              className="w-full py-3 rounded-md bg-[#7d221f] hover:bg-[#962a26] border border-[#c99752]/50 text-[#fdf3e1] font-serif text-sm font-semibold disabled:opacity-40 cursor-pointer"
             >
-              <Zap className="h-4 w-4" />
-              {splicing
-                ? "Splicing Memory Pages on Fly Sprite..."
-                : "⚡ Splice Timelines into Cursed 6th Chimera"}
+              {splicing ? "Merging files..." : "Merge Into One Person"}
             </button>
 
             {spliceError && (
-              <div className="rounded-lg bg-[#5b1d1b] border border-[#df6d69] p-3 font-mono text-xs text-[#ffe0de]">
+              <div className="rounded-md bg-[#4a1a18] border border-[#9e3e39] p-3.5 text-xs font-mono text-[#f7dad8]">
                 {spliceError}
               </div>
             )}
 
             {spliceResult && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="rounded-xl bg-gradient-to-r from-[#280d33] to-[#112c38] border-2 border-[#6cf7ff] p-4 space-y-3"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="h-24 w-20 shrink-0 rounded overflow-hidden border-2 border-[#ff66e6]">
+              <div className="rounded-md bg-[#f4ead6] border border-[#a88252]/65 p-5 text-[#22170f] space-y-4">
+                <div className="flex items-start gap-4">
+                  <div className="h-24 w-20 shrink-0 rounded-sm overflow-hidden border border-[#7c5834]/50">
                     <IllustratedPortrait
                       variant="chimera"
                       realityCode="R-ERR"
@@ -1240,64 +1488,60 @@ export function AnomalyLabView({
                     />
                   </div>
                   <div className="min-w-0">
-                    <div className="font-mono text-[10px] font-bold text-[#7df9ff]">
-                      NEW PERSISTENT ENTITY SPAWNED • BRANCH R-ERR
+                    <div className="font-mono text-[10px] uppercase text-[#7d221f]">
+                      New Merged File · R-ERR
                     </div>
-                    <div className="font-serif text-lg font-bold text-white">
+                    <h3 className="font-serif text-lg font-bold">
                       {spliceResult.alternateLife.name}
-                    </div>
-                    <div className="font-serif italic text-xs text-[#f6b8ff]">
-                      {spliceResult.alternateLife.title}
-                    </div>
-                    <p className="mt-2 font-serif text-sm text-[#fff1ff] bg-black/40 p-2.5 rounded border border-[#ff66e6]/40">
+                    </h3>
+                    <p className="mt-1.5 font-serif italic text-sm text-[#3d2b1a] leading-relaxed">
                       &ldquo;{spliceResult.openingOutburst}&rdquo;
                     </p>
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-3 pt-2 border-t border-[#8f6c43]/25">
                   {onJumpToOtherLives && (
                     <button
                       type="button"
                       onClick={onJumpToOtherLives}
-                      className="gold-bevel-btn px-4 py-1.5 rounded-lg font-serif text-xs font-bold cursor-pointer"
+                      className="text-xs font-serif font-semibold text-[#7d221f] hover:underline cursor-pointer"
                     >
-                      Interrogate Chimera in Other Lives →
+                      Open in Other Lives →
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => setSubTab("convergence")}
-                    className="px-4 py-1.5 rounded-lg bg-black/50 border border-[#7df9ff]/60 font-mono text-[11px] text-[#a8fbff] cursor-pointer"
+                    className="text-xs font-serif font-semibold text-[#3b2716] hover:underline cursor-pointer"
                   >
-                    Bring Chimera to Convergence Table →
+                    Seat at Thanksgiving Table →
                   </button>
                 </div>
-              </motion.div>
+              </div>
             )}
           </div>
 
-          {/* RIGHT: FOURTH-WALL REALITY BLEED + MANDATORY FORM 44-B + PRUNE TEST */}
-          <div className="wood-panel rounded-2xl p-5 border-2 border-[#d4a259]/65 space-y-5">
+          {/* RIGHT: FORMS, AMBIENT STRANGENESS & PRUNE TEST */}
+          <div className="rounded-lg bg-[#1c130d]/95 border border-[#b8925a]/35 p-6 space-y-6 shadow-lg">
             <div>
-              <div className="font-mono text-[10px] tracking-[0.22em] text-[#f5cf87] uppercase flex items-center gap-1.5">
-                <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
-                FOURTH-WALL REALITY BLEED &amp; PSYCHOLOGICAL WARFARE
+              <div className="font-mono text-[11px] tracking-[0.18em] text-[#c7a169] uppercase">
+                Department Paperwork
               </div>
-              <h2 className="mt-1 font-serif text-xl font-bold text-[#fff4de]">
-                Sprite Reality Bleed Control Deck
+              <h2 className="mt-1 font-serif text-2xl font-bold text-[#f7ebd4]">
+                Mandatory Forms &amp; Weirdness Level
               </h2>
             </div>
 
-            {/* Reality Bleed Dial */}
-            <div className="rounded-xl bg-black/45 border border-[#b58443]/40 p-4 space-y-2.5">
-              <div className="font-mono text-[10px] text-[#f5cf87] uppercase">
-                BROWSER TAB HIJACKING, UI GASLIGHTING &amp; GHOST TYPING TOASTS
+            {/* Quiet Strangeness Level */}
+            <div className="space-y-2.5">
+              <div className="text-xs font-mono uppercase text-[#b8a286]">
+                Fourth-Wall Behavior (Tab Title Changes &amp; Subtle Label Shifts)
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-2.5">
                 {[
-                  { lvl: 0, label: "CALM", desc: "Off" },
-                  { lvl: 1, label: "UNCANNY", desc: "Subtle bleed" },
-                  { lvl: 2, label: "UNHINGED", desc: "Full chaos" },
+                  { lvl: 0, label: "Off" },
+                  { lvl: 1, label: "Subtle" },
+                  { lvl: 2, label: "Frequent" },
                 ].map((opt) => (
                   <button
                     key={opt.lvl}
@@ -1306,71 +1550,69 @@ export function AnomalyLabView({
                       doolAudio.playKeySnap();
                       onChangeBleedLevel(opt.lvl);
                     }}
-                    className={`p-2.5 rounded-lg border-2 text-center transition-all cursor-pointer ${
+                    className={`py-2.5 rounded-md border text-sm font-serif transition-colors cursor-pointer ${
                       bleedLevel === opt.lvl
-                        ? "bg-[#5c1e57] border-[#f49cff] text-white shadow"
-                        : "bg-black/40 border-[#7d5b34]/50 text-[#d8c19e]"
+                        ? "bg-[#382518] border-[#d8ad64] text-[#fff3da] font-semibold"
+                        : "bg-[#140d09] border-[#b8925a]/25 text-[#a89378]"
                     }`}
                   >
-                    <div className="font-mono text-xs font-bold">{opt.label}</div>
-                    <div className="text-[10px] opacity-80">{opt.desc}</div>
+                    {opt.label}
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] font-mono text-[#bda584]">
-                Tip: Switch browser tabs while UNCANNY or UNHINGED is active — watch your browser tab title beg you not to close it!
-              </p>
             </div>
 
-            {/* Instant Mandatory Bureaucratic Form 44-B Launcher */}
-            <div className="rounded-xl bg-black/45 border border-[#b58443]/40 p-4 space-y-2.5">
-              <div className="font-mono text-[10px] text-[#f5cf87] uppercase flex items-center gap-1.5">
-                <Stamp className="h-3.5 w-3.5" />
-                SUMMON MANDATORY BUREAUCRATIC AUDIT (SIGNED FORMS LOG TO SPRITE DISK!)
+            {/* Official Paperwork Forms */}
+            <div className="space-y-2.5">
+              <div className="text-xs font-mono uppercase text-[#b8a286] flex items-center gap-1.5">
+                <Stamp className="h-3.5 w-3.5 text-[#cfa258]" />
+                Sign a Department Form (Saved to Disk — Everyone Sees Your Answer)
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {UNHINGED_FORMS.map((f, idx) => (
                   <button
                     key={f.code}
                     type="button"
                     onClick={() => onTriggerFormAudit(idx)}
-                    className="w-full text-left px-3.5 py-2.5 rounded-lg bg-[#f6e8cb] hover:bg-[#fff6e0] border border-[#8e6236] text-[#22160d] flex items-center justify-between gap-2 cursor-pointer"
+                    className="w-full text-left px-4 py-3.5 rounded-md bg-[#f4ead6] hover:bg-[#faf2e2] border border-[#a88252]/65 text-[#22170f] flex items-center justify-between gap-3 cursor-pointer"
                   >
                     <div>
-                      <div className="font-mono text-[10px] font-bold text-[#8a1f1c]">
+                      <div className="font-mono text-[10px] text-[#7d221f] uppercase">
                         {f.code}
                       </div>
-                      <div className="font-serif text-sm font-bold">{f.title}</div>
+                      <div className="font-serif text-sm font-bold mt-0.5">
+                        {f.title}
+                      </div>
                     </div>
-                    <span className="font-mono text-[10px] font-bold text-[#6e4622] shrink-0">
-                      OPEN →
+                    <span className="text-xs font-serif text-[#6e4e2e] shrink-0">
+                      Open →
                     </span>
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* Existential Reverse-Prune Trigger */}
-            <div className="rounded-xl bg-[#2e1017]/80 border-2 border-[#e0586d]/65 p-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="font-mono text-[10px] text-[#ff9eab] uppercase font-bold">
-                  SPRITE CHECKPOINT PRUNING EXPERIMENT
+            {/* Quiet Prune Retaliation Trigger */}
+            <div className="pt-4 border-t border-[#b8925a]/25 flex flex-wrap items-center justify-between gap-4">
+              <div className="max-w-sm">
+                <div className="font-serif text-base font-semibold text-[#f5e7ce]">
+                  Threaten to Erase a Branch
                 </div>
-                <div className="font-serif text-sm text-[#ffe6ea]">
-                  Threaten an alternate branch with <code className="font-mono text-xs">sprite restore</code> and see what happens when they fight back.
-                </div>
+                <p className="text-xs text-[#ab967c] mt-0.5 leading-relaxed">
+                  See what happens when an alternate version of you fights back against being pruned.
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() =>
                   onTriggerReversePrune(
-                    alternates[0]?.name || "Your R02 Alternate Self"
+                    alternates[0]?.name || "Your R02 Alternate"
                   )
                 }
-                className="px-4 py-2 rounded-lg bg-[#9c1d2c] hover:bg-[#bd2537] text-white font-mono text-xs font-bold uppercase inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2.5 rounded-md bg-[#332216] hover:bg-[#4a1a18] border border-[#b8925a]/45 text-[#f7ebd4] font-serif text-sm inline-flex items-center gap-2 cursor-pointer"
               >
                 <Scissors className="h-3.5 w-3.5" />
-                Test Prune Retaliation
+                Test Prune
               </button>
             </div>
           </div>

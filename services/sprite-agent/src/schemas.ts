@@ -189,6 +189,34 @@ export const ConvergenceParticipantSchema = z.object({
   personality: z.string(),
   status: z.string(),
   secret: z.string().optional(),
+  species: z.string().optional(),
+  portraitVariant: z.string().optional(),
+});
+
+export const PullRealityInputSchema = z.object({
+  subjectCode: z.string().min(1),
+  subjectName: z.string().min(1),
+  keyDecision: z.string().min(1),
+  originLocation: z.string().optional().nullable(),
+  occupation: z.string().optional().nullable(),
+  realityCode: z.string().regex(/^R(0[2-9]|1[0-9]|20)$/),
+  realityName: z.string().min(1),
+  realityTagline: z.string().min(1),
+  archetypeHint: z.string().min(1),
+  species: z.enum(["human", "horse", "cat", "crow", "octopus"]).default("human"),
+  portraitVariant: z.string().min(1),
+});
+
+export const PullRealityProposalSchema = z.object({
+  name: z.string().min(2).max(100),
+  title: z.string().min(2).max(120),
+  biography: z.string().min(25).max(800),
+  personality: z.string().min(12).max(300),
+  lifeEvents: z.array(z.string().min(4).max(200)).min(2).max(4),
+  regrets: z.array(z.string().min(4).max(200)).min(1).max(2),
+  secrets: z.array(z.string().min(4).max(200)).min(1).max(2),
+  divergencePoint: z.string().min(6).max(240),
+  tableArrivalLine: z.string().min(8).max(320),
 });
 
 export const ConvergenceInputSchema = z.object({
@@ -197,7 +225,7 @@ export const ConvergenceInputSchema = z.object({
   keyDecision: z.string().min(1),
   topic: z.string().min(1).max(600),
   inviteUncle: z.boolean().default(true),
-  participants: z.array(ConvergenceParticipantSchema).min(2).max(7),
+  participants: z.array(ConvergenceParticipantSchema).min(2).max(14),
   previousLines: z
     .array(z.object({ speaker: z.string(), realityCode: z.string(), text: z.string() }))
     .max(16)

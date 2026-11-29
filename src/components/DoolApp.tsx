@@ -559,15 +559,13 @@ function DoolExperienceInner() {
         reversePruneActive={reversePruneActive}
         reversePruneCaller={reversePruneCaller}
         onFormSealed={({ formCode, receiptStamp }) => {
-          setShardToast(
-            `📜 ${formCode} SEALED (${receiptStamp}) — CARBON COPY SENT TO ALL ALTERNATE SELVES!`
-          );
-          window.setTimeout(() => setShardToast(null), 5000);
-          awardShard(`audit-${formCode}`, `Sealed ${formCode} onto the Fly.io Sprite disk`);
+          setShardToast(`${formCode} filed (${receiptStamp}) — saved to Backroom Files.`);
+          window.setTimeout(() => setShardToast(null), 4500);
+          awardShard(`audit-${formCode}`, `Filed ${formCode} in the Backroom`);
         }}
         onJumpToSpriteDisk={() => {
           setAnomalySubTab("disk");
-          navigateSection("anomaly-lab", "Inspecting Fly.io Sprite Filesystem...");
+          navigateSection("anomaly-lab", "Opening Backroom Files...");
         }}
       />
     </>

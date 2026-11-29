@@ -11,6 +11,7 @@ import {
   runCharacterRespond,
   runContinuityCheck,
   runConvergenceRound,
+  runPullRealitySelf,
   runRegistrar,
   runSpliceChimera,
   runVoicemailScript,
@@ -23,6 +24,7 @@ import {
   ConvergenceInputSchema,
   FormAuditInputSchema,
   ProactiveWatsonInputSchema,
+  PullRealityInputSchema,
   RegistrarInputSchema,
   SpliceInputSchema,
   SpriteDiskListInputSchema,
@@ -90,6 +92,7 @@ const server = http.createServer(async (req, res) => {
         "CONTINUITY_CHECKER",
         "HAUNTED_SPRITE_DISK",
         "CONVERGENCE_TABLE",
+        "PULL_REALITY_SELF",
         "TIMELINE_SPLICER",
         "VOICEMAIL_INTERCEPT",
       ],
@@ -204,6 +207,12 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/v1/convergence/round") {
       const parsed = ConvergenceInputSchema.parse(body);
       const result = await runConvergenceRound(parsed);
+      return sendJson(res, 200, { ok: true, ...result });
+    }
+
+    if (url.pathname === "/v1/pull-reality") {
+      const parsed = PullRealityInputSchema.parse(body);
+      const result = await runPullRealitySelf(parsed);
       return sendJson(res, 200, { ok: true, ...result });
     }
 

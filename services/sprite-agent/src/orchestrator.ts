@@ -13,6 +13,8 @@ import {
   ConvergenceInputSchema,
   ConvergenceProposalSchema,
   ProactiveWatsonInputSchema,
+  PullRealityInputSchema,
+  PullRealityProposalSchema,
   RegistrarInputSchema,
   RegistrarProposalSchema,
   SpliceInputSchema,
@@ -966,7 +968,7 @@ Subject Field Finding: ${input.findingSummary}`;
 }
 
 /**
- * MODULE 6: THE CONVERGENCE TABLE (Multi-Agent Thanksgiving Dinner Argument + Anomaly U-99!)
+ * MODULE 6: THE THANKSGIVING TABLE (Multi-Self Chaos, Bragging, Animal/Opposite-Gender Guests & Uncle Barnaby)
  */
 export async function runConvergenceRound(
   input: z.infer<typeof ConvergenceInputSchema>
@@ -982,7 +984,7 @@ export async function runConvergenceRound(
   const roster = input.participants
     .map(
       (p) =>
-        `- ${p.name} [${p.realityCode} | ${p.status}]: ${p.title}. Personality: ${p.personality}${p.secret ? ` | Secret: ${p.secret}` : ""}`
+        `- ${p.name} [${p.realityCode}${p.species && p.species !== "human" ? ` | SPECIES: ${p.species.toUpperCase()}` : ""}]: ${p.title}. Personality: ${p.personality}`
     )
     .join("\n");
 
@@ -992,243 +994,376 @@ export async function runConvergenceRound(
           .slice(-8)
           .map((l) => `${l.speaker} (${l.realityCode}): "${l.text}"`)
           .join("\n")
-      : "(Table just convened around flickering brass candles.)";
+      : "(Dinner just started. Plates are out, everyone is sizing each other up.)";
 
-  const systemPrompt = `You are orchestrating THE CONVERGENCE TABLE inside The Department of Other Lives (D.O.O.L.) on a Fly.io Linux Sprite.
-All alternate versions of ${input.subjectName} ("Prime", from R01 who chose "${input.keyDecision}") are sitting around ONE candlelit table arguing like an unhinged Thanksgiving dinner!
+  const systemPrompt = `You are writing a chaotic, darkly funny THANKSGIVING DINNER conversation where alternate versions of ${input.subjectName} (from Reality R01, where they chose "${input.keyDecision}") are sitting around ONE dining table together.
+Some guests may be DIFFERENT GENDERS or DIFFERENT SPECIES (like a horse, house cat, crow, or octopus from other realities) — lean into how hilariously normal yet absurd it is for a thoroughbred horse or a petty tuxedo cat version of ${input.subjectName} to be eating Thanksgiving dinner and bragging that they have the best life!
 ${
   input.inviteUncle
-    ? `ALSO CRASHING THE TABLE UNINVITED: Anomaly U-99 — "Uncle Barnaby Vance (The Unprunable Relative)" [realityCode: "U-99", isUncleU99: true]. The Department tried to delete him across 14 Sprite checkpoints, yet he survived in /tmp/.gravy_meridian. He interrupts with hilariously weird multiverse uncle energy, suspicious casserole references, Fly.io Sprite RAM jokes, and genuine contraband leaks!`
+    ? `ALSO AT THE TABLE: Uncle Barnaby [realityCode: "U-99", isUncleU99: true] — an uninvited, slightly unsettling weird uncle who brought an unlabeled dish from 1998, brings up awkward history nobody asked for, and gives dry deadpan commentary. Keep him genuinely funny and grounded like a real weird uncle at Thanksgiving — NEVER say cringe cartoon things like "Surprise, nerds!".`
     : ""
 }
-${diskContext ? `\nREAL FLY.IO SPRITE LINUX DISK CONTEXT (Use this! If Prime snooped hidden files, planted a note, or signed a Form 44-B ballot, let the alternates call Prime out AT THE TABLE!):\n${diskContext}\n` : ""}
+${diskContext ? `\nBACKROOM CONTEXT (Only bring this up subtly and dryly if it naturally adds drama to the dinner argument):\n${diskContext}\n` : ""}
 
-RULES FOR PEAK WEIRD, FUNNY, UNCANNY CROSS-TALK:
-- Write EXACTLY 4 turns of rapid-fire conversation where participants directly interrupt, roast, expose, or argue WITH EACH OTHER by name AND turn on Prime (${input.subjectName})!
-- If inviteUncle is true, make one of the 4 turns Anomaly U-99 (Uncle Barnaby, realityCode "U-99", isUncleU99: true) crashing the table uninvited.
-- Natural, sharp, modern human dialogue — darkly funny, petty, paranoid, existential, zero stiff AI poetry.
-- Each turn must be 1–3 punchy sentences.
+WRITING RULES (STRICT):
+- Write 3 to 4 SHORT, punchy, realistic dinner-table replies (1–2 sentences each — like real people talking over mashed potatoes, NOT monologues!).
+- Directly react to what ${input.subjectName} just said AND talk back to each other by name!
+- Theme: Thanksgiving dinner chaos, shameless bragging about who got the best life, petty jealousy, family drama, passing dishes, and weird reality contrasts (e.g., Horse-You flexing that horses don't pay rent; Opposite-Gender-You claiming Mom likes them better; Rich-You being insufferably "humble"; Cat-You knocking someone's glass off the table).
+- STRICTLY FORBIDDEN: cringe AI/gamer slang ("Surprise, nerds!", "gravy boat", "RAM quotas", "sweet-potato 144 Hz"), stiff corporate prose, or poetic monologues. Sound like sharp HBO prestige comedy-drama writing (*Succession* / *The Bear* / *Everything Everywhere All at Once*).
+- If any non-human guest (horse, cat, crow, octopus) or opposite-gender guest is in the seated roster, ALWAYS include at least one of them in the 3–4 turns!
+- If inviteUncle is true, include Uncle Barnaby (realityCode "U-99", isUncleU99: true) in 1 of the turns roughly half the time or whenever family chaos peaks.
 - Output ONLY strictly valid JSON (no markdown, no plus signs before integers):
 {
   "turns": [
     {
       "speakerName": string,
       "realityCode": string,
-      "mood": string (e.g. "petty", "paranoid", "smug", "unhinged", "defensive", "conspiratorial"),
+      "mood": string (1 simple word e.g. "smug", "petty", "jealous", "deadpan", "annoyed", "amused"),
       "text": string,
       "interrupted": string | null,
       "isUncleU99": boolean
     }
   ],
-  "tableChaosDelta": integer (5 to 30),
-  "watsonWhisper": string (1 funny dry aside from Watson watching the chaos),
-  "leakedDiskNote": string | null (1 eerie 1-line syslog note written to the Sprite disk after this argument)
+  "tableChaosDelta": integer (5 to 25),
+  "watsonWhisper": string (1 dry, understated 1-sentence aside from Watson watching from the sideboard),
+  "leakedDiskNote": string | null
 }`;
 
-  const userPrompt = `SEATED ALTERNATES:
+  const userPrompt = `GUESTS SEATED AT THANKSGIVING DINNER:
 ${roster}
 
-PREVIOUS TABLE TRANSCRIPT:
+RECENT CONVERSATION:
 ${prevTranscript}
 
-PRIME (${input.subjectName}) JUST THREW THIS ONTO THE TABLE:
+${input.subjectName} (R01) JUST SAID AT THE TABLE:
 "${input.topic}"
 
-Generate the 4-turn live multi-agent meltdown in strict JSON.`;
+Return the 3–4 sequential dinner-table replies in strict JSON.`;
 
   const res = await proposeStructured({
     roleName: "CONVERGENCE_TABLE",
     systemPrompt,
     userPrompt,
     schema: ConvergenceProposalSchema,
-    maxTokens: 1100,
+    maxTokens: 900,
     fallback: (): z.infer<typeof ConvergenceProposalSchema> => {
-      const p0 = input.participants[0] || { name: `${input.subjectName} — R02`, realityCode: "R02" };
-      const p1 = input.participants[1] || { name: `${input.subjectName} — R09`, realityCode: "R09" };
-      const p2 = input.participants[2] || { name: `${input.subjectName} — R12`, realityCode: "R12" };
+      const special = input.participants.find(
+        (p) => p.species && p.species !== "human"
+      );
+      const p0 = input.participants[0] || {
+        name: `${input.subjectName} (R02)`,
+        realityCode: "R02",
+      };
+      const p1 = input.participants[1] || {
+        name: `${input.subjectName} (R09)`,
+        realityCode: "R09",
+      };
       const turns: z.infer<typeof ConvergenceProposalSchema>["turns"] = [
-        {
-          speakerName: p0.name,
-          realityCode: p0.realityCode,
-          mood: "petty",
-          text: `Oh, NOW Prime brings up "${input.topic.slice(0, 65)}"? Funny how the one version of us who got the brass key acts like the rest of us are just spare tabs in their browser.`,
-          interrupted: null,
-          isUncleU99: false,
-        },
         {
           speakerName: p1.name,
           realityCode: p1.realityCode,
           mood: "smug",
-          text: `Please, ${p0.name}, don't act bitter just because your timeline still uses dial-up regret. In ${p1.realityCode} everything worked out—well, mostly, as long as nobody checks the reflection in my kitchen window.`,
-          interrupted: p0.name,
+          text: `Pass the stuffing, please. And honestly, ${input.subjectName}, it's sweet that you brought up "${input.topic.slice(0, 55)}" when my balcony overlooks the ocean and yours overlooks a parking lot.`,
+          interrupted: null,
           isUncleU99: false,
         },
         {
-          speakerName: p2.name,
-          realityCode: p2.realityCode,
-          mood: "paranoid",
-          text: `Both of you shut up and look at the process table on this Linux Sprite! One of our PIDs started BEFORE Prime registered—meaning someone at this table is stealing hours off Platform 12.`,
+          speakerName: p0.name,
+          realityCode: p0.realityCode,
+          mood: "petty",
+          text: `Oh give it a rest, ${p1.name}. You've mentioned your house three times since appetizers and none of us asked.`,
           interrupted: p1.name,
           isUncleU99: false,
         },
       ];
+      if (special) {
+        turns.push({
+          speakerName: special.name,
+          realityCode: special.realityCode,
+          mood: "deadpan",
+          text:
+            special.species === "horse"
+              ? `I am literally a horse eating roasted carrots off porcelain, and somehow I still have better credit and lower stress than everyone else at this table.`
+              : special.species === "cat"
+                ? `You all argue like creatures who have to set alarms. Watch me push this bread roll onto the floor while you keep talking.`
+                : `Imagine having my exact childhood memories and still turning out that uptight. Couldn't be me in ${special.realityCode}.`,
+          interrupted: null,
+          isUncleU99: false,
+        });
+      }
       if (input.inviteUncle) {
         turns.push({
-          speakerName: "Uncle Barnaby Vance (Anomaly U-99)",
+          speakerName: "Uncle Barnaby",
           realityCode: "U-99",
-          mood: "unhinged",
-          text: `WHOA, save me a folding chair, kids! The Department tried to prune me 14 Sprite checkpoints ago and I STILL brought the 144 Hz sweet-potato casserole! Quick question for ${input.subjectName}: if we run out of RAM tonight, are we voting out ${p1.realityCode} first?`,
-          interrupted: p2.name,
+          mood: "deadpan",
+          text: `Nobody's touched my casserole yet, which is fine, I'll remember that when the turkey runs out. By the way, ${input.subjectName}, ${p1.name} is lying about the beach house.`,
+          interrupted: null,
           isUncleU99: true,
-        });
-      } else {
-        const p3 = input.participants[3] || p0;
-        turns.push({
-          speakerName: p3.name,
-          realityCode: p3.realityCode,
-          mood: "defensive",
-          text: `Nobody is pruning anyone, ${input.subjectName}. Though for the record, if you signed Form 44-B earlier, every branch at this table already got the carbon copy.`,
-          interrupted: p2.name,
-          isUncleU99: false,
         });
       }
       return {
         turns,
-        tableChaosDelta: 18,
-        watsonWhisper: `Good lord, ${input.subjectName}—putting five versions of yourself at one table violates at least three Annex R19 fire codes.`,
-        leakedDiskNote: `[CONVERGENCE] Table erupted over "${input.topic.slice(0, 60)}" — silverware levitating at 144 Hz.`,
+        tableChaosDelta: 14,
+        watsonWhisper: `We haven't even carved the turkey yet and three versions of you are already keeping score.`,
+        leakedDiskNote: null,
       };
     },
   });
 
-  // Persist real minutes directly to the Fly.io Sprite Linux disk!
   const nowIso = new Date().toISOString();
   const minutesBlock = [
-    `--- CONVERGENCE ROUND @ ${nowIso} | TOPIC: "${input.topic}" ---`,
+    `--- DINNER TABLE @ ${nowIso} | ${input.subjectName}: "${input.topic}" ---`,
     ...res.proposal.turns.map(
-      (t) => `  [${t.realityCode}] ${t.speakerName} (${t.mood}): ${t.text}`
+      (t) => `  [${t.realityCode}] ${t.speakerName}: ${t.text}`
     ),
-    res.proposal.leakedDiskNote ? `  [DISK-NOTE] ${res.proposal.leakedDiskNote}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
+  ].join("\n");
   appendDiskLog(input.subjectCode, "convergence_minutes.log", minutesBlock);
+
+  return res;
+}
+
+/**
+ * MODULE 7: PULL ALTERNATE SELF FROM ANY OF THE 20 REALITIES (Gender-Swapped, Horse, Cat, Crow, Octopus, Rich, etc.)
+ */
+export async function runPullRealitySelf(
+  input: z.infer<typeof PullRealityInputSchema>
+) {
+  const speciesClause =
+    input.species !== "human"
+      ? `IMPORTANT: In Reality ${input.realityCode}, ${input.subjectName} was NOT born human — they are a ${input.species.toUpperCase()} (${input.archetypeHint})! Give them full awareness of being an alternate version of ${input.subjectName}, hilarious deadpan dignity about being a ${input.species}, and specific petty opinions about humans paying rent, wearing pants, or attending Thanksgiving.`
+      : `ARCHETYPE FOR REALITY ${input.realityCode}: ${input.archetypeHint}. Make their voice, gender presentation (if opposite-gender branch), background, and personality unmistakably different from R01 ${input.subjectName}.`;
+
+  const systemPrompt = `You are generating a brand-new alternate version of ${input.subjectName} pulled directly from Reality ${input.realityCode} ("${input.realityName}" — ${input.realityTagline}) inside The Department of Other Lives (D.O.O.L.).
+${speciesClause}
+Tone: witty, grounded, dryly weird, sharp — zero cringe gamer slang or flowery AI clichés.
+Return strictly valid JSON (no markdown):
+{
+  "name": string (memorable name fitting this reality, e.g. if opposite gender give an opposite-gender variant of ${input.subjectName}, or if animal give a dignified name like "${input.subjectName} (R05 Thoroughbred)"),
+  "title": string (short vivid epithet, 3–6 words),
+  "biography": string (2 concise, clever paragraphs),
+  "personality": string (1–2 crisp sentences describing how they talk & brag at Thanksgiving),
+  "lifeEvents": [string, string, string],
+  "regrets": [string],
+  "secrets": [string],
+  "divergencePoint": string,
+  "tableArrivalLine": string (1–2 funny, natural sentences they say the moment they pull up a chair at Thanksgiving dinner!)
+}`;
+
+  const userPrompt = `Subject Prime: ${input.subjectName}
+Origin: ${input.originLocation || "R01"} | Occupation: ${input.occupation || "Investigator"}
+Key Decision: "${input.keyDecision}"
+Target Reality: ${input.realityCode} — ${input.realityName}
+Species: ${input.species}
+Archetype: ${input.archetypeHint}`;
+
+  const res = await proposeStructured({
+    roleName: "PULL_REALITY_SELF",
+    systemPrompt,
+    userPrompt,
+    schema: PullRealityProposalSchema,
+    maxTokens: 900,
+    fallback: (): z.infer<typeof PullRealityProposalSchema> => {
+      if (input.species === "horse") {
+        return {
+          name: `${input.subjectName} of the Pasture`,
+          title: "The Thoroughbred Who Pays No Rent",
+          biography: `In ${input.realityCode}, every major turning point in ${input.subjectName}'s life resolved itself cleanly by virtue of being born a four-year-old bay thoroughbred. While R01 spent years stressing over "${input.keyDecision.slice(0, 65)}", this version won three regional stakes races and receives daily oat mashes.\n\nThey arrived at the Department wearing a tailored riding blanket and firmly believe humans overcomplicate everything.`,
+          personality:
+            "Immaculately dignified, casually arrogant about not having a job or emails, politely judgmental while chewing carrots.",
+          lifeEvents: [
+            "Won the Autumn Derby by four lengths without once opening a spreadsheet.",
+            "Refused to jump a mildly ugly fence out of pure personal principle.",
+            "Received an engraved invitation to Thanksgiving and brought their own apples.",
+          ],
+          regrets: ["Opposable thumbs would make opening the sugar jar easier."],
+          secrets: [
+            "Secretly lets the stable hand read them novels at night.",
+          ],
+          divergencePoint: `Born as a thoroughbred horse in ${input.realityCode} instead of a stressed human.`,
+          tableArrivalLine: `Good evening, everyone. I don't eat turkey, I don't pay rent, and yes — I am clearly the happiest version of us at this table.`,
+        };
+      }
+      if (input.species === "cat") {
+        return {
+          name: `${input.subjectName} (Tuxedo Cat)`,
+          title: "The Unbothered Centerpiece",
+          biography: `In ${input.realityCode}, ${input.subjectName} lives in a sunlit brownstone as a deeply spoiled tuxedo cat who sleeps seventeen hours a day and answers to nobody. When pulled into the Department, they immediately sat directly on top of Watson's open ledger.\n\nThey have zero interest in "${input.keyDecision.slice(0, 60)}" and consider everyone else's ambition exhausting to watch.`,
+          personality:
+            "Ice-cold, smugly comfortable, interrupts emotional arguments by knocking silverware off the table.",
+          lifeEvents: [
+            "Slept straight through three major historical crises on a radiator.",
+            "Trained two humans to serve salmon precisely at 6:00 PM.",
+            "Walked across the Department brass console and accidentally opened R12.",
+          ],
+          regrets: ["The red laser dot escaped once in 2023."],
+          secrets: ["Actually likes sitting near R01 when nobody is looking."],
+          divergencePoint: `Reincarnated cleanly as a pampered house cat in ${input.realityCode}.`,
+          tableArrivalLine: `Move the gravy boat, I'm sitting in the middle of the table. And honestly, you all look exhausted.`,
+        };
+      }
+      if (input.species === "crow") {
+        return {
+          name: `${input.subjectName} (The Chandelier Crow)`,
+          title: "Collector of Shiny Silverware",
+          biography: `In ${input.realityCode}, ${input.subjectName} grew wings, sharp black feathers, and an unstoppable habit of eavesdropping on everyone's private business from rooftops. They keep a nest lined with lost keys, bottle caps, and three pieces of R19 stationery.\n\nThey know more gossip about the other branches than Watson does.`,
+          personality:
+            "Sharp-tongued, nosey, delightfully petty, loves stirring drama at dinner while pocketing forks.",
+          lifeEvents: [
+            "Stole a brass lapel pin directly off an Annex clerk.",
+            "Memorized the private complaints of every alternate branch.",
+            "Refused to sit in a chair; insists on the dining room chandelier.",
+          ],
+          regrets: ["Dropped a very nice gold ring into the river in R02."],
+          secrets: ["Hid the missing spare key to Drawer 04 inside a gutter."],
+          divergencePoint: `Hatched as a remarkably observant crow in ${input.realityCode}.`,
+          tableArrivalLine: `Nice silverware — don't count the spoons after I leave. So who's lying about how well their year went first?`,
+        };
+      }
+      if (input.species === "octopus") {
+        return {
+          name: `${input.subjectName} of the Deep`,
+          title: "Eight-Armed Dinner Aristocrat",
+          biography: `In ${input.realityCode}, ${input.subjectName} is an extraordinarily articulate deep-water octopus who wears a damp burgundy waistcoat and conducts four conversations simultaneously. Having eight limbs makes juggling wine, bread rolls, and petty arguments effortless.\n\nThey find two-armed humans endearing, if terribly inefficient.`,
+          personality:
+            "Cultured, theatrical, mildly condescending about human anatomy, surprisingly charming.",
+          lifeEvents: [
+            "Escaped a marine observatory simply because the wallpaper clashed.",
+            "Learned to play chess against three opponents at once.",
+            "Arrived at Thanksgiving carrying four separate side dishes.",
+          ],
+          regrets: ["Indoor heating dries out the cuffs of a good waistcoat."],
+          secrets: ["Can open every brass lock in the Department in six seconds."],
+          divergencePoint: `Evolved with three hearts and eight arms in ${input.realityCode}.`,
+          tableArrivalLine: `Lovely to see you all. Pass the potatoes, the wine, the rolls, and the cranberry sauce — yes, all at once, I have the arms for it.`,
+        };
+      }
+      return {
+        name: `${input.subjectName} (${input.realityCode})`,
+        title: input.realityName,
+        biography: `Pulled directly out of ${input.realityCode} (${input.realityName}), this version of ${input.subjectName} took an entirely different path: ${input.archetypeHint}. Watching R01 live out "${input.keyDecision.slice(0, 65)}" feels like watching someone read the rough draft of their own story.\n\nThey showed up to Thanksgiving dinner ready to compare notes — and quietly make sure everyone knows they won.`,
+        personality: `Distinctly shaped by ${input.realityCode}: ${input.archetypeHint}. Direct, witty, and mildly competitive at dinner.`,
+        lifeEvents: [
+          `Built an unrecognizable life inside ${input.realityCode}.`,
+          `Heard rumors about R01 through the Department wire.`,
+          `Accepted a last-minute chair at the Thanksgiving table.`,
+        ],
+        regrets: ["Wonders once a year how the other branches turned out."],
+        secrets: ["Knows one detail about R01 that was never written in Form 001-A."],
+        divergencePoint: `Shaped by ${input.realityCode}: ${input.archetypeHint}`,
+        tableArrivalLine: `Well — this is weirder than I pictured. Pour me a glass and tell me honestly: which one of us actually won at life?`,
+      };
+    },
+  });
+
   appendDiskLog(
     input.subjectCode,
-    "autopsy_of_choices_not_made.log",
-    `[${nowIso}] [CONVERGENCE] ${res.proposal.turns.length} selves argued live over "${input.topic.slice(0, 70)}" (+${res.proposal.tableChaosDelta}% chaos)`
+    "overnight_activity.log",
+    `[${new Date().toISOString()}] Pulled ${res.proposal.name} (${input.realityCode}, ${input.species}) into the Department.`
   );
 
   return res;
 }
 
 /**
- * MODULE 7: TIMELINE SPLICE CHAMBER (Fuse 2 Alternate Selves -> Cursed Persistent 6th Chimera!)
+ * MODULE 8: TIMELINE SPLICE CHAMBER (Fuse 2 Alternate Selves -> Cursed Persistent Chimera)
  */
 export async function runSpliceChimera(input: z.infer<typeof SpliceInputSchema>) {
-  const systemPrompt = `You are the UNAUTHORIZED TIMELINE SPLICER inside The Department of Other Lives (D.O.O.L.) running on a Fly.io Sprite.
-The subject ${input.subjectName} just illegally fused TWO of their alternate selves together into ONE fractured 6th Chimera existence (Reality Code: R-ERR)!
-Make this Chimera brilliantly weird, darkly funny, unsettling, and deeply grounded in the two source branches — a dual-mind entity that literally interrupts and argues with ITSELF mid-sentence.
+  const systemPrompt = `You are synthesizing an accidental TIMELINE MERGE inside The Department of Other Lives (D.O.O.L.).
+${input.subjectName} just fused TWO alternate versions of themselves into ONE conflicted person (Reality Code: R-ERR).
+Make this person dryly hilarious and uncanny — two halves sharing one brain who interrupt and bicker with each other mid-sentence. Keep it grounded, sharp, and human — zero cringe tech jargon.
 Return strictly valid JSON (no markdown):
 {
-  "name": string (uncanny merged name e.g. "${input.subjectName} // R09×R18 Chimera"),
-  "title": string (e.g. "The Spliced Paradox of Two Regrets"),
-  "biography": string (2 vivid paragraphs describing what went horribly/hilariously wrong when these two timelines merged),
-  "personality": string (explains how the two fused voices bicker inside one head),
+  "name": string,
+  "title": string,
+  "biography": string (2 crisp paragraphs),
+  "personality": string,
   "lifeEvents": [string, string, string],
-  "regrets": [string, string],
-  "secrets": [string, string],
+  "regrets": [string],
+  "secrets": [string],
   "divergencePoint": string,
-  "openingOutburst": string (first thing the newly created Chimera screams/says to Prime, arguing with itself mid-sentence!)
+  "openingOutburst": string (1–2 punchy sentences arguing with itself mid-sentence)
 }`;
 
-  const userPrompt = `Subject Prime: ${input.subjectName} (Decision: "${input.keyDecision}")
-SOURCE BRANCH A: ${input.sourceA.name} (${input.sourceA.realityCode}) — ${input.sourceA.title} | ${input.sourceA.personality}
-SOURCE BRANCH B: ${input.sourceB.name} (${input.sourceB.realityCode}) — ${input.sourceB.title} | ${input.sourceB.personality}
-
-Synthesize the cursed 6th Chimera Alternate Self in strict JSON.`;
+  const userPrompt = `Subject: ${input.subjectName} (Decision: "${input.keyDecision}")
+Branch A: ${input.sourceA.name} (${input.sourceA.realityCode}) — ${input.sourceA.title} | ${input.sourceA.personality}
+Branch B: ${input.sourceB.name} (${input.sourceB.realityCode}) — ${input.sourceB.title} | ${input.sourceB.personality}`;
 
   const res = await proposeStructured({
     roleName: "TIMELINE_SPLICER",
     systemPrompt,
     userPrompt,
     schema: SpliceProposalSchema,
-    maxTokens: 1000,
+    maxTokens: 900,
     fallback: (): z.infer<typeof SpliceProposalSchema> => ({
-      name: `${input.subjectName} // ${input.sourceA.realityCode}×${input.sourceB.realityCode} Chimera`,
-      title: "The Unsanctioned Two-Headed Branch",
-      biography: `Born when ${input.subjectName} jammed ${input.sourceA.realityCode} and ${input.sourceB.realityCode} into the same Fly.io Sprite memory page, this impossible 6th branch remembers BOTH winning everything and losing it five minutes earlier. Its left hand still signs luxury contracts while its right hand writes warning notes in invisible frost ink.\n\nAnnex R19 compliance alarms rang for forty seconds before Watson unplugged the siren. Officially listed as a "merge conflict with feelings," the Chimera now insists it deserves two chairs at the Convergence Table.`,
-      personality: `Fractured, darkly funny, perpetually bickering with itself — alternates abruptly between ${input.sourceA.realityCode}'s voice and ${input.sourceB.realityCode}'s voice mid-sentence.`,
+      name: `${input.subjectName} (${input.sourceA.realityCode}/${input.sourceB.realityCode} Merge)`,
+      title: "The Accidental Double Exposure",
+      biography: `When ${input.subjectName} merged ${input.sourceA.realityCode} and ${input.sourceB.realityCode} into a single dossier, both memories stuck inside one head. They simultaneously remember keeping their cool and burning every bridge five minutes earlier.\n\nThey have already requested two separate plates at Thanksgiving.`,
+      personality: `Dry, exasperated, constantly interrupting themselves mid-sentence as ${input.sourceA.realityCode} and ${input.sourceB.realityCode} fight for the steering wheel.`,
       lifeEvents: [
-        `Woke up inside Branch R-ERR wearing one sleeve from ${input.sourceA.realityCode} and one coat from ${input.sourceB.realityCode}.`,
-        `Attempted to run git rebase --abort on its own childhood; accidentally duplicated Tuesday.`,
-        `Became immediate best friends with Uncle Barnaby (Anomaly U-99) inside /tmp.`,
+        `Woke up wearing one shoe from ${input.sourceA.realityCode} and one from ${input.sourceB.realityCode}.`,
+        `Argued with themselves in the hallway mirror for twenty minutes.`,
       ],
-      regrets: [
-        `Cannot decide whether it regrets "${input.keyDecision.slice(0, 60)}" or being spliced into one skull with itself.`,
-      ],
-      secrets: [
-        `Both halves agree on one terrifying fact: R20 wasn't locked to keep something in — it was locked to keep Prime's real timeline out.`,
-      ],
-      divergencePoint: `Illegal Sprite memory splice between ${input.sourceA.realityCode} and ${input.sourceB.realityCode}.`,
-      openingOutburst: `Wait—why do I have TWO heartbeats?! Prime, did you just merge ${input.sourceA.realityCode} and ${input.sourceB.realityCode}—OH GREAT, NOW I'M STUCK SHARING A SKULL WITH THIS IDIOT—hey, watch it, I'm the successful half!`,
+      regrets: [`Being crammed into one body with ${input.sourceB.name}.`],
+      secrets: [`Both halves agree ${input.subjectName} should not open Drawer 05 alone.`],
+      divergencePoint: `Merged ${input.sourceA.realityCode} and ${input.sourceB.realityCode} in the Backroom.`,
+      openingOutburst: `Wait — why did you put us in the same head?! Don't apologize to them, I was having a great week in ${input.sourceA.realityCode} — oh please, you were miserable!`,
     }),
   });
 
   appendDiskLog(
     input.subjectCode,
-    "autopsy_of_choices_not_made.log",
-    `[${new Date().toISOString()}] [SPLICE-ERR] ILLEGAL TIMELINE FUSION: ${input.sourceA.realityCode} + ${input.sourceB.realityCode} -> "${res.proposal.name}" spawned in R-ERR!`
+    "overnight_activity.log",
+    `[${new Date().toISOString()}] Merged ${input.sourceA.realityCode} and ${input.sourceB.realityCode} into "${res.proposal.name}".`
   );
 
   return res;
 }
 
 /**
- * MODULE 8: INTERCEPTED 144 Hz VOICEMAIL GENERATOR
+ * MODULE 9: INTERCEPTED VOICEMAIL GENERATOR
  */
 export async function runVoicemailScript(
   input: z.infer<typeof VoicemailInputSchema>
 ) {
   const diskContext = buildSpriteDiskContextForPrompt(input.subjectCode);
-  const systemPrompt = `You are generating a short, unforgettable, eerie INTERCEPTED 144 Hz VOICEMAIL MESSAGE left on an antique Department answering machine by ${input.callerName} (${input.callerTitle}, from Reality ${input.realityCode}) to ${input.subjectName} (R01 Prime).
+  const systemPrompt = `You are writing a short, natural, slightly eerie late-night VOICEMAIL MESSAGE left by ${input.callerName} (${input.callerTitle}, from Reality ${input.realityCode}) for ${input.subjectName}.
 ${
   input.isUncleU99
-    ? `CALLER IS ANOMALY U-99 ("Uncle Barnaby Vance — The Unprunable Relative"): eccentric, conspiratorial, hilarious weird-uncle voicemail calling from inside /tmp/.gravy_meridian on the Fly.io Sprite! Mention escaping 14 checkpoints, bizarre Thanksgiving/gravy multiverse lore, and a cryptic warning.`
-    : `CALLER IS AN ALTERNATE VERSION OF ${input.subjectName} from ${input.realityCode} (${input.personality}). They think the line is about to cut out. Speak urgently, candidly, and eerily like a real midnight phone call from another life! Secret hint: ${input.secret || "The brass key wasn't meant for R01."}`
+    ? `CALLER IS UNCLE BARNABY: dry, slightly weird Thanksgiving uncle calling late at night from the storage room. Talks like a real quirky relative — mentions bringing an unlabeled casserole, dropping a quiet hint about the vault dials R08-R12-R19, and complaining nobody returned his dish from 1998. Zero cringe slang.`
+    : `CALLER IS AN ALTERNATE VERSION OF ${input.subjectName} from ${input.realityCode} (${input.personality}). Speak like a real late-night voicemail — candid, funny, slightly unsettled, or bragging before the connection drops.`
 }
-${diskContext ? `\nSPRITE DISK TELEMETRY (You can subtly reference if they snooped a file or signed Form 44-B!):\n${diskContext}` : ""}
+${diskContext ? `\nBACKROOM CONTEXT (Reference subtly if it fits):\n${diskContext}` : ""}
 RULES:
-- Keep transcript to 2–3 spoken sentences (35–65 words total, NO asterisk stage directions, NO sound effects in brackets — it will be synthesized into real audio through a vintage telephone filter!).
+- 2–3 spoken sentences (30–55 words total). NO asterisks, NO bracketed sound effects.
 - Return strictly valid JSON:
 {
   "transcript": string,
-  "recordedAtLabel": string (e.g. "03:14 AM // 144.08 Hz INTERCEPT"),
+  "recordedAtLabel": string (e.g. "3:14 AM — Branch ${input.realityCode}"),
   "frequencyMhz": string (e.g. "144.08 Hz"),
-  "anomalyTag": string (e.g. "BLEED CARRIER WAVE" or "UNPRUNABLE RELATIVE")
+  "anomalyTag": string (short clean label e.g. "Late-Night Recording")
 }`;
 
-  const userPrompt = `Generate an intercepted voicemail for Subject ${input.subjectName} (Decision: "${input.keyDecision}") from ${input.callerName} (${input.realityCode}).`;
+  const userPrompt = `Write a late-night voicemail for ${input.subjectName} from ${input.callerName} (${input.realityCode}).`;
 
   return proposeStructured({
     roleName: "VOICEMAIL_INTERCEPT",
     systemPrompt,
     userPrompt,
     schema: VoicemailProposalSchema,
-    maxTokens: 350,
+    maxTokens: 320,
     fallback: (): z.infer<typeof VoicemailProposalSchema> =>
       input.isUncleU99
         ? {
-            transcript: `Hey ${input.subjectName}, it's Uncle Barnaby calling from inside slash tmp on your Fly Sprite! Don't hang up—the compliance owls tried to delete me fourteen checkpoints ago, and I'm telling you right now, never trust a reality where the gravy flows uphill. Check the three unstable dials in the vault before midnight!`,
-            recordedAtLabel: "04:44 AM // /tmp/.gravy_meridian",
-            frequencyMhz: "144.99 Hz",
-            anomalyTag: "ANOMALY U-99 CONTRABAND CALL",
+            transcript: `Hey ${input.subjectName}, it's Barnaby. Just letting you know I left a covered dish in the hallway — do not microwave it. Also, if you're still trying to get into that brass vault downstairs, try R08, R12, and R19. Call me back.`,
+            recordedAtLabel: "4:12 AM — Storage Room Line",
+            frequencyMhz: "144.9 Hz",
+            anomalyTag: "Unlisted Caller",
           }
         : {
-            transcript: `${input.subjectName}, pick up—it's me, from ${input.realityCode}. I only have ten seconds before the Sprite closes this socket. Whatever you do, don't believe that you're the original branch just because you chose "${input.keyDecision.slice(0, 55)}"—check the deleted drafts on the disk before Watson wipes them.`,
-            recordedAtLabel: `03:17 AM // BRANCH ${input.realityCode} LEAK`,
-            frequencyMhz: "144.12 Hz",
-            anomalyTag: `INTERCEPTED ${input.realityCode} SIGNAL`,
+            transcript: `Hey ${input.subjectName}, it's me from ${input.realityCode}. I know it's late, I just couldn't sleep after seeing your file. Don't believe everything the others brag about at dinner — half of us are faking it. Talk soon.`,
+            recordedAtLabel: `3:17 AM — Branch ${input.realityCode}`,
+            frequencyMhz: "144.1 Hz",
+            anomalyTag: `Branch ${input.realityCode}`,
           },
   });
 }

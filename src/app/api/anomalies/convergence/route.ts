@@ -5,8 +5,9 @@ import { prisma } from "@/lib/db";
 import { callSpriteAgent } from "@/lib/sprite-client";
 
 const ConvergenceRequestSchema = z.object({
-  topic: z.string().trim().min(2).max(600),
+  topic: z.string().trim().min(1).max(600),
   inviteUncle: z.boolean().default(true),
+  seatedIds: z.array(z.string().uuid()).max(14).optional(),
   previousLines: z
     .array(
       z.object({
@@ -30,33 +31,46 @@ export async function POST(req: Request) {
     const parsed = ConvergenceRequestSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Provide a topic or provocation for the Convergence Table." },
+        { error: "Say something to the table first." },
         { status: 400 }
       );
     }
 
-    const alternates = await prisma.alternateLife.findMany({
+    const allAlternates = await prisma.alternateLife.findMany({
       where: { subjectId: auth.subject.id },
       orderBy: { createdAt: "asc" },
-      take: 7,
+      take: 20,
     });
 
-    if (alternates.length < 2) {
+    const selected =
+      parsed.data.seatedIds && parsed.data.seatedIds.length >= 2
+        ? allAlternates.filter((a) => parsed.data.seatedIds?.includes(a.id))
+        : allAlternates.slice(0, 10);
+
+    const activeGuests = selected.length >= 2 ? selected : allAlternates.slice(0, 10);
+
+    if (activeGuests.length < 2) {
       return NextResponse.json(
-        { error: "Not enough alternate selves registered to convene the table." },
+        { error: "Seat at least two alternate versions of yourself at the table." },
         { status: 400 }
       );
     }
 
-    const participants = alternates.map((a) => ({
-      id: a.id,
-      name: a.name,
-      title: a.title,
-      realityCode: a.realityCode,
-      personality: a.personality,
-      status: a.status,
-      secret: Array.isArray(a.secrets) ? String(a.secrets[0] || "") : "",
-    }));
+    const participants = activeGuests.map((a) => {
+      const cfg = (a.portraitConfig as Record<string, unknown> | null) || {};
+      return {
+        id: a.id,
+        name: a.name,
+        title: a.title,
+        realityCode: a.realityCode,
+        personality: a.personality,
+        status: a.status,
+        secret: Array.isArray(a.secrets) ? String(a.secrets[0] || "") : "",
+        species: typeof cfg.species === "string" ? cfg.species : "human",
+        portraitVariant:
+          typeof cfg.variant === "string" ? cfg.variant : undefined,
+      };
+    });
 
     const { proposal, meta } = await callSpriteAgent<Record<string, unknown>>(
       "/v1/convergence/round",
@@ -82,7 +96,7 @@ export async function POST(req: Request) {
         error:
           err instanceof Error
             ? err.message
-            : "Convergence Table signal collapsed",
+            : "The dinner table went quiet — try again.",
       },
       { status: 500 }
     );

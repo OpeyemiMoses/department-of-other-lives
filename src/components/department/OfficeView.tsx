@@ -192,11 +192,11 @@ export function OfficeView({
             <button
               type="button"
               onClick={() =>
-                onNavigate("anomaly-lab", "Entering Unsanctioned Wing (Anomaly U-99)...")
+                onNavigate("anomaly-lab", "Opening the Thanksgiving Dinner Table...")
               }
-              className="px-3 py-1.5 rounded bg-[#4a1852] hover:bg-[#642070] border border-[#e69cff]/80 font-mono text-[11px] font-bold text-[#fbe0ff] shadow-[0_0_14px_rgba(220,115,255,0.4)] cursor-pointer"
+              className="px-3.5 py-1.5 rounded bg-[#2a1c13] hover:bg-[#3a2619] border border-[#c59b57]/55 font-serif text-xs font-semibold text-[#f5e5c7] transition-colors cursor-pointer"
             >
-              🕯️ Convergence &amp; Sprite Disk
+              Dinner Table
             </button>
           </div>
         </div>

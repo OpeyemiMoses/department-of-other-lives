@@ -38,6 +38,7 @@ interface AlternateLifeItem {
   secrets: string[];
   relationshipToOriginal: string;
   divergencePoint: string;
+  portraitConfig?: { variant?: string; species?: string } | null;
   character?: { id: string; code: string; name: string; role: string } | null;
 }
 
@@ -95,7 +96,7 @@ interface OtherLivesViewProps {
   onMinimizeWatson?: () => void;
   onAwardShard?: (sourceId: string, label: string) => void;
   onTriggerReversePrune?: (callerName: string) => void;
-  onOpenAnomalyTab?: (subTab: "convergence" | "disk" | "voicemails" | "splice") => void;
+  onOpenAnomalyTab?: (subTab: "convergence" | "pull" | "disk" | "voicemails" | "splice") => void;
 }
 
 const STATUS_PILL_STYLE: Record<string, string> = {
@@ -340,10 +341,14 @@ export function OtherLivesView({
 
   /* === ZOOMED LIVE INTERROGATION STAGE WITH TRUST GAUGE & EVIDENCE CONFRONTATION === */
   if (selected && selectedIdx !== null) {
+    const configuredVariant = selected.portraitConfig?.variant as
+      | PortraitVariant
+      | undefined;
     const portraitVariant: PortraitVariant =
-      selected.realityCode === "R-ERR"
+      configuredVariant ||
+      (selected.realityCode === "R-ERR"
         ? "chimera"
-        : ALT_VARIANTS[selectedIdx % ALT_VARIANTS.length];
+        : ALT_VARIANTS[selectedIdx % ALT_VARIANTS.length]);
     const events = Array.isArray(selected.lifeEvents) ? selected.lifeEvents : [];
     const secrets = Array.isArray(selected.secrets) ? selected.secrets : [];
 
@@ -503,12 +508,12 @@ export function OtherLivesView({
                   disabled={sending}
                   onClick={() =>
                     sendMessage(
-                      `I'm hovering over the Fly.io Sprite checkpoint button right now. Give me one reason not to prune branch ${selected.realityCode}!`,
+                      `Give me one honest reason not to prune branch ${selected.realityCode}.`,
                       undefined,
                       true
                     )
                   }
-                  className="px-3 py-1.5 rounded-full font-mono text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 border-2 bg-[#4a1228] border-[#ff7de8]/75 text-[#ffd9fb] hover:bg-[#691839] transition-all cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-md font-serif text-xs font-semibold inline-flex items-center gap-1.5 border border-[#b8925a]/45 bg-[#2a1912] text-[#edd9ba] hover:bg-[#4a1a18] transition-colors cursor-pointer"
                 >
                   <Scissors className="h-3.5 w-3.5" />
                   Threaten Prune
@@ -518,10 +523,10 @@ export function OtherLivesView({
                   <button
                     type="button"
                     onClick={() => onOpenAnomalyTab("voicemails")}
-                    className="px-3 py-1.5 rounded-full font-mono text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 border border-[#b58443]/70 bg-black/45 text-[#f7d894] hover:border-[#ffe29e] transition-all cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-md font-serif text-xs font-semibold inline-flex items-center gap-1.5 border border-[#b8925a]/45 bg-[#1c130d] text-[#edd9ba] hover:border-[#d8ad64] transition-colors cursor-pointer"
                   >
                     <CassetteTape className="h-3.5 w-3.5" />
-                    144 Hz Tape
+                    Voicemails
                   </button>
                 )}
 
@@ -529,14 +534,14 @@ export function OtherLivesView({
                   type="button"
                   disabled={sending}
                   onClick={() => setShowEvidenceTray((v) => !v)}
-                  className={`px-3.5 py-1.5 rounded-full font-mono text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 border-2 transition-all cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-md font-serif text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
                     showEvidenceTray
-                      ? "bg-[#b8322c] border-[#ffe194] text-white shadow-[0_0_18px_rgba(255,214,120,0.6)]"
-                      : "bg-[#54221d] border-[#e2a957] text-[#ffe8b5] hover:bg-[#732a23]"
+                      ? "bg-[#7d221f] border-[#d8ad64] text-[#fff6e5]"
+                      : "bg-[#54221d] border-[#c99752]/70 text-[#f7e7c8] hover:bg-[#6e2a24]"
                   }`}
                 >
                   <FileWarning className="h-3.5 w-3.5" />
-                  {showEvidenceTray ? "Close Evidence Tray" : "⚡ Present Evidence!"}
+                  {showEvidenceTray ? "Close Evidence" : "Present Evidence"}
                 </button>
               </div>
             </div>
@@ -683,44 +688,44 @@ export function OtherLivesView({
     );
   }
 
-  /* === GALLERY VIEW: RAZOR-SHARP PINNED PORTRAIT CARDS + WEIRD LAB SHORTCUTS === */
+  /* === GALLERY VIEW: CLEAN PINNED PORTRAIT CARDS === */
   return (
     <div className="space-y-6 pb-20">
-      <div className="max-w-3xl mx-auto rounded-xl bg-gradient-to-b from-[#492c1b] to-[#26160d] border-2 border-[#d4a259] px-6 py-4 text-center shadow-lg space-y-3">
+      <div className="max-w-3xl mx-auto rounded-lg bg-[#1c130d]/95 border border-[#b8925a]/40 px-6 py-5 text-center shadow-lg space-y-3">
         <div>
-          <h1 className="font-serif text-3xl font-bold tracking-[0.16em] text-[#fce4b4] uppercase">
-            OTHER LIVES ({alternates.length})
+          <h1 className="font-serif text-3xl font-bold tracking-[0.12em] text-[#f7ebd4] uppercase">
+            Other Lives ({alternates.length})
           </h1>
-          <p className="font-mono text-[10px] tracking-[0.22em] text-[#e0b878] uppercase mt-0.5">
-            INTERROGATE, THREATEN PRUNING, OR SEAT ALL VERSIONS OF YOURSELF AT THE CONVERGENCE TABLE
+          <p className="text-sm text-[#c7b398] mt-1">
+            Speak with any alternate version of yourself one-on-one, pull new versions from the 20 realities, or seat them all at the Thanksgiving table.
           </p>
         </div>
 
         {onOpenAnomalyTab && (
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
             <button
               type="button"
               onClick={() => onOpenAnomalyTab("convergence")}
-              className="px-3.5 py-1.5 rounded-full bg-[#521b5c] hover:bg-[#6d247a] border border-[#ed9eff] text-[#fde5ff] font-mono text-[11px] font-bold inline-flex items-center gap-1.5 shadow cursor-pointer"
+              className="px-4 py-2 rounded-md bg-[#2b1d14] hover:bg-[#3b271b] border border-[#c59b57]/55 text-[#f5e5c7] font-serif text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Flame className="h-3.5 w-3.5 text-amber-300" />
-              Summon All to Convergence Table
+              <Flame className="h-3.5 w-3.5 text-[#cfa258]" />
+              Thanksgiving Table
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenAnomalyTab("pull")}
+              className="px-4 py-2 rounded-md bg-[#2b1d14] hover:bg-[#3b271b] border border-[#c59b57]/55 text-[#f5e5c7] font-serif text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Dna className="h-3.5 w-3.5 text-[#cfa258]" />
+              Pull From 20 Realities
             </button>
             <button
               type="button"
               onClick={() => onOpenAnomalyTab("voicemails")}
-              className="px-3.5 py-1.5 rounded-full bg-[#2b1a10] hover:bg-[#3f2617] border border-[#d6a65d] text-[#ffe8b5] font-mono text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-md bg-[#2b1d14] hover:bg-[#3b271b] border border-[#c59b57]/55 text-[#f5e5c7] font-serif text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <CassetteTape className="h-3.5 w-3.5" />
-              144 Hz Voicemails
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenAnomalyTab("splice")}
-              className="px-3.5 py-1.5 rounded-full bg-[#193042] hover:bg-[#224561] border border-[#6df5ff] text-[#d6fcff] font-mono text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Dna className="h-3.5 w-3.5" />
-              Splice Two Selves (R-ERR)
+              <CassetteTape className="h-3.5 w-3.5 text-[#cfa258]" />
+              Voicemails
             </button>
           </div>
         )}
@@ -728,34 +733,35 @@ export function OtherLivesView({
 
       <div
         className={`grid grid-cols-1 sm:grid-cols-2 ${
-          alternates.length > 5 ? "lg:grid-cols-3" : "lg:grid-cols-5"
-        } gap-4`}
+          alternates.length > 5 ? "lg:grid-cols-3 xl:grid-cols-4" : "lg:grid-cols-5"
+        } gap-5`}
       >
         {alternates.map((alt, idx) => {
           const cracked = Boolean(crackedMap[alt.id]);
-          const isChimera = alt.realityCode === "R-ERR";
+          const configuredVariant = alt.portraitConfig?.variant as
+            | PortraitVariant
+            | undefined;
+          const cardVariant: PortraitVariant =
+            configuredVariant ||
+            (alt.realityCode === "R-ERR"
+              ? "chimera"
+              : ALT_VARIANTS[idx % ALT_VARIANTS.length]);
           return (
             <motion.button
               key={alt.id}
               type="button"
-              whileHover={{ y: -6, rotate: idx % 2 === 0 ? -0.8 : 0.8 }}
+              whileHover={{ y: -4 }}
               onClick={() => openAlternate(alt, idx)}
-              className={`group relative parchment-clipboard rounded-md p-3 pt-5 text-center flex flex-col justify-between transition-all hover:brightness-[1.03] ${
-                isChimera ? "ring-2 ring-[#e855c5] shadow-[0_0_24px_rgba(232,85,197,0.45)]" : ""
-              }`}
+              className="group relative parchment-clipboard rounded-md p-3.5 pt-5 text-center flex flex-col justify-between transition-all hover:brightness-[1.03]"
             >
               <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 h-6 w-6 rounded-full bg-gradient-to-b from-[#ecc277] to-[#8f6327] border border-[#533410] flex items-center justify-center text-[#26160b] shadow">
                 {cracked ? <KeyRound className="h-3.5 w-3.5" /> : <Paperclip className="h-3.5 w-3.5" />}
               </span>
 
               <div>
-                <div className="aspect-[4/5] w-full overflow-hidden rounded-sm border-2 border-[#7c5834]/50 shadow-inner bg-[#22160d]">
+                <div className="aspect-[4/5] w-full overflow-hidden rounded-sm border border-[#7c5834]/50 shadow-inner bg-[#22160d]">
                   <IllustratedPortrait
-                    variant={
-                      isChimera
-                        ? "chimera"
-                        : ALT_VARIANTS[idx % ALT_VARIANTS.length]
-                    }
+                    variant={cardVariant}
                     name={alt.name}
                     realityCode={alt.realityCode}
                     className="h-full w-full group-hover:scale-105 transition-transform duration-500"

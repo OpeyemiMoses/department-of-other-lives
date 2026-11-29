@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import {
-  Flame,
   FolderOpen,
   Globe,
   Home,
@@ -14,6 +13,7 @@ import {
   Search,
   Settings,
   Users,
+  UtensilsCrossed,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -49,10 +49,10 @@ interface DepartmentShellProps {
 }
 
 const GASLIGHT_LABELS: Partial<Record<NavSection, string>> = {
-  office: "Annex R19 Cage",
+  office: "Annex R19",
   "my-file": "Your Alibi",
   "other-lives": "The Better Versions",
-  "anomaly-lab": "Don't Open /tmp",
+  "anomaly-lab": "Pull Up a Chair",
   realities: "Pruned Branches",
   "classified-archives": "Do Not Look Inside",
 };
@@ -62,7 +62,6 @@ const NAV_ITEMS: Array<{
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   alert?: boolean;
-  weirdBadge?: string;
   transition: string;
 }> = [
   {
@@ -81,20 +80,19 @@ const NAV_ITEMS: Array<{
     id: "other-lives",
     label: "Other Lives",
     icon: Users,
-    transition: "Indexing Five Alternate Existences...",
+    transition: "Opening Your Alternate Lives...",
   },
   {
     id: "anomaly-lab",
-    label: "Anomaly Lab",
-    icon: Flame,
-    weirdBadge: "U-99",
-    transition: "Breaching Unsanctioned Wing (Convergence & Sprite Disk)...",
+    label: "Dinner Table",
+    icon: UtensilsCrossed,
+    transition: "Opening the Gathering Room...",
   },
   {
     id: "realities",
     label: "Realities",
     icon: Globe,
-    transition: "Aligning Twenty-Reality Brass Portal Wheel...",
+    transition: "Aligning Twenty-Reality Portal Wheel...",
   },
   {
     id: "investigations",
@@ -155,7 +153,7 @@ export function DepartmentShell({
   return (
     <div
       className={`relative min-h-screen w-full bg-[#120b08] text-[#f4e6cc] flex flex-col lg:flex-row overflow-x-hidden transition-transform duration-700 ${
-        reversePruneActive ? "rotate-180 hue-rotate-90 contrast-125" : ""
+        reversePruneActive ? "rotate-180 sepia contrast-110" : ""
       }`}
     >
       {/* FULL-BLEED VICTORIAN MULTIVERSE CATHEDRAL HALL BACKDROP (Exact Image 3 Atmosphere!) */}
@@ -213,17 +211,13 @@ export function DepartmentShell({
 
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
-                      item.weirdBadge
-                        ? "text-[#eb9cff]"
-                        : isActive
-                          ? "text-[#fff3d2]"
-                          : "text-[#e0b26a]"
+                      isActive ? "text-[#fff3d2]" : "text-[#e0b26a]"
                     }`}
                   />
                   <span
                     className={`font-serif text-[16px] font-semibold tracking-wide whitespace-nowrap ${
                       isGlitched
-                        ? "text-[#ff8ef0] font-mono text-[13px] tracking-normal"
+                        ? "text-[#e5bc73] italic"
                         : isActive
                           ? "text-[#fff7e3]"
                           : "text-[#ead6b3]"
@@ -232,14 +226,8 @@ export function DepartmentShell({
                     {isGlitched ? GASLIGHT_LABELS[item.id] : item.label}
                   </span>
 
-                  {item.weirdBadge && (
-                    <span className="ml-auto px-1.5 py-0.5 rounded bg-[#6b1f78] border border-[#f2a6ff]/70 text-[#ffdeff] font-mono text-[9px] font-bold shadow animate-pulse">
-                      {item.weirdBadge}
-                    </span>
-                  )}
-
                   {item.alert && (
-                    <span className="ml-auto flex h-5 w-5 items-center justify-center rounded-full bg-[#c92a2a] text-white font-mono text-[11px] font-bold shadow">
+                    <span className="ml-auto flex h-5 w-5 items-center justify-center rounded-full bg-[#8f2320] text-[#fff3de] font-mono text-[11px] font-bold shadow">
                       !
                     </span>
                   )}

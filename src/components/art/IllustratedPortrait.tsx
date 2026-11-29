@@ -9,6 +9,11 @@ export type PortraitVariant =
   | "alt-2"
   | "alt-3"
   | "alt-4"
+  | "alt-female"
+  | "horse"
+  | "cat"
+  | "crow"
+  | "octopus"
   | "chimera"
   | "uncle-u99"
   | "witness-0"
@@ -32,6 +37,7 @@ interface PaletteConfig {
   hair: string;
   coat: string;
   accent: string;
+  species?: "human" | "horse" | "cat" | "crow" | "octopus";
   prop:
     | "goggles"
     | "laurel"
@@ -41,6 +47,7 @@ interface PaletteConfig {
     | "glasses"
     | "lantern"
     | "dossier"
+    | "earrings"
     | "chimera"
     | "monocle";
   hairStyle: "wavy" | "curly" | "short" | "sleek" | "hooded" | "bun";
@@ -119,27 +126,91 @@ const CONFIGS: Record<PortraitVariant, PaletteConfig> = {
     prop: "frost",
     hairStyle: "sleek",
   },
+  "alt-female": {
+    bgTop: "#2c1c20",
+    bgBottom: "#66402a",
+    halo: "#f0d09b",
+    skin: "#dda37b",
+    skinShadow: "#a86f4c",
+    hair: "#211310",
+    coat: "#5c272c",
+    accent: "#deb166",
+    prop: "earrings",
+    hairStyle: "sleek",
+  },
+  horse: {
+    bgTop: "#221a12",
+    bgBottom: "#573d23",
+    halo: "#e8c88c",
+    skin: "#6e4023",
+    skinShadow: "#3f2211",
+    hair: "#1d120c",
+    coat: "#303d2e",
+    accent: "#d6ab60",
+    species: "horse",
+    prop: "collar",
+    hairStyle: "short",
+  },
+  cat: {
+    bgTop: "#1c1c24",
+    bgBottom: "#4d3827",
+    halo: "#edd19a",
+    skin: "#262326",
+    skinShadow: "#141214",
+    hair: "#f2eadc",
+    coat: "#5e2524",
+    accent: "#dfb468",
+    species: "cat",
+    prop: "collar",
+    hairStyle: "short",
+  },
+  crow: {
+    bgTop: "#1a2026",
+    bgBottom: "#3d3328",
+    halo: "#dfc99b",
+    skin: "#1d1f24",
+    skinShadow: "#0e1014",
+    hair: "#2c313a",
+    coat: "#3a281d",
+    accent: "#d4a657",
+    species: "crow",
+    prop: "glasses",
+    hairStyle: "short",
+  },
+  octopus: {
+    bgTop: "#142429",
+    bgBottom: "#3a291f",
+    halo: "#e2c794",
+    skin: "#9c473b",
+    skinShadow: "#632720",
+    hair: "#7a3026",
+    coat: "#2b211b",
+    accent: "#d6a95b",
+    species: "octopus",
+    prop: "monocle",
+    hairStyle: "short",
+  },
   chimera: {
-    bgTop: "#2c0838",
-    bgBottom: "#093040",
-    halo: "#ff66e6",
-    skin: "#d8a4bd",
-    skinShadow: "#6d3b66",
-    hair: "#170b21",
-    coat: "#3b1445",
-    accent: "#59f7ff",
+    bgTop: "#241d22",
+    bgBottom: "#473226",
+    halo: "#e5cba0",
+    skin: "#cfa080",
+    skinShadow: "#8d634a",
+    hair: "#231a18",
+    coat: "#3b2421",
+    accent: "#c99d56",
     prop: "chimera",
-    hairStyle: "curly",
+    hairStyle: "wavy",
   },
   "uncle-u99": {
-    bgTop: "#13291b",
-    bgBottom: "#4a2e14",
-    halo: "#96ff7a",
-    skin: "#e0ab82",
-    skinShadow: "#a66d48",
-    hair: "#d9d4c7",
-    coat: "#425232",
-    accent: "#ffd15c",
+    bgTop: "#21261e",
+    bgBottom: "#4d3520",
+    halo: "#ebd09c",
+    skin: "#dda983",
+    skinShadow: "#a36c48",
+    hair: "#d4cdc0",
+    coat: "#3f4634",
+    accent: "#d6a85c",
     prop: "monocle",
     hairStyle: "short",
   },
@@ -245,19 +316,130 @@ export function IllustratedPortrait({
           </g>
         )}
 
-        {/* Back Hair Layer */}
-        {c.hairStyle === "curly" && (
+        {/* Back Hair Layer (Humans only) */}
+        {!c.species && c.hairStyle === "curly" && (
           <ellipse cx="120" cy="116" rx="58" ry="62" fill={c.hair} />
         )}
-        {c.hairStyle === "bun" && (
+        {!c.species && c.hairStyle === "bun" && (
           <>
             <circle cx="120" cy="54" r="24" fill={c.hair} />
             <ellipse cx="120" cy="112" rx="48" ry="50" fill={c.hair} />
           </>
         )}
-        {c.hairStyle === "sleek" && (
+        {!c.species && c.hairStyle === "sleek" && (
           <path d="M74,104 C70,152 72,196 84,218 L156,218 C168,196 170,152 166,104 Z" fill={c.hair} />
         )}
+
+        {/* === NON-HUMAN MULTIVERSE SPECIES PORTRAITS (HORSE, CAT, CROW, OCTOPUS) === */}
+        {c.species === "horse" && (
+          <g>
+            {/* Victorian tweed riding coat & ivory cravat */}
+            <path d="M22,300 C26,230 62,198 120,198 C178,198 214,230 218,300 Z" fill={`url(#${uid}-coat)`} />
+            <polygon points="104,198 120,248 136,198" fill="#f3e7d1" />
+            <circle cx="120" cy="222" r="5" fill="#d6ab60" />
+            {/* Flowing dark mane */}
+            <path d="M72,72 C52,110 56,170 76,204 L98,192 L92,84 Z" fill={c.hair} />
+            {/* Dignified Thoroughbred Neck & Head */}
+            <path d="M84,205 L90,115 C92,80 110,60 130,64 C154,68 168,94 174,132 L180,168 C182,184 166,196 146,194 L126,188 L128,210 Z" fill={`url(#${uid}-skin)`} />
+            {/* Ears */}
+            <path d="M96,74 L86,42 L112,64 Z" fill={c.skin} />
+            <path d="M120,66 L124,36 L138,66 Z" fill={c.skinShadow} />
+            {/* Ivory blaze down muzzle */}
+            <path d="M132,76 C140,104 148,136 154,166 C160,168 164,160 162,150 C156,120 148,94 140,76 Z" fill="#efe2cc" opacity="0.88" />
+            {/* Soft velvet muzzle & nostril */}
+            <ellipse cx="164" cy="176" rx="16" ry="13" fill="#2b1910" />
+            <ellipse cx="168" cy="172" rx="4" ry="2.5" fill="#0f0906" />
+            {/* Expressive Noble Eye */}
+            <ellipse cx="126" cy="112" rx="8.5" ry="6" fill="#fffaf0" />
+            <circle cx="127" cy="112" r="4.5" fill="#2b170b" />
+            <circle cx="125" cy="110" r="1.6" fill="#ffffff" />
+            <path d="M116,104 Q126,99 136,104" fill="none" stroke="#1d110a" strokeWidth="2.6" />
+          </g>
+        )}
+
+        {c.species === "cat" && (
+          <g>
+            {/* Burgundy velvet collar & coat */}
+            <path d="M30,300 C36,228 68,200 120,200 C172,200 204,228 210,300 Z" fill={`url(#${uid}-coat)`} />
+            <polygon points="104,200 120,236 136,200" fill="#f3e8d4" />
+            <circle cx="120" cy="216" r="4.5" fill="#dfb468" />
+            {/* Pointed Cat Ears */}
+            <polygon points="74,98 66,46 108,74" fill={c.skin} />
+            <polygon points="77,90 73,58 98,76" fill="#a87974" opacity="0.5" />
+            <polygon points="166,98 174,46 132,74" fill={c.skin} />
+            <polygon points="163,90 167,58 142,76" fill="#a87974" opacity="0.5" />
+            {/* Tuxedo Cat Head */}
+            <ellipse cx="120" cy="126" rx="52" ry="48" fill={c.skin} />
+            {/* White tuxedo muzzle & chin */}
+            <path d="M90,144 Q120,126 150,144 Q146,174 120,174 Q94,174 90,144 Z" fill="#f2eadc" />
+            {/* Judgmental Golden Cat Eyes */}
+            <ellipse cx="99" cy="118" rx="11" ry="7.5" fill="#e5b34c" />
+            <ellipse cx="99" cy="118" rx="3" ry="6.8" fill="#120c08" />
+            <circle cx="96" cy="115" r="1.5" fill="#fff" />
+            <ellipse cx="141" cy="118" rx="11" ry="7.5" fill="#e5b34c" />
+            <ellipse cx="141" cy="118" rx="3" ry="6.8" fill="#120c08" />
+            <circle cx="138" cy="115" r="1.5" fill="#fff" />
+            {/* Heavy judgmental eyelids */}
+            <line x1="87" y1="113" x2="111" y2="115" stroke={c.skin} strokeWidth="4" />
+            <line x1="129" y1="115" x2="153" y2="113" stroke={c.skin} strokeWidth="4" />
+            {/* Nose, mouth & crisp whiskers */}
+            <polygon points="115,134 125,134 120,140" fill="#c78383" />
+            <path d="M110,148 Q120,143 130,148" fill="none" stroke="#36261d" strokeWidth="2.2" />
+            <g stroke="#e8dcc7" strokeWidth="1.4" opacity="0.78">
+              <line x1="56" y1="138" x2="94" y2="142" />
+              <line x1="54" y1="148" x2="94" y2="148" />
+              <line x1="184" y1="138" x2="146" y2="142" />
+              <line x1="186" y1="148" x2="146" y2="148" />
+            </g>
+          </g>
+        )}
+
+        {c.species === "crow" && (
+          <g>
+            {/* Feathered shoulders & antique waistcoat */}
+            <path d="M36,300 C42,226 76,192 120,192 C164,192 198,226 204,300 Z" fill={`url(#${uid}-coat)`} />
+            <path d="M76,204 C76,144 90,82 124,72 C154,66 168,94 162,140 C158,176 154,200 156,210 Z" fill={c.skin} />
+            {/* Sharp dark beak */}
+            <path d="M148,108 L202,120 L152,136 Z" fill="#3a3b40" stroke="#121316" strokeWidth="1.5" />
+            <line x1="150" y1="122" x2="196" y2="122" stroke="#111214" strokeWidth="1.6" />
+            {/* Glossy head sheen */}
+            <path d="M98,84 Q126,68 148,88" fill="none" stroke="#5c6778" strokeWidth="3.5" opacity="0.55" />
+            {/* Alert Eye + Tiny Round Brass Spectacle */}
+            <circle cx="132" cy="106" r="8" fill="#111" stroke="#d4a657" strokeWidth="2.4" />
+            <circle cx="132" cy="106" r="3.5" fill="#fff8e8" />
+            <circle cx="133" cy="106" r="2" fill="#0b0b0c" />
+            <circle cx="132" cy="106" r="13" fill="none" stroke="#d4a657" strokeWidth="2.2" />
+            {/* Shiny stolen fork glint in beak corner */}
+            <path d="M92,220 L148,220" stroke="#d4a657" strokeWidth="1.5" opacity="0.6" />
+          </g>
+        )}
+
+        {c.species === "octopus" && (
+          <g>
+            {/* Formal Victorian Waistcoat */}
+            <path d="M30,300 C36,226 68,200 120,200 C172,200 204,226 210,300 Z" fill={`url(#${uid}-coat)`} />
+            <polygon points="104,200 120,248 136,200" fill="#efe2cc" />
+            {/* Curling Gentleman Tentacles */}
+            <path d="M88,166 C60,184 44,218 56,242 C66,258 84,244 76,230" fill="none" stroke={c.skin} strokeWidth="14" strokeLinecap="round" />
+            <path d="M152,166 C180,184 196,218 184,242 C174,258 156,244 164,230" fill="none" stroke={c.skin} strokeWidth="14" strokeLinecap="round" />
+            <path d="M104,174 C92,210 92,248 104,274" fill="none" stroke={c.skinShadow} strokeWidth="11" strokeLinecap="round" />
+            <path d="M136,174 C148,210 148,248 136,274" fill="none" stroke={c.skinShadow} strokeWidth="11" strokeLinecap="round" />
+            {/* Bulbous Dignified Mantle */}
+            <ellipse cx="120" cy="106" rx="46" ry="56" fill={`url(#${uid}-skin)`} />
+            <ellipse cx="120" cy="148" rx="36" ry="26" fill={c.skin} />
+            {/* Distinguished Eyes + Brass Monocle */}
+            <ellipse cx="102" cy="134" rx="9" ry="7" fill="#f7e8c4" />
+            <rect x="96" y="132" width="12" height="3.5" rx="1.5" fill="#1c110d" />
+            <ellipse cx="138" cy="134" rx="9" ry="7" fill="#f7e8c4" />
+            <rect x="132" y="132" width="12" height="3.5" rx="1.5" fill="#1c110d" />
+            <circle cx="138" cy="134" r="14" fill="rgba(226,199,148,0.12)" stroke="#d6a95b" strokeWidth="2.6" />
+            <path d="M152,138 Q162,168 156,210" fill="none" stroke="#d6a95b" strokeWidth="1.5" strokeDasharray="3 2" />
+          </g>
+        )}
+
+        {/* === HUMAN PORTRAIT LAYERS === */}
+        {!c.species && (
+          <g>
         {c.hairStyle === "hooded" && (
           <path
             d="M44,230 C44,116 68,50 120,46 C172,50 196,116 196,230 Z"
@@ -389,69 +571,72 @@ export function IllustratedPortrait({
 
         {c.prop === "frost" && (
           <g opacity="0.55">
-            <path d="M84,126 L156,126 L152,150 Q120,166 88,150 Z" fill="#0d2233" stroke="#7cecff" strokeWidth="1.5" />
+            <path d="M84,126 L156,126 L152,150 Q120,166 88,150 Z" fill="#0d2233" stroke="#9ec9d8" strokeWidth="1.5" />
+          </g>
+        )}
+
+        {c.prop === "earrings" && (
+          <g>
+            {/* Warm pearl drop earrings + gold neckline clasp */}
+            <circle cx="77" cy="134" r="3.5" fill="#f7ebd5" stroke="#c99c52" strokeWidth="1.2" />
+            <circle cx="163" cy="134" r="3.5" fill="#f7ebd5" stroke="#c99c52" strokeWidth="1.2" />
+            <path d="M96,192 Q120,214 144,192" fill="none" stroke="#d9ae66" strokeWidth="2" opacity="0.85" />
           </g>
         )}
 
         {c.prop === "chimera" && (
           <g>
-            {/* Fractured RGB Split Seam Down the Center of the Chimera's Face */}
+            {/* Antique torn daguerreotype splice seam — warm sepia & brass, zero neon */}
             <path
-              d="M120,38 L116,96 L125,132 L114,174 L123,235 L118,300"
+              d="M120,38 L116,96 L124,132 L115,174 L123,235 L118,300"
               fill="none"
-              stroke="#59f7ff"
-              strokeWidth="2.6"
-              opacity="0.9"
-            />
-            <path
-              d="M123,38 L119,96 L128,132 L117,174 L126,235 L121,300"
-              fill="none"
-              stroke="#ff4ce2"
-              strokeWidth="2"
+              stroke="#efe0c2"
+              strokeWidth="2.4"
               opacity="0.85"
             />
-            {/* Horizontal Reality Glitch Scanlines */}
-            <rect x="0" y="74" width="240" height="3" fill="#59f7ff" opacity="0.28" />
-            <rect x="28" y="138" width="184" height="4" fill="#ff4ce2" opacity="0.32" />
-            <rect x="0" y="218" width="240" height="2.5" fill="#59f7ff" opacity="0.25" />
-            {/* Heterochromia glowing eyes */}
-            <circle cx="103" cy="116" r="4.8" fill="#59f7ff" opacity="0.92" />
-            <circle cx="137" cy="116" r="4.8" fill="#ff4ce2" opacity="0.92" />
+            <path
+              d="M123,38 L119,96 L127,132 L118,174 L126,235 L121,300"
+              fill="none"
+              stroke="#7d221f"
+              strokeWidth="1.6"
+              opacity="0.7"
+            />
+            {/* Subtle aged plate exposure shift on right half */}
+            <rect x="121" y="0" width="119" height="300" fill="#181210" opacity="0.22" />
           </g>
         )}
 
         {c.prop === "monocle" && (
           <g>
-            {/* Anomaly U-99 ("Uncle Barnaby") Wild Silver Side Tufts + Brass Monocle + Crooked Bow Tie */}
+            {/* Uncle Barnaby — silver side tufts, mustache, antique brass monocle, crooked bow tie */}
             <path d="M68,94 Q54,84 64,74 Q58,64 74,76" fill="#dfd9cb" />
             <path d="M172,94 Q186,84 176,74 Q182,64 166,76" fill="#dfd9cb" />
-            {/* Magnificent crooked mustache */}
             <path
               d="M95,142 Q108,134 120,141 Q132,134 146,143 Q132,151 120,145 Q108,151 95,142 Z"
               fill="#e3ded2"
             />
-            {/* Oversized Glowing Brass Monocle + Chain */}
             <circle
               cx="138"
               cy="116"
-              r="16"
-              fill="rgba(150,255,122,0.16)"
-              stroke="#ffd15c"
-              strokeWidth="3.2"
+              r="15"
+              fill="rgba(235,208,156,0.14)"
+              stroke="#d6a85c"
+              strokeWidth="2.8"
             />
             <path
-              d="M154,119 Q168,148 162,196"
+              d="M153,119 Q166,148 160,196"
               fill="none"
-              stroke="#ffd15c"
-              strokeWidth="1.8"
+              stroke="#d6a85c"
+              strokeWidth="1.6"
               strokeDasharray="3 2"
             />
-            {/* Crooked Burgundy Bow Tie */}
-            <g transform="translate(120, 198) rotate(-7)">
-              <polygon points="-24,-10 0,0 -24,10" fill="#a82626" stroke="#f7cf78" strokeWidth="1.2" />
-              <polygon points="24,-10 0,0 24,10" fill="#a82626" stroke="#f7cf78" strokeWidth="1.2" />
-              <circle cx="0" cy="0" r="4.5" fill="#d9973e" />
+            <g transform="translate(120, 198) rotate(-6)">
+              <polygon points="-22,-9 0,0 -22,9" fill="#7d221f" stroke="#d9ae66" strokeWidth="1.1" />
+              <polygon points="22,-9 0,0 22,9" fill="#7d221f" stroke="#d9ae66" strokeWidth="1.1" />
+              <circle cx="0" cy="0" r="4" fill="#c99748" />
             </g>
+          </g>
+        )}
           </g>
         )}
 

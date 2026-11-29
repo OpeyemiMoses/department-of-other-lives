@@ -77,21 +77,25 @@ function getMetadataForFile(fileName: string): {
   classification: SpriteDiskFileMeta["classification"];
 } {
   if (fileName.includes("watson")) {
-    return { ownerLabel: "watson@annex-r19", classification: "FORBIDDEN" };
+    return { ownerLabel: "Watson", classification: "FORBIDDEN" };
   }
-  if (fileName.includes("deleted_drafts")) {
-    return { ownerLabel: "alt-r02@meridian", classification: "FORBIDDEN" };
+  if (fileName.includes("unsent_draft") || fileName.includes("deleted_drafts")) {
+    return { ownerLabel: "R02 Alternate", classification: "FORBIDDEN" };
   }
-  if (fileName.includes("uncle_u99")) {
-    return { ownerLabel: "u99-barnaby@/tmp", classification: "CONTRABAND" };
+  if (fileName.includes("barnaby") || fileName.includes("uncle_u99")) {
+    return { ownerLabel: "Uncle Barnaby", classification: "CONTRABAND" };
   }
-  if (fileName.includes("autopsy") || fileName.includes("convergence")) {
-    return { ownerLabel: "daemon@sprite-os", classification: "REDACTED" };
+  if (
+    fileName.includes("overnight") ||
+    fileName.includes("autopsy") ||
+    fileName.includes("convergence")
+  ) {
+    return { ownerLabel: "Department Log", classification: "REDACTED" };
   }
-  if (fileName.includes("form_44b") || fileName.includes("ledger")) {
-    return { ownerLabel: "compliance@dool", classification: "AUDIT_LOG" };
+  if (fileName.includes("signed_forms") || fileName.includes("form_44b") || fileName.includes("ledger")) {
+    return { ownerLabel: "Compliance Desk", classification: "AUDIT_LOG" };
   }
-  return { ownerLabel: "prime@r01", classification: "USER_PLANTED" };
+  return { ownerLabel: "Your Note", classification: "USER_PLANTED" };
 }
 
 function formatOctalMode(mode: number): string {
@@ -133,88 +137,83 @@ export function ensureSubjectDiskSeeded(opts: {
 
   const initialFiles: Array<{ name: string; content: string }> = [
     {
-      name: "watson_private_psych_eval.txt",
+      name: "watson_private_notes.txt",
       content: [
-        `# DO NOT OPEN — RESTRICTED COMPANION NOTES (chmod 400)`,
-        `# Author: Companion Watson (Owl Division, Annex R19)`,
-        `# Subject: ${opts.subjectName} (${opts.subjectCode})`,
-        `# Recorded: ${nowIso}`,
+        `PRIVATE RECORD — DO NOT CIRCULATE TO SUBJECT`,
+        `Author: Watson`,
+        `Subject: ${opts.subjectName} (${opts.subjectCode})`,
+        `Date: ${nowIso}`,
         ``,
-        `CLINICAL OBSERVATION 01:`,
-        `Subject still insists they are the "Original R01 Prime" branch.`,
-        `I have not yet corrected them. Their blood pressure rises whenever`,
-        `anyone mentions "${opts.keyDecision.slice(0, 90)}".`,
+        `Note 01:`,
+        `${opts.subjectName} still believes they are the original version.`,
+        `I have not corrected them. They grow tense whenever anyone brings up`,
+        `"${opts.keyDecision.slice(0, 90)}".`,
         ``,
-        `CLINICAL OBSERVATION 02:`,
-        `Last night at 03:11 UTC, process [alt-r12] tried to overwrite the subject's`,
-        `browser tab title with "YOU ARE THE BACKUP COPY". I killed the socket before`,
-        `the subject noticed. Mostly.`,
+        `Note 02:`,
+        `Around 3:11 AM last night, the R02 branch left a draft message in the`,
+        `shared folder and deleted it two minutes later. I kept a copy.`,
         ``,
-        `CLINICAL OBSERVATION 03:`,
-        `If the subject opens THIS file on the Sprite disk, act casual. Adjust spectacles.`,
-        `Offer tea. Do NOT mention that Form 000-Z is already pre-signed in their handwriting.`,
+        `Note 03:`,
+        `If ${opts.subjectName} opens this file directly, stay calm and change the subject.`,
+        `Do not mention who signed Form 000-Z.`,
       ].join("\n"),
     },
     {
-      name: "alt_r02_deleted_drafts.md",
+      name: "unsent_draft_r02.txt",
       content: [
-        `# RECOVERED FROM /tmp/.trash-r02 (UNSENT DRAFTS)`,
-        `# Author: ${alt0}`,
-        `# Status: DELETED BEFORE TRANSMISSION (RECOVERED BY SPRITE JOURNAL)`,
+        `RECOVERED DRAFT — DELETED BEFORE SENDING`,
+        `Author: ${alt0}`,
         ``,
-        `--- DRAFT 1 (02:19 AM, NEVER SENT) ---`,
-        `Hey ${opts.subjectName}. Look, I know you think you're the main timeline because`,
-        `you got the brass key first. Whatever. I just wanted to ask if taking`,
-        `"${opts.keyDecision.slice(0, 80)}" actually made you happy, or if you also wake up`,
-        `at 3 AM wondering what would've happened if— [DELETED]`,
+        `Draft 1 (2:19 AM):`,
+        `Hey ${opts.subjectName}. I wasn't going to send this, especially not before`,
+        `Thanksgiving. I just keep wondering if "${opts.keyDecision.slice(0, 80)}"`,
+        `was actually worth it, or if you're just pretending it was so you don't`,
+        `have to admit I got the better deal.`,
         ``,
-        `--- DRAFT 2 (03:44 AM, NEVER SENT) ---`,
-        `Don't trust ${alt1} from R09. Their "perfect life" runs on borrowed hours`,
-        `stolen from ${alt2} on Platform 12. And if you're reading this file directly`,
-        `off the Linux disk right now: GET OUT OF MY DIRECTORY. Seriously, that's weird.`,
+        `Draft 2 (3:44 AM):`,
+        `Don't let ${alt1} brag at dinner. Their life looks great from the outside`,
+        `but they haven't slept through the night since last November.`,
+        `Also, if you're reading my deleted drafts directly off this machine —`,
+        `seriously, close the file.`,
       ].join("\n"),
     },
     {
-      name: "uncle_u99_contraband_note.txt",
+      name: "barnaby_note.txt",
       content: [
-        `====================================================================`,
-        `  ANOMALY U-99 // AUDITOR BARNABY VANCE ("THE UNPRUNABLE UNCLE")`,
-        `  CURRENT HIDING SPOT: /tmp/.gravy_meridian_checkpoint_14`,
-        `====================================================================`,
+        `FOUND TAPED TO THE INSIDE OF THE CABINET DOOR`,
+        `From: Uncle Barnaby (Unlisted Branch)`,
         ``,
-        `Hey kiddo (${opts.subjectName})!`,
+        `Listen ${opts.subjectName},`,
         ``,
-        `The Department tried to prune me across FOURTEEN Fly.io Sprite checkpoints`,
-        `and guess what? I hid inside a cron job! You can't evict family!`,
+        `They've tried to remove me from this building fourteen times and I still`,
+        `have a spare key to the kitchen. Do not tell Watson I'm staying in the`,
+        `storage room.`,
         ``,
-        `THREE THINGS THEY DON'T WANT YOU KNOWING AT THANKSGIVING:`,
-        `1. Never trust a timeline where the cranberry sauce keeps its can shape.`,
-        `2. Your Vault Brass Dial code is hidden in the three unstable branches:`,
-        `   R08 (Empty Earth), R12 (Platform 12), and R19 (Annex). You didn't hear it from me.`,
-        `3. If you pull all five of your Alternate Selves to The Convergence Table,`,
-        `   save me a folding chair. I brought a casserole from Timeline R17 (it hums at 144 Hz).`,
+        `Quick advice for dinner:`,
+        `- Nobody at that table is half as happy as they claim to be, except maybe`,
+        `  the version of you who was born a horse in R05.`,
+        `- If you ever need the vault combination, check R08, R12, and R19.`,
+        `- Do not touch the green dish I brought unless you remember 1998.`,
         ``,
-        `P.S. Interested in a timeshare in a collapsed timeline? Zero property tax!`,
-        `-- Uncle Barnaby (Branch U-99, Process PID ${process.pid}, unkillable)`,
+        `— Barnaby`,
       ].join("\n"),
     },
     {
-      name: "autopsy_of_choices_not_made.log",
+      name: "overnight_activity.log",
       content: [
-        `[${nowIso}] [kernel/meridian] mounted /home/sprite/annex-memory/${sanitizeSegment(opts.subjectCode)}`,
-        `[${nowIso}] [pid:1440] [R02/${alt0}] inspected R01 subject lock -> sighed audibly (4.2dB)`,
-        `[${nowIso}] [pid:1441] [R09/${alt1}] polished porcelain smile -> memory leak detected (+14MB)`,
-        `[${nowIso}] [pid:1442] [R12/${alt2}] attempted outbound voicemail on 144.000 Hz -> INTERCEPTED`,
-        `[${nowIso}] [pid:1449] [U-99/Barnaby] bypassed rm -rf /branch/u99 (reason: "brought pie")`,
-        `[${nowIso}] [watchdog] WARNING: Reality Bleed threshold drifting upward. Browser tab vulnerable.`,
+        `[${nowIso}] Subject folder mounted for ${opts.subjectName} (${opts.subjectCode})`,
+        `[${nowIso}] [${alt0}] checked whether ${opts.subjectName} was awake, then closed the door`,
+        `[${nowIso}] [${alt1}] rehearsed a casual way to mention their new house at dinner`,
+        `[${nowIso}] [${alt2}] attempted a phone call at 3:14 AM (line dropped)`,
+        `[${nowIso}] [Barnaby] moved an extra folding chair into the dining room`,
       ].join("\n"),
     },
     {
-      name: "form_44b_ledger.log",
+      name: "signed_forms.log",
       content: [
-        `# D.O.O.L. BUREAUCRATIC COMPLIANCE LEDGER — FORM 44-B SERIES`,
-        `# Subject: ${opts.subjectName} (${opts.subjectCode})`,
-        `[${nowIso}] LEDGER OPENED — Awaiting first Retroactive Regret Audit signature.`,
+        `DEPARTMENT COMPLIANCE LEDGER — SIGNED FORMS`,
+        `Subject: ${opts.subjectName} (${opts.subjectCode})`,
+        `[${nowIso}] No forms signed yet.`,
       ].join("\n"),
     },
   ];
@@ -329,12 +328,12 @@ export function readSubjectDiskFile(opts: {
   });
   saveSnoops(dir, snoops);
 
-  // Also append to autopsy log so the OS itself noticed!
-  if (safeName !== "autopsy_of_choices_not_made.log") {
+  // Also append to activity log so the machine records it
+  if (safeName !== "overnight_activity.log") {
     appendDiskLog(
       opts.subjectCode,
-      "autopsy_of_choices_not_made.log",
-      `[${nowIso}] [AUDIT-TRAP] Subject ${opts.subjectName} opened ${safeName} (atime updated! ${meta.ownerLabel} notified)`
+      "overnight_activity.log",
+      `[${nowIso}] ${opts.subjectName} opened "${safeName}" (${meta.ownerLabel} noticed)`
     );
   }
 
@@ -356,8 +355,8 @@ export function readSubjectDiskFile(opts: {
     content,
     snoopAlert:
       meta.classification === "FORBIDDEN"
-        ? `⚠ ACCESS LOGGED ON SPRITE DISK — ${meta.ownerLabel} noticed your atime read on ${safeName}!`
-        : `File read directly from Fly.io Sprite filesystem (${fullPath}).`,
+        ? `Access logged — ${meta.ownerLabel} now knows you opened ${safeName}.`
+        : `Read from the Sprite's persistent disk (${safeName}).`,
   };
 }
 
@@ -382,8 +381,8 @@ export function writeSubjectDiskFile(opts: {
 
   appendDiskLog(
     opts.subjectCode,
-    "autopsy_of_choices_not_made.log",
-    `[${nowIso}] [DISK-WRITE] Prime planted new file "${finalName}" (${opts.content.length} bytes) — all 5 alternates alerted!`
+    "overnight_activity.log",
+    `[${nowIso}] ${opts.subjectName} left a note on disk: "${finalName}"`
   );
 
   const st = fs.statSync(fullPath);
@@ -394,14 +393,14 @@ export function writeSubjectDiskFile(opts: {
       sizeBytes: st.size,
       inode: Number(st.ino),
       mode: formatOctalMode(st.mode),
-      ownerLabel: "prime@r01",
+      ownerLabel: "Your Note",
       classification: "USER_PLANTED",
       mtime: st.mtime.toISOString(),
       atime: st.atime.toISOString(),
       snoopedCount: 0,
       lastSnoopedAt: null,
     },
-    message: `Written directly to Fly.io Sprite disk: ${fullPath}. Your Alternate Selves will notice this file.`,
+    message: `Saved "${finalName}" to the agent's disk. Everyone at the table can see it now.`,
   };
 }
 
@@ -429,23 +428,23 @@ export function recordFormAuditOnDisk(opts: {
 } {
   const dir = ensureSubjectDiskSeeded(opts);
   const nowIso = new Date().toISOString();
-  const stamp = `SEALED-${opts.formCode}-${Math.floor(1000 + Math.random() * 9000)}`;
-  const entry = `[${nowIso}] [${stamp}] ${opts.formCode} ("${opts.formTitle}") | SIGNED BY ${opts.subjectName} | RULING: "${opts.selectedOption}"${opts.targetAlternate ? ` | TARGET: ${opts.targetAlternate}` : ""}`;
-  appendDiskLog(opts.subjectCode, "form_44b_ledger.log", entry);
+  const stamp = `${opts.formCode.replace(/\s+/g, "-")}-${Math.floor(1000 + Math.random() * 9000)}`;
+  const entry = `[${nowIso}] [${stamp}] ${opts.formCode} ("${opts.formTitle}") | Signed by ${opts.subjectName} | Choice: "${opts.selectedOption}"${opts.targetAlternate ? ` | Target: ${opts.targetAlternate}` : ""}`;
+  appendDiskLog(opts.subjectCode, "signed_forms.log", entry);
   appendDiskLog(
     opts.subjectCode,
-    "autopsy_of_choices_not_made.log",
-    `[${nowIso}] [COMPLIANCE] Subject signed ${opts.formCode}: "${opts.selectedOption}" — broadcasting memo to all alternate branches!`
+    "overnight_activity.log",
+    `[${nowIso}] ${opts.subjectName} signed ${opts.formCode}: "${opts.selectedOption}"`
   );
   return {
     receiptStamp: stamp,
-    ledgerPath: path.join(dir, "form_44b_ledger.log"),
+    ledgerPath: path.join(dir, "signed_forms.log"),
   };
 }
 
 /**
- * Summarizes recent Sprite disk snoops, signed Form 44-B ballots, and user-planted files
- * so EVERY AI module (Watson, Alternate Selves, Convergence Table) reacts organically!
+ * Summarizes recent Sprite disk snoops, signed forms, and user-planted files
+ * so EVERY AI module reacts naturally and dryly when relevant.
  */
 export function buildSpriteDiskContextForPrompt(subjectCode?: string): string {
   if (!subjectCode) return "";
@@ -455,36 +454,38 @@ export function buildSpriteDiskContextForPrompt(subjectCode?: string): string {
 
     const notes: string[] = [];
 
-    // 1. Snoop receipts
     const snoops = readSnoops(dir);
     if (snoops.length > 0) {
       const uniqueFiles = Array.from(new Set(snoops.slice(-6).map((s) => s.fileName)));
       notes.push(
-        `SPRITE DISK SNOOP ALERT: The player recently opened hidden files on your Linux Sprite disk (/home/sprite/annex-memory): ${uniqueFiles.join(", ")}. You can call them out for snooping if it fits!`
+        `PRIVATE FILES OPENED BY PLAYER: ${uniqueFiles.join(", ")} (You may casually bring up that they were snooping if it fits naturally.)`
       );
     }
 
-    // 2. Signed Form 44-B ballots
-    const ledgerPath = path.join(dir, "form_44b_ledger.log");
-    if (fs.existsSync(ledgerPath)) {
-      const lines = fs
-        .readFileSync(ledgerPath, "utf8")
-        .split("\n")
-        .filter((l) => l.includes("[SEALED-"))
-        .slice(-3);
-      if (lines.length > 0) {
-        notes.push(
-          `SIGNED BUREAUCRATIC FORMS ON SPRITE DISK: ${lines.join(" || ")}`
-        );
+    for (const ledgerName of ["signed_forms.log", "form_44b_ledger.log"]) {
+      const ledgerPath = path.join(dir, ledgerName);
+      if (fs.existsSync(ledgerPath)) {
+        const lines = fs
+          .readFileSync(ledgerPath, "utf8")
+          .split("\n")
+          .filter((l) => l.includes("Signed by") || l.includes("SIGNED BY"))
+          .slice(-3);
+        if (lines.length > 0) {
+          notes.push(`FORMS THE PLAYER SIGNED: ${lines.join(" | ")}`);
+        }
       }
     }
 
-    // 3. User-planted files
     const standard = new Set([
+      "watson_private_notes.txt",
       "watson_private_psych_eval.txt",
+      "unsent_draft_r02.txt",
       "alt_r02_deleted_drafts.md",
+      "barnaby_note.txt",
       "uncle_u99_contraband_note.txt",
+      "overnight_activity.log",
       "autopsy_of_choices_not_made.log",
+      "signed_forms.log",
       "form_44b_ledger.log",
       "convergence_minutes.log",
     ]);
@@ -500,7 +501,7 @@ export function buildSpriteDiskContextForPrompt(subjectCode?: string): string {
         .slice(0, 180);
       if (snippet) {
         notes.push(
-          `PRIME PLANTED FILE ON SPRITE DISK ("${fileName}"): "${snippet}"`
+          `NOTE THE PLAYER LEFT IN THE BACKROOM ("${fileName}"): "${snippet}"`
         );
       }
     }
