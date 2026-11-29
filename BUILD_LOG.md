@@ -82,7 +82,7 @@
 
 ## Deployment Status & Blockers
 
-- **Fly.io Sprite (`opeyemi-moses` org):** **LIVE** at `https://dool-agent-b64xe.sprites.app` (`sprite-a3c12236-54ae-43fb-b77a-a3d0c889180b`), wake-on-request managed `dool-agent` service on port `8080`, checkpoint `v3` saved.
-- **Fly.io Sprites Connector (`openrouter`):** **LIVE & AUTHORIZED** (`Lo5g0N2i4X-tTjw-0F9Agg`, managed `provisioned` connector with least-privilege access policy `name_prefix: "dool-"`). Zero raw API keys inside the Sprite; `openrouter/free` verified at \$0 cost (optional paid models like `openai/gpt-4o-mini` / `anthropic/claude-3.5-sonnet` unlock immediately if credits are added at `https://fly.io/dashboard/opeyemi-moses/sprites/connectors/Lo5g0N2i4X-tTjw-0F9Agg`).
-- **Web App (`http://localhost:3000`):** Running live and connected directly to `https://dool-agent-b64xe.sprites.app` + local PostgreSQL (`127.0.0.1:5433`).
-- **Next Deployment Step (Web App + Cloud Postgres to Fly.io):** Install `flyctl` (`curl -L https://fly.io/install.sh | sh`), authenticate `fly auth login`, provision Fly Managed Postgres (or Neon), and run `fly deploy` per [DEPLOY_FLY.md](file:///Users/user/.gemini/antigravity/scratch/dool/DEPLOY_FLY.md).
+- **GitHub Public Repository:** **LIVE** at `https://github.com/OpeyemiMoses/department-of-other-lives`
+- **Production Web App & PostgreSQL (Railway):** **LIVE (`SUCCESS`)** at `https://dool-web-production.up.railway.app` (Project `department-of-other-lives` / `f561729e-b370-42fe-8751-51f03fb2bfa9`, `dool-web` deployment `f8176b2e-cd18-418b-9969-a9e4f20bb159` + managed Railway `Postgres` auto-bootstrapped with 80 DDL statements and 20 seeded canonical realities).
+- **Fly.io Sprite (`opeyemi-moses` org):** **LIVE** at `https://dool-agent-b64xe.sprites.app` (`sprite-a3c12236-54ae-43fb-b77a-a3d0c889180b`), wake-on-request managed `dool-agent` service on port `8080`, checkpoint `v10` saved.
+- **Fly.io Sprites Connector (`openrouter`):** **LIVE & AUTHORIZED** (`Lo5g0N2i4X-tTjw-0F9Agg`, managed `provisioned` connector with least-privilege access policy `name_prefix: "dool-"`). Zero raw API keys inside the Sprite; multi-model cascade (`nvidia/nemotron-3.5-super-vl:free` → `baidu/ernie-5.5-flash-preview:free` → `nvidia/nemotron-3.5-lightning:free`) verified live at \$0 cost.
