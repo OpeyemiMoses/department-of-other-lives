@@ -11,12 +11,15 @@ import {
 import {
   runCharacterRespond,
   runContinuityCheck,
+  runContrabandAction,
   runConvergenceRound,
   runCoverUpMove,
+  runIdentityAction,
   runPullRealitySelf,
   runRealityCrime,
   runRegistrar,
   runSpliceChimera,
+  runTribunalHearing,
   runVoicemailScript,
   runWatsonProactive,
   runWatsonRespond,
@@ -24,9 +27,11 @@ import {
 import {
   CharacterChatInputSchema,
   ContinuityCheckInputSchema,
+  ContrabandInputSchema,
   ConvergenceInputSchema,
   CoverUpInputSchema,
   FormAuditInputSchema,
+  IdentityActionInputSchema,
   ManhuntReadInputSchema,
   ProactiveWatsonInputSchema,
   PullRealityInputSchema,
@@ -36,6 +41,7 @@ import {
   SpriteDiskListInputSchema,
   SpriteDiskReadInputSchema,
   SpriteDiskWriteInputSchema,
+  TribunalInputSchema,
   VoicemailInputSchema,
   WatsonInputSchema,
 } from "./schemas.js";
@@ -103,6 +109,9 @@ const server = http.createServer(async (req, res) => {
         "VOICEMAIL_INTERCEPT",
         "REALITY_CRIME_ENGINE",
         "COVER_UP_ENGINE",
+        "TRIBUNAL_ENGINE",
+        "CONTRABAND_ENGINE",
+        "IDENTITY_ENGINE",
       ],
       hostTelemetry: getSpriteHostTelemetry(),
       timestamp: new Date().toISOString(),
@@ -260,6 +269,24 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/v1/world/cover-up") {
       const parsed = CoverUpInputSchema.parse(body);
       const result = await runCoverUpMove(parsed);
+      return sendJson(res, 200, { ok: true, ...result });
+    }
+
+    if (url.pathname === "/v1/world/tribunal") {
+      const parsed = TribunalInputSchema.parse(body);
+      const result = await runTribunalHearing(parsed);
+      return sendJson(res, 200, { ok: true, ...result });
+    }
+
+    if (url.pathname === "/v1/world/contraband") {
+      const parsed = ContrabandInputSchema.parse(body);
+      const result = await runContrabandAction(parsed);
+      return sendJson(res, 200, { ok: true, ...result });
+    }
+
+    if (url.pathname === "/v1/world/identity-action") {
+      const parsed = IdentityActionInputSchema.parse(body);
+      const result = runIdentityAction(parsed);
       return sendJson(res, 200, { ok: true, ...result });
     }
 

@@ -31,6 +31,15 @@ interface GlobalIncidentItem {
   contributions: ContributionItem[];
 }
 
+interface ChaosWireItem {
+  id: string;
+  realityCode: string | null;
+  eventType: string;
+  title: string;
+  summary: string;
+  createdAt: string;
+}
+
 interface GlobalIncidentsViewProps {
   onWatsonProactive: (opts: {
     eventType: "GLOBAL_INCIDENT_UPDATE";
@@ -43,6 +52,7 @@ export function GlobalIncidentsView({
   onWatsonProactive,
 }: GlobalIncidentsViewProps) {
   const [incidents, setIncidents] = useState<GlobalIncidentItem[]>([]);
+  const [chaosWire, setChaosWire] = useState<ChaosWireItem[]>([]);
   const [selectedCode, setSelectedCode] = useState<string>("INC-002");
   const [realityCode, setRealityCode] = useState("R08");
   const [evidenceCode, setEvidenceCode] = useState("ANOM-R08-A");
@@ -52,9 +62,10 @@ export function GlobalIncidentsView({
   const [loading, setLoading] = useState(true);
 
   const loadIncidents = async () => {
-    const res = await fetch("/api/global-incidents");
+    const res = await fetch("/api/global-incidents", { cache: "no-store" });
     const data = await res.json();
     if (data.incidents) setIncidents(data.incidents);
+    if (Array.isArray(data.chaosWire)) setChaosWire(data.chaosWire);
     setLoading(false);
   };
 
@@ -144,6 +155,53 @@ export function GlobalIncidentsView({
           <RefreshCw className="h-3.5 w-3.5" />
           Refresh Timeline
         </button>
+      </div>
+
+      {/* LIVE CROSS-PLAYER ANONYMIZED MULTIVERSE CHAOS WIRE */}
+      <div className="rounded-[2px] bg-[#1b110c]/95 border border-[#b8925a]/45 p-5 space-y-3 shadow-lg">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#b8925a]/25 pb-2.5">
+          <div>
+            <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#e0b878]">
+              Live Cross-Subject Multiverse Chaos Wire · Anonymized
+            </div>
+            <h2 className="font-serif text-lg font-bold text-[#fff2d6]">
+              Recent Timeline Crimes &amp; Internal Affairs Verdicts Across All Subjects
+            </h2>
+          </div>
+          <span className="font-mono text-[10px] uppercase px-2 py-0.5 border border-[#b8925a]/40 bg-[#2a190f] text-[#e6c58b]">
+            {chaosWire.length} Dispatches
+          </span>
+        </div>
+
+        {chaosWire.length === 0 ? (
+          <p className="text-xs font-serif italic text-[#bda78a]">
+            The wire is quiet for the moment. Whenever any subject steals a life, erases a counterpart, or faces the Internal Affairs Tribunal, an anonymized bulletin appears here.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-56 overflow-y-auto pr-1">
+            {chaosWire.map((item) => (
+              <div
+                key={item.id}
+                className="p-3 rounded-[2px] bg-[#24160f] border border-[#9e7441]/35 space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase">
+                  <span className="text-[#e3a36d] font-bold">
+                    {item.realityCode || "MULTIVERSE"}
+                  </span>
+                  <span className="text-[#9e8669]">
+                    {item.eventType.replace(/^CHAOS_/, "").replace(/_/g, " ")}
+                  </span>
+                </div>
+                <div className="font-serif text-sm font-bold text-[#f7ebd4] leading-snug">
+                  {item.title}
+                </div>
+                <p className="text-xs text-[#cbb599] leading-relaxed">
+                  {item.summary}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Incident Selector Tabs */}

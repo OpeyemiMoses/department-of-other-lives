@@ -21,9 +21,44 @@ const CoverUpActionSchema = z.object({
   customScheme: z.string().max(400).optional().nullable(),
 });
 
+const TribunalActionSchema = z.object({
+  mode: z.literal("TRIBUNAL"),
+  defenseType: z.enum([
+    "TESTIFY",
+    "BLACKMAIL_WITNESS",
+    "BLAME_BARNABY",
+    "BRIBE_ARBITER",
+    "RIFT_ESCAPE",
+    "CUSTOM",
+  ]),
+  defenseStatement: z.string().max(400).optional().nullable(),
+});
+
+const ContrabandActionSchema = z.object({
+  mode: z.literal("CONTRABAND"),
+  itemCode: z.enum(["ALIBI_1998", "BORROWED_LUCK", "KEY_R00", "EXPLORE_R00"]),
+  r00Prompt: z.string().max(400).optional().nullable(),
+});
+
+const IdentityActionSchema = z.object({
+  mode: z.literal("IDENTITY"),
+  action: z.enum([
+    "PILOT_SELF",
+    "RETURN_TO_R01",
+    "REANCHOR_R01",
+    "ABANDON_R01",
+    "DISMISS_STICKY",
+  ]),
+  alternateLifeId: z.string().uuid().optional().nullable(),
+  stickyId: z.string().max(80).optional().nullable(),
+});
+
 const ManhuntPostSchema = z.discriminatedUnion("mode", [
   CrimeActionSchema,
   CoverUpActionSchema,
+  TribunalActionSchema,
+  ContrabandActionSchema,
+  IdentityActionSchema,
 ]);
 
 export async function GET() {
@@ -184,6 +219,232 @@ export async function POST(req: Request) {
           summary: proposal.riftEffect,
         },
       });
+
+      // Anonymized Cross-Player Global Chaos Wire entry (zero personal user names!)
+      const anonActionLabel =
+        parsed.data.actionType === "ELIMINATE_SELF"
+          ? `An R01 subject permanently erased their ${targetReality} counterpart`
+          : parsed.data.actionType === "STEAL_LIFE"
+            ? `An R01 subject usurped their ${targetReality} counterpart's life`
+            : `An R01 subject triggered an unauthorized paradox in ${targetReality}`;
+      await prisma.worldEvent.create({
+        data: {
+          subjectId: null,
+          scope: "GLOBAL",
+          realityCode: targetReality,
+          eventType: `CHAOS_${parsed.data.actionType}`,
+          title: anonActionLabel,
+          summary: proposal.riftEffect.replace(
+            new RegExp(auth.subject.displayName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"),
+            "an R01 subject"
+          ),
+        },
+      });
+
+      return NextResponse.json({
+        ok: true,
+        proposal,
+        agentMeta: meta,
+      });
+    }
+
+    if (parsed.data.mode === "TRIBUNAL") {
+      const survivingAlternates = allAlternates
+        .filter((a) => a.status.toUpperCase() !== "DECEASED")
+        .map((a) => {
+          const cfg = (a.portraitConfig as Record<string, unknown> | null) || {};
+          return {
+            name: a.name,
+            realityCode: a.realityCode,
+            title: a.title,
+            species: typeof cfg.species === "string" ? cfg.species : "human",
+          };
+        });
+
+      const { proposal, meta } = await callSpriteAgent<{
+        arbiterOpening: string;
+        witnessTestimonies: Array<{
+          witnessName: string;
+          realityCode: string;
+          statement: string;
+        }>;
+        verdict:
+          | "ACQUITTED ON TECHNICALITY"
+          | "MULTIVERSE FUGITIVE"
+          | "REPLACED BY WITNESS"
+          | "ESCAPED THROUGH RIFT";
+        verdictNarrative: string;
+        heatAfter: number;
+        watsonAside: string;
+        globalBulletin: string;
+        manhunt: { heat: number; warrantIssued: boolean };
+      }>("/v1/world/tribunal", {
+        subjectCode: auth.subject.subjectCode,
+        subjectName: auth.subject.displayName,
+        defenseType: parsed.data.defenseType,
+        defenseStatement: parsed.data.defenseStatement ?? null,
+        survivingAlternates,
+      });
+
+      await prisma.subject.update({
+        where: { id: auth.subject.id },
+        data: {
+          status:
+            proposal.verdict === "MULTIVERSE FUGITIVE" ||
+            proposal.verdict === "ESCAPED THROUGH RIFT"
+              ? "FUGITIVE"
+              : proposal.verdict === "REPLACED BY WITNESS"
+                ? "DISPLACED"
+                : "ACTIVE",
+          observationStatus:
+            proposal.heatAfter >= 70
+              ? "PRIME SUSPECT"
+              : proposal.heatAfter >= 20
+                ? "UNDER INVESTIGATION"
+                : "CLEARED",
+        },
+      });
+
+      await prisma.notification.create({
+        data: {
+          subjectId: auth.subject.id,
+          category: "INTERNAL_AFFAIRS",
+          title: `Tribunal Verdict: ${proposal.verdict}`,
+          body: proposal.verdictNarrative,
+          linkTarget: "cover-up",
+          isRead: false,
+        },
+      });
+
+      await prisma.worldEvent.create({
+        data: {
+          subjectId: null,
+          scope: "GLOBAL",
+          realityCode: "R19",
+          eventType: "CHAOS_TRIBUNAL",
+          title: `Internal Affairs Tribunal: ${proposal.verdict}`,
+          summary: proposal.globalBulletin,
+        },
+      });
+
+      return NextResponse.json({
+        ok: true,
+        proposal,
+        agentMeta: meta,
+      });
+    }
+
+    if (parsed.data.mode === "CONTRABAND") {
+      const { proposal, meta } = await callSpriteAgent<{
+        itemCode: string;
+        headline: string;
+        story: string;
+        fakeTimelineEvent?: { year: string; title: string; detail: string };
+        manhunt: { heat: number; warrantIssued: boolean };
+      }>("/v1/world/contraband", {
+        subjectCode: auth.subject.subjectCode,
+        subjectName: auth.subject.displayName,
+        itemCode: parsed.data.itemCode,
+        r00Prompt: parsed.data.r00Prompt ?? null,
+      });
+
+      if (parsed.data.itemCode === "ALIBI_1998" && proposal.fakeTimelineEvent) {
+        const existingTimeline = Array.isArray(auth.subject.personalTimeline)
+          ? (auth.subject.personalTimeline as Array<Record<string, unknown>>)
+          : [];
+        const alreadyInjected = existingTimeline.some(
+          (ev) => String(ev.title || "") === proposal.fakeTimelineEvent?.title
+        );
+        const nextTimeline = alreadyInjected
+          ? existingTimeline
+          : [
+              {
+                year: proposal.fakeTimelineEvent.year,
+                title: proposal.fakeTimelineEvent.title,
+                detail: proposal.fakeTimelineEvent.detail,
+              },
+              ...existingTimeline,
+            ];
+        await prisma.subject.update({
+          where: { id: auth.subject.id },
+          data: {
+            personalTimeline: nextTimeline as unknown as never,
+            observationStatus:
+              proposal.manhunt?.heat >= 70
+                ? "PRIME SUSPECT"
+                : proposal.manhunt?.heat >= 20
+                  ? "UNDER INVESTIGATION"
+                  : "ONGOING",
+          },
+        });
+      }
+
+      return NextResponse.json({
+        ok: true,
+        proposal,
+        agentMeta: meta,
+      });
+    }
+
+    if (parsed.data.mode === "IDENTITY") {
+      const identityData = parsed.data;
+      let pilotedSelfPayload: {
+        id: string;
+        name: string;
+        realityCode: string;
+        title: string;
+        species: string;
+      } | null = null;
+
+      if (identityData.action === "PILOT_SELF") {
+        const target = allAlternates.find(
+          (a) => a.id === identityData.alternateLifeId
+        );
+        if (!target) {
+          return NextResponse.json(
+            { error: "Alternate self not found." },
+            { status: 404 }
+          );
+        }
+        if (target.status.toUpperCase() === "DECEASED") {
+          return NextResponse.json(
+            { error: "Cannot step into a deceased alternate self." },
+            { status: 410 }
+          );
+        }
+        const cfg =
+          (target.portraitConfig as Record<string, unknown> | null) || {};
+        pilotedSelfPayload = {
+          id: target.id,
+          name: target.name,
+          realityCode: target.realityCode,
+          title: target.title,
+          species: typeof cfg.species === "string" ? cfg.species : "human",
+        };
+      }
+
+      const { proposal, meta } = await callSpriteAgent<{
+        message: string;
+        manhunt: Record<string, unknown>;
+      }>("/v1/world/identity-action", {
+        subjectCode: auth.subject.subjectCode,
+        subjectName: auth.subject.displayName,
+        action: parsed.data.action,
+        pilotedSelf: pilotedSelfPayload,
+        stickyId: parsed.data.stickyId ?? null,
+      });
+
+      if (parsed.data.action === "ABANDON_R01") {
+        await prisma.subject.update({
+          where: { id: auth.subject.id },
+          data: { status: "R01_ABANDONED" },
+        });
+      } else if (parsed.data.action === "REANCHOR_R01") {
+        await prisma.subject.update({
+          where: { id: auth.subject.id },
+          data: { status: "ACTIVE" },
+        });
+      }
 
       return NextResponse.json({
         ok: true,

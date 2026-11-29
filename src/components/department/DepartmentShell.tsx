@@ -27,6 +27,7 @@ import { DoolEmblem } from "@/components/ui/DoolEmblem";
 import { SettingsModal } from "@/components/ui/SettingsModal";
 import { NavSection } from "./OfficeView";
 import { doolAudio } from "@/lib/audio";
+import { ManhuntStatePayload } from "@/lib/manhunt-types";
 
 export interface InboxMessageItem {
   id: string;
@@ -54,6 +55,10 @@ interface DepartmentShellProps {
   onSendInboxReply?: (text: string) => void;
   suspicionHeat?: number;
   onOpenCoverUp?: () => void;
+  onOpenBarnabyLocker?: () => void;
+  manhunt?: ManhuntStatePayload | null;
+  onReturnToR01?: () => void;
+  onDismissSticky?: (stickyId: string) => void;
   clock?: {
     cycleNumber: number;
     eraLabel: string;
@@ -239,6 +244,10 @@ export function DepartmentShell({
   onSendInboxReply,
   suspicionHeat = 0,
   onOpenCoverUp,
+  onOpenBarnabyLocker,
+  manhunt,
+  onReturnToR01,
+  onDismissSticky,
   clock,
   sprite,
   muted,
@@ -390,7 +399,7 @@ export function DepartmentShell({
       ro.disconnect();
       window.removeEventListener("resize", recomputeStrings);
     };
-  }, [showingBoard, recomputeStrings, suspicionHeat]);
+  }, [showingBoard, recomputeStrings, suspicionHeat, manhunt]);
 
   const openLinkedRoom = (target?: string | null) => {
     setInboxOpen(false);
@@ -423,6 +432,26 @@ export function DepartmentShell({
 
   const utilityBar = (
     <div className="flex flex-wrap items-center gap-2">
+      {manhunt?.pilotedSelf && (
+        <div className="h-9 px-2.5 rounded-[2px] border border-[#c99b56] bg-[#2e1c11] flex items-center gap-2 font-mono text-[11px] text-[#fbe3b8]">
+          <span>
+            Piloting: {manhunt.pilotedSelf.name} ({manhunt.pilotedSelf.realityCode})
+          </span>
+          {onReturnToR01 && (
+            <button
+              type="button"
+              onClick={() => {
+                doolAudio.playKeySnap();
+                onReturnToR01();
+              }}
+              className="px-1.5 py-0.5 border border-[#c99b56]/70 bg-[#4a2b17] hover:bg-[#5e3820] text-[10px] uppercase tracking-wider text-[#fff2d6] cursor-pointer"
+            >
+              Return R01
+            </button>
+          )}
+        </div>
+      )}
+
       {suspicionHeat > 0 && (
         <button
           type="button"
@@ -716,6 +745,40 @@ export function DepartmentShell({
                 </svg>
               )}
 
+              {/* HAUNTED MURDER BOARD: STICKY NOTES TAPED BEHIND YOUR BACK */}
+              {manhunt?.stickyNotes && manhunt.stickyNotes.length > 0 && (
+                <div className="relative z-20 max-w-[1320px] w-full mx-auto mb-5 flex flex-wrap items-start justify-between gap-3">
+                  {manhunt.stickyNotes.slice(0, 2).map((note, idx) => (
+                    <div
+                      key={note.id}
+                      className={`relative max-w-sm bg-[#efe0ae] border border-[#a88a4d] text-[#281b0c] px-3.5 py-2.5 shadow-[0_8px_18px_rgba(0,0,0,0.65)] ${
+                        idx % 2 === 0 ? "-rotate-[1.2deg]" : "rotate-[1.1deg]"
+                      }`}
+                    >
+                      <span className="pointer-events-none absolute -top-1.5 left-1/2 -translate-x-1/2 w-10 h-2.5 bg-[#d6c295]/85 border border-[#8c7041]/30" />
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="font-mono text-[10px] uppercase tracking-wider font-bold text-[#7a211d]">
+                          Note from {note.author}
+                        </span>
+                        {onDismissSticky && (
+                          <button
+                            type="button"
+                            onClick={() => onDismissSticky(note.id)}
+                            aria-label="Remove sticky note"
+                            className="text-[#5e4223] hover:text-[#8c1d18] cursor-pointer"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <p className="mt-1 font-serif italic text-xs leading-snug text-[#2d1e0e]">
+                        &ldquo;{note.text}&rdquo;
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {/* FULL-SCREEN PINNED EVIDENCE CONSTELLATION: 4 LEFT · CENTER OFFICE · 4 RIGHT */}
               <nav
                 aria-label="Murder board navigation"
@@ -725,10 +788,59 @@ export function DepartmentShell({
                   {LEFT_CARDS.map((card) => renderPinnedCard(card, false))}
                 </div>
 
-                <div className="flex flex-col items-center justify-center my-2 lg:my-0">
+                <div className="flex flex-col items-center justify-center gap-3.5 my-2 lg:my-0">
                   <div className="w-full max-w-[270px]">
                     {renderPinnedCard(CENTER_CARD, true)}
                   </div>
+
+                  {/* HAUNTED BOARD SELF-EDIT: "SUSPECT: YOU" TAG WHEN HEAT >= 30 OR WARRANT ACTIVE */}
+                  {(suspicionHeat >= 30 || manhunt?.warrantIssued || manhunt?.activeVerdictStamp) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        doolAudio.playStampThud();
+                        onOpenCoverUp?.();
+                      }}
+                      className="w-full max-w-[270px] -rotate-[1.5deg] hover:rotate-0 transition-transform bg-[#2c110f] border-2 border-[#a82620] px-3.5 py-2.5 text-left shadow-[0_10px_22px_rgba(0,0,0,0.8)] cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#f59c95]">
+                          {manhunt?.warrantIssued
+                            ? "WARRANT: ARREST ON SIGHT"
+                            : "SUSPECT: YOU"}
+                        </span>
+                        <span className="font-mono text-[10px] font-bold text-[#ffdbd6]">
+                          {suspicionHeat}%
+                        </span>
+                      </div>
+                      <div className="mt-1 font-serif text-xs text-[#f2d6c8]">
+                        {manhunt?.activeVerdictStamp
+                          ? `Stamped Verdict: ${manhunt.activeVerdictStamp}`
+                          : "Internal Affairs pinned your name beneath the Office desk. Click to bury evidence or face Tribunal."}
+                      </div>
+                    </button>
+                  )}
+
+                  {/* TORN EMPTY CHAIRS STRIP WHEN ALTERNATE SELVES ARE ELIMINATED */}
+                  {manhunt?.eliminatedSelves && manhunt.eliminatedSelves.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        doolAudio.playPageTurn();
+                        onOpenDinnerTable?.();
+                      }}
+                      className="w-full max-w-[270px] rotate-[1.2deg] hover:rotate-0 transition-transform bg-[#e6d6b5] border border-dashed border-[#6b4827] px-3.5 py-2 text-left text-[#2a1a0e] shadow-[0_8px_16px_rgba(0,0,0,0.65)] cursor-pointer"
+                    >
+                      <div className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#7a1d19]">
+                        Empty Chairs: {manhunt.eliminatedSelves.length} Deceased
+                      </div>
+                      <div className="mt-0.5 font-serif text-[11px] text-[#4c331c] truncate">
+                        {manhunt.eliminatedSelves
+                          .map((e) => `${e.name} (${e.realityCode})`)
+                          .join(", ")}
+                      </div>
+                    </button>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 lg:gap-6">
@@ -736,8 +848,28 @@ export function DepartmentShell({
                 </div>
               </nav>
 
-              <div className="relative z-20 mt-8 text-center font-mono text-[11px] tracking-[0.2em] uppercase text-[#bfa582]/80">
-                Select any pinned file on the board to step inside
+              {/* BOTTOM BOARD STRIP: UNCLE BARNABY'S CONTRABAND LOCKER & PROMPT */}
+              <div className="relative z-20 mt-7 max-w-[1320px] w-full mx-auto flex flex-wrap items-center justify-between gap-4 border-t border-[#6e4c2b]/35 pt-4">
+                <div className="font-mono text-[11px] tracking-[0.18em] uppercase text-[#bfa582]/85">
+                  Select any pinned file on the board to step inside
+                </div>
+                {onOpenBarnabyLocker && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      doolAudio.playKeySnap();
+                      onOpenBarnabyLocker();
+                    }}
+                    className="relative px-4 py-2 rounded-[2px] bg-[#2a190e] hover:bg-[#3b2313] border border-[#b6894a] text-[#f5ddb0] font-mono text-[11px] uppercase tracking-[0.15em] shadow-[0_8px_18px_rgba(0,0,0,0.65)] flex items-center gap-2.5 cursor-pointer transition-colors"
+                  >
+                    <KeyRound className="h-3.5 w-3.5 text-[#dfb570]" />
+                    <span>
+                      Barnaby&apos;s Contraband Locker
+                      {manhunt?.unlockedR00 ? " · R00 Unlocked" : " · R00 Key"}
+                    </span>
+                    <ChevronRight className="h-3.5 w-3.5 text-[#dfb570]" />
+                  </button>
+                )}
               </div>
             </div>
           </div>

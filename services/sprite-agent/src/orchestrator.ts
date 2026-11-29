@@ -8,16 +8,19 @@ import {
   ManhuntEvidence,
   readManhuntState,
   writeManhuntState,
+  writeRawDiskFile,
 } from "./disk-memory.js";
 import {
   CharacterChatInputSchema,
   CharacterProposalSchema,
   ContinuityCheckInputSchema,
   ContinuityCheckProposalSchema,
+  ContrabandInputSchema,
   ConvergenceInputSchema,
   ConvergenceProposalSchema,
   CoverUpInputSchema,
   CoverUpProposalSchema,
+  IdentityActionInputSchema,
   ProactiveWatsonInputSchema,
   PullRealityInputSchema,
   PullRealityProposalSchema,
@@ -27,6 +30,8 @@ import {
   RegistrarProposalSchema,
   SpliceInputSchema,
   SpliceProposalSchema,
+  TribunalInputSchema,
+  TribunalProposalSchema,
   VoicemailInputSchema,
   VoicemailProposalSchema,
   WatsonInputSchema,
@@ -1323,12 +1328,35 @@ RULES:
   ]);
 
   // STRICT FILTER: Deceased / eliminated alternate selves can NEVER sit or speak at the table!
-  const livingParticipants = input.participants.filter(
+  let livingParticipants = input.participants.filter(
     (p) =>
       p.status.toUpperCase() !== "DECEASED" &&
       !deadCodes.has(p.realityCode.toUpperCase()) &&
       !deadNamesLower.has(p.name.toLowerCase())
   );
+
+  // BODY-SWAP MODE: If the player stepped into an alternate self's body, remove that self
+  // from AI control and seat AI-controlled "Original [Subject] (R01)" across the table!
+  const activePiloted = input.pilotedSelf || manhuntState.pilotedSelf || null;
+  if (activePiloted) {
+    livingParticipants = livingParticipants.filter(
+      (p) =>
+        p.id !== activePiloted.id &&
+        p.realityCode.toUpperCase() !== activePiloted.realityCode.toUpperCase()
+    );
+    livingParticipants = [
+      {
+        id: "r01-original-ai",
+        name: `Original ${input.subjectName} (R01)`,
+        title: "Your Displaced Original Body",
+        realityCode: "R01",
+        personality: `slightly outraged and deeply unsettled that ${activePiloted.name} (${activePiloted.realityCode}) is currently piloting their chair while you sit in ${activePiloted.realityCode}'s body`,
+        status: "ACTIVE",
+        species: "human",
+      },
+      ...livingParticipants,
+    ];
+  }
 
   const allDeadLabels = Array.from(
     new Set([
@@ -1366,7 +1394,13 @@ RULES:
             ? `\nUNPREDICTABLE REALITY ANOMALY JUST ERUPTED AT THE TABLE! Invent a 100% original, absurdly weird, never-repeated Thanksgiving multiverse event right now. Describe the event vividly in 1 sentence in "tableEventOutcome" and have 4-5 living guests react hilariously and directly to THAT exact event.`
             : input.tableEvent === "custom_action"
               ? `\nCUSTOM PLAYER ACTION AT THE TABLE: ${input.subjectName} just physically did this: "${input.customAction || input.topic}". Describe the immediate surreal consequence in 1 vivid sentence in "tableEventOutcome" and have 4-5 living guests react directly to what ${input.subjectName} just did.`
-              : `\nTABLE EVENT JUST TRIGGERED: ${input.subjectName} publicly accused "${input.eventTarget || "a guest"}" of being a fake. Write a 1-sentence room reaction in "tableEventOutcome" and have "${input.eventTarget || "the accused"}" and 3-4 other living guests argue directly over that accusation.`
+              : input.tableEvent === "seance"
+                ? `\nTABLE SEANCE JUST STARTED: Everyone at the table joined hands around the empty chair of ${allDeadLabels[0] || "an eliminated alternate self"} to contact the dead! Describe a deeply eerie, darkly hilarious supernatural manifestation in "tableEventOutcome" (either the dead self's furious static-laced last words bleeding through the silverware, OR accidentally summoning a totally wrong timeline like a medieval goose version of ${input.subjectName}!). Have 4-5 living guests react directly to the seance!`
+                : `\nTABLE EVENT JUST TRIGGERED: ${input.subjectName} publicly accused "${input.eventTarget || "a guest"}" of being a fake. Write a 1-sentence room reaction in "tableEventOutcome" and have "${input.eventTarget || "the accused"}" and 3-4 other living guests argue directly over that accusation.`
+    : "";
+
+  const pilotNoticeClause = activePiloted
+    ? `\nBODY-SWAP ACTIVE: The player is NOT in their R01 body right now! The player is currently PILOTING "${activePiloted.name}" (${activePiloted.realityCode}, form: ${activePiloted.species}, "${activePiloted.title}"). Meanwhile, AI-controlled "Original ${input.subjectName} (R01)" is seated across the table judging them! Have Original ${input.subjectName} (R01) definitely speak this turn!`
     : "";
 
   const includeBarnabyThisTurn =
@@ -1398,6 +1432,7 @@ IRONCLAD CONVERSATION RULES:
 - RULE #3 (WEIRDNESS THROUGH PERSPECTIVE): Make the dialogue genuinely weird, petty, hilarious, and distinct strictly through HOW each guest's strange life, species, gender, or timeline reacts to what ${input.subjectName} actually brought up.
 - RULE #4: Keep every turn tight (1-2 natural spoken sentences each). Never repeat earlier lines and never use em dashes or en dashes.
 ${bodySwapClause}
+${pilotNoticeClause}
 ${tableEventClause}
 ${worldCrimeContext ? `\nLIVE WORLD CONSEQUENCES (Living guests and Uncle Barnaby know about these crimes and empty chairs, and react directly when relevant!):\n${worldCrimeContext}` : ""}
 ${diskContext ? `\nOPTIONAL BACKROOM CONTEXT (only mention if directly relevant to what the user brings up): ${diskContext}` : ""}
@@ -1755,9 +1790,11 @@ export async function runVoicemailScript(
   const diskContext = buildSpriteDiskContextForPrompt(input.subjectCode);
   const systemPrompt = `You are writing a short, natural, slightly eerie late-night VOICEMAIL MESSAGE left by ${input.callerName} (${input.callerTitle}, from Reality ${input.realityCode}) for ${input.subjectName}.
 ${
-  input.isUncleU99
-    ? `CALLER IS UNCLE BARNABY: an eerie, deadpan, unpredictably weird uncle calling at 3 AM. NEVER mention casserole! Instead, casually say something genuinely surreal, like mentioning he found a Polaroid of a wedding you never attended, warning you that one guest at dinner doesn't cast a shadow, and slipping in the vault dials R08-R12-R19.`
-    : `CALLER IS AN ALTERNATE VERSION OF ${input.subjectName} from ${input.realityCode} (${input.personality}). Speak like a real unsettling late-night voicemail, candid, surreal, or confessing something strange before the line cuts out.`
+  input.isGhost
+    ? `CALLER IS A GHOST / DECEASED ALTERNATE SELF: ${input.subjectName} MURDERED/ELIMINATED ${input.callerName} (${input.realityCode}), yet their voice is leaking through static at 3 AM from beyond the erased branch! Be chilling, petty, darkly funny, and unsettlingly specific about the empty chair at dinner or the evidence left behind.`
+    : input.isUncleU99
+      ? `CALLER IS UNCLE BARNABY: an eerie, deadpan, unpredictably weird uncle calling at 3 AM. NEVER mention casserole! Instead, casually say something genuinely surreal, like mentioning he found a Polaroid of a wedding you never attended, warning you that one guest at dinner doesn't cast a shadow, and slipping in the vault dials R08-R12-R19.`
+      : `CALLER IS AN ALTERNATE VERSION OF ${input.subjectName} from ${input.realityCode} (${input.personality}). Speak like a real unsettling late-night voicemail, candid, surreal, or confessing something strange before the line cuts out.`
 }
 ${diskContext ? `\nBACKROOM CONTEXT (Reference subtly if it fits):\n${diskContext}` : ""}
 RULES:
@@ -1914,6 +1951,52 @@ Previous crimes on file: ${current.rifts.map((r) => r.headline).slice(0, 3).join
     })
   );
 
+  const stickyText =
+    input.actionType === "ELIMINATE_SELF"
+      ? `Check your shoes, ${input.subjectName}. Everyone noticed ${input.targetReality}'s chair is cold.`
+      : input.actionType === "STEAL_LIFE"
+        ? `Nice new coat from ${input.targetReality}. Your handwriting already changed.`
+        : `Barnaby saw the ${input.targetReality} rift from the hallway. Nice work.`;
+
+  const ghostEntries = [...current.ghostFiles];
+  if (input.actionType === "ELIMINATE_SELF") {
+    const safeCode = input.targetReality.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const ghostFileName = `${safeCode}_last_will.txt`;
+    const ghostBody = [
+      `RECOVERED STATIC FILE: ${input.targetName} (${input.targetReality})`,
+      `STATUS: PERMANENTLY ELIMINATED BY ${input.subjectName} (R01) @ ${nowIso}`,
+      ``,
+      `FINAL RECORDING BEFORE SIGNAL COLLAPSE:`,
+      `"${res.proposal.victimLastWords}"`,
+      ``,
+      `POST-MORTEM RIFT NOTE:`,
+      res.proposal.riftEffect,
+      ``,
+      `P.S. You left my chair empty at Thanksgiving. Hold a seance if you dare.`,
+    ].join("\n");
+    writeRawDiskFile(input.subjectCode, ghostFileName, ghostBody);
+    ghostEntries.unshift({
+      realityCode: input.targetReality,
+      name: input.targetName,
+      fileName: ghostFileName,
+      excerpt: res.proposal.victimLastWords.slice(0, 140),
+      createdAt: nowIso,
+    });
+  }
+
+  const nextContaminations = [...current.identityDrift.contaminations];
+  if (input.actionType === "STEAL_LIFE") {
+    nextContaminations.unshift({
+      fromName: input.targetName,
+      fromReality: input.targetReality,
+      trait:
+        res.proposal.stolenTitle ||
+        `Inherited habits and title of ${input.targetTitle}`,
+      crossedOutOrigin: `Original R01 routine overwritten by ${input.targetReality}`,
+      acquiredAt: nowIso,
+    });
+  }
+
   const nextState = {
     ...current,
     heat: Math.min(100, current.heat + res.proposal.heatDelta),
@@ -1958,6 +2041,21 @@ Previous crimes on file: ${current.rifts.map((r) => r.headline).slice(0, 3).join
       ...current.rifts,
     ].slice(0, 20),
     evidence: [...newEvItems, ...current.evidence].slice(0, 24),
+    stickyNotes: [
+      {
+        id: `NOTE-${Date.now().toString().slice(-5)}`,
+        author: input.actionType === "ELIMINATE_SELF" ? "Uncle Barnaby" : "Watson",
+        text: stickyText,
+        createdAt: nowIso,
+      },
+      ...current.stickyNotes,
+    ].slice(0, 4),
+    ghostFiles: ghostEntries.slice(0, 12),
+    identityDrift: {
+      ...current.identityDrift,
+      level: nextContaminations.length,
+      contaminations: nextContaminations.slice(0, 8),
+    },
   };
 
   const savedManhunt = writeManhuntState(
@@ -2142,11 +2240,22 @@ Surviving Alternate Selves: ${input.survivingAlternates.join(", ") || "Unknown"}
     ].slice(0, 24);
   }
 
+  // Honor Barnaby's Jar of Borrowed Luck (100% guaranteed success on this cover-up!)
+  const usedBorrowedLuck =
+    current.guaranteedNextCoverUp && input.moveType !== "LIE_LOW";
+  if (usedBorrowedLuck && res.proposal.outcome === "BACKFIRED") {
+    res.proposal.outcome = input.moveType === "FRAME" ? "SHIFTED_BLAME" : "CLEARED";
+    res.proposal.heatDelta = -28;
+    res.proposal.newEvidence = null;
+    res.proposal.storyResult = `Barnaby's Jar of Borrowed Luck cracked open in your coat pocket at the exact second the clerk walked in. ${res.proposal.storyResult} Somehow nobody noticed a thing.`;
+  }
+
   const nextHeat = Math.max(0, Math.min(100, current.heat + res.proposal.heatDelta));
   const nextState = {
     ...current,
     heat: nextHeat,
     warrantIssued: nextHeat >= 100 ? true : nextHeat <= 40 ? false : current.warrantIssued,
+    guaranteedNextCoverUp: usedBorrowedLuck ? false : current.guaranteedNextCoverUp,
     framedTargets:
       input.moveType === "FRAME" && input.frameTargetName
         ? Array.from(new Set([input.frameTargetName, ...current.framedTargets]))
@@ -2181,5 +2290,426 @@ Surviving Alternate Selves: ${input.survivingAlternates.join(", ") || "Unknown"}
       manhunt: savedManhunt,
     },
     meta: res.meta,
+  };
+}
+
+/**
+ * MODULE 12: INTERNAL AFFAIRS COURTROOM TRIBUNAL ENGINE
+ * Puts the player on trial before a deadpan Arbiter with their own surviving alternate selves called as witnesses!
+ */
+export async function runTribunalHearing(
+  input: z.infer<typeof TribunalInputSchema>
+) {
+  const current = readManhuntState(input.subjectCode);
+  const crimeContext = buildWorldCrimeContext(input.subjectCode);
+  const witnessList =
+    input.survivingAlternates.length > 0
+      ? input.survivingAlternates
+          .slice(0, 4)
+          .map(
+            (w) =>
+              `- ${w.name} (${w.realityCode}${w.species && w.species !== "human" ? `, form: ${w.species}` : ""}): ${w.title}`
+          )
+          .join("\n")
+      : `- Uncle Barnaby (U-99): Unlisted Reluctant Witness`;
+
+  const defenseDesc =
+    input.defenseType === "TESTIFY"
+      ? `Testifies earnestly in their own defense: "${input.defenseStatement || "It was a harmless temporal misunderstanding."}"`
+      : input.defenseType === "BLACKMAIL_WITNESS"
+        ? `Publicly blackmails one of the alternate-self witnesses on the stand using their secret: "${input.defenseStatement || "Ask them what they did in Annex R19!"}"`
+        : input.defenseType === "BLAME_BARNABY"
+          ? `Points straight at Uncle Barnaby under oath and blames him for every fracture: "${input.defenseStatement || "Uncle Barnaby forged the entire ledger!"}"`
+          : input.defenseType === "BRIBE_ARBITER"
+            ? `Slides a stolen reality deed across the wooden bench to bribe the Internal Affairs Arbiter: "${input.defenseStatement || "Take a penthouse in R09 and lose my file."}"`
+            : input.defenseType === "RIFT_ESCAPE"
+              ? `Tears open a live reality rift right inside the courtroom and leaps through mid-sentence!`
+              : `Unconventional courtroom defense: "${input.defenseStatement || "Confuses the Arbiter with a paradox."}"`;
+
+  const systemPrompt = `You are the INTERNAL AFFAIRS TRIBUNAL ENGINE of The Department of Other Lives (D.O.O.L.), writing a surreal, deadpan, darkly hilarious multiverse courtroom trial where ${input.subjectName} (R01) is the DEFENDANT!
+
+WITNESSES CALLED TO THE STAND:
+${witnessList}
+
+CHARGES & RECORD ON FILE:
+${crimeContext || "General unauthorized timeline tampering."}
+
+DEFENDANT'S MOVE:
+${defenseDesc}
+
+RULES:
+- Have 2 witnesses from the list above (or Uncle Barnaby) give bizarre, sharply funny, petty testimony on the stand tailored to their weird species/life/grudge!
+- Deliver a dramatic permanent verdict from: "ACQUITTED ON TECHNICALITY" | "MULTIVERSE FUGITIVE" | "REPLACED BY WITNESS" | "ESCAPED THROUGH RIFT".
+- Set "heatAfter": 0 if acquitted, 25 to 45 if fugitive/escaped/replaced.
+- Write an anonymized "globalBulletin" (NO real player name, use "An R01 subject") for the shared Global Incidents wire!
+- Watson must react bluntly with zero modesty. Never use em dashes or en dashes.
+- Output ONLY strictly valid JSON:
+{
+  "arbiterOpening": string (1-2 deadpan bureaucratic opening sentences),
+  "witnessTestimonies": [
+    { "witnessName": string, "realityCode": string, "statement": string }
+  ],
+  "verdict": "ACQUITTED ON TECHNICALITY" | "MULTIVERSE FUGITIVE" | "REPLACED BY WITNESS" | "ESCAPED THROUGH RIFT",
+  "verdictNarrative": string (2-3 vivid courtroom climax sentences),
+  "heatAfter": integer (0 to 60),
+  "watsonAside": string (1-2 blunt sentences from Watson),
+  "globalBulletin": string (1 anonymized sentence for the shared multiverse feed)
+}`;
+
+  const res = await proposeStructured({
+    roleName: "TRIBUNAL_ENGINE",
+    systemPrompt,
+    userPrompt: `Convene the Internal Affairs Tribunal for ${input.subjectName} (${input.subjectCode}).`,
+    schema: TribunalProposalSchema,
+    maxTokens: 950,
+    temperature: 0.9,
+    fallback: (): z.infer<typeof TribunalProposalSchema> => {
+      const w0 = input.survivingAlternates[0] || {
+        name: "Uncle Barnaby",
+        realityCode: "U-99",
+      };
+      const isEscape = input.defenseType === "RIFT_ESCAPE";
+      return {
+        arbiterOpening: `Case Docket IA-19 is now in session. Defendant ${input.subjectName}, you stand accused of egregious timeline misconduct and deeply suspicious dinner etiquette.`,
+        witnessTestimonies: [
+          {
+            witnessName: w0.name,
+            realityCode: w0.realityCode,
+            statement: `Your Honor, they looked straight across the mashed potatoes and acted like nobody would notice a missing timeline. Frankly I want their coat.`,
+          },
+          {
+            witnessName: "Uncle Barnaby",
+            realityCode: "U-99",
+            statement: `For the record, I was in the storage closet the entire time, and any fingerprints on the chronometer belong to a very tall pigeon.`,
+          },
+        ],
+        verdict: isEscape ? "ESCAPED THROUGH RIFT" : "ACQUITTED ON TECHNICALITY",
+        verdictNarrative: isEscape
+          ? `Mid-verdict, you kicked open a brass floor grate and vanished straight into a shimmering temporal seam while the Arbiter furiously stamped the empty chair.`
+          : `Because the clerk misfiled the date of the murder as next Thursday, the Arbiter sighed, slammed the wooden gavel, and reluctantly dismissed all active charges on a clerical technicality.`,
+        heatAfter: isEscape ? 35 : 0,
+        watsonAside: isEscape
+          ? `Running out through a courtroom rift was bold, ${input.subjectName}, though I wouldn't linger in the lobby.`
+          : `Unbelievable. You actually talked your way past Internal Affairs on a paperwork loophole.`,
+        globalBulletin: isEscape
+          ? `An R01 defendant tore open a rift mid-tribunal and fled across three corridors while witnesses argued over seating.`
+          : `An R01 subject was acquitted by Internal Affairs on a Thursday clerical technicality despite two glowing witness testimonies.`,
+      };
+    },
+  });
+
+  const nowIso = new Date().toISOString();
+  const transcriptText = [
+    `D.O.O.L. INTERNAL AFFAIRS TRIBUNAL TRANSCRIPT`,
+    `Defendant: ${input.subjectName} (${input.subjectCode}) | Date: ${nowIso}`,
+    `Defense Strategy: ${input.defenseType}`,
+    ``,
+    `ARBITER: ${res.proposal.arbiterOpening}`,
+    ``,
+    `WITNESS TESTIMONY:`,
+    ...res.proposal.witnessTestimonies.map(
+      (w) => `- ${w.witnessName} (${w.realityCode}): "${w.statement}"`
+    ),
+    ``,
+    `VERDICT: ${res.proposal.verdict}`,
+    res.proposal.verdictNarrative,
+  ].join("\n");
+  writeRawDiskFile(input.subjectCode, "tribunal_transcript.txt", transcriptText);
+
+  const nextState = {
+    ...current,
+    heat: res.proposal.heatAfter,
+    warrantIssued: false,
+    activeVerdictStamp: res.proposal.verdict,
+    tribunalHistory: [
+      {
+        id: `TRB-${Date.now().toString().slice(-5)}`,
+        verdict: res.proposal.verdict,
+        narrative: res.proposal.verdictNarrative,
+        defenseMove: input.defenseType,
+        createdAt: nowIso,
+      },
+      ...current.tribunalHistory,
+    ].slice(0, 10),
+    stickyNotes: [
+      {
+        id: `NOTE-${Date.now().toString().slice(-5)}`,
+        author: "Internal Affairs",
+        text: `VERDICT STAMPED: ${res.proposal.verdict}. We are still watching your desk.`,
+        createdAt: nowIso,
+      },
+      ...current.stickyNotes,
+    ].slice(0, 4),
+  };
+
+  const savedManhunt = writeManhuntState(
+    input.subjectCode,
+    input.subjectName,
+    nextState
+  );
+
+  appendDiskLog(
+    input.subjectCode,
+    "crime_ledger.log",
+    `[${nowIso}] [TRIBUNAL] Verdict: ${res.proposal.verdict} | Heat After: ${savedManhunt.heat}%`
+  );
+
+  return {
+    proposal: {
+      ...res.proposal,
+      manhunt: savedManhunt,
+    },
+    meta: res.meta,
+  };
+}
+
+/**
+ * MODULE 13: UNCLE BARNABY'S CONTRABAND LOCKER & REALITY R00
+ */
+export async function runContrabandAction(
+  input: z.infer<typeof ContrabandInputSchema>
+) {
+  const current = readManhuntState(input.subjectCode);
+  const nowIso = new Date().toISOString();
+
+  if (input.itemCode === "ALIBI_1998") {
+    const fake1998 = {
+      year: "1998",
+      title: "Alibi Filing: The Unexplained Goat Auction",
+      detail: `Sworn affidavit supplied by Uncle Barnaby proving ${input.subjectName} was busy bidding on three identical bronze goats in an unlisted basement and therefore could not possibly have committed any modern timeline crimes.`,
+    };
+    const nextHeat = Math.max(0, current.heat - 40);
+    const nextState = {
+      ...current,
+      heat: nextHeat,
+      warrantIssued: false,
+      contraband: [
+        {
+          code: "ALIBI_1998" as const,
+          name: "Used Alibi from 1998",
+          effect: "Dropped Heat -40% and injected a forged 1998 memory into My File.",
+          used: true,
+          acquiredAt: nowIso,
+        },
+        ...current.contraband.filter((c) => c.code !== "ALIBI_1998"),
+      ],
+      stickyNotes: [
+        {
+          id: `NOTE-${Date.now().toString().slice(-5)}`,
+          author: "Uncle Barnaby",
+          text: `If anyone asks about the 1998 bronze goats, just nod solemnly and say 'the third one blinked'.`,
+          createdAt: nowIso,
+        },
+        ...current.stickyNotes,
+      ].slice(0, 4),
+    };
+    writeRawDiskFile(
+      input.subjectCode,
+      "alibi_1998_forged.txt",
+      `FORGED AFFIDAVIT (SUPPLIED BY BARNABY)\nSubject: ${input.subjectName}\nYear: 1998\n${fake1998.detail}\n`
+    );
+    const savedManhunt = writeManhuntState(
+      input.subjectCode,
+      input.subjectName,
+      nextState
+    );
+    return {
+      proposal: {
+        itemCode: "ALIBI_1998",
+        headline: "Used Alibi from 1998 Filed Under Oath",
+        story: `Uncle Barnaby pulled a yellowed, coffee-stained affidavit out of his sleeve and stamped it onto your official record. Internal Affairs Suspicion dropped immediately by 40%, though your permanent dossier now includes an extremely awkward 1998 goat auction.`,
+        fakeTimelineEvent: fake1998,
+        manhunt: savedManhunt,
+      },
+      meta: {
+        module: "CONTRABAND_ENGINE",
+        usedConnector: false,
+        provider: "fly-sprite-linux-fs",
+        model: "barnaby-locker",
+      },
+    };
+  }
+
+  if (input.itemCode === "BORROWED_LUCK") {
+    const nextState = {
+      ...current,
+      guaranteedNextCoverUp: true,
+      contraband: [
+        {
+          code: "BORROWED_LUCK" as const,
+          name: "Jar of Borrowed Luck",
+          effect: "Your next Cover-Up move is 100% guaranteed to succeed!",
+          used: false,
+          acquiredAt: nowIso,
+        },
+        ...current.contraband.filter((c) => c.code !== "BORROWED_LUCK"),
+      ],
+    };
+    appendDiskLog(
+      input.subjectCode,
+      "barnaby_contraband.log",
+      `[${nowIso}] Acquired Jar of Borrowed Luck (Guaranteed next cover-up).`
+    );
+    const savedManhunt = writeManhuntState(
+      input.subjectCode,
+      input.subjectName,
+      nextState
+    );
+    return {
+      proposal: {
+        itemCode: "BORROWED_LUCK",
+        headline: "Jar of Borrowed Luck Uncorked",
+        story: `A faint hum rises from the glass jar. Your next Cover-Up attempt against Internal Affairs is 100% guaranteed to succeed without backfiring, though two guests at dinner briefly forgot which voice belonged to whom.`,
+        manhunt: savedManhunt,
+      },
+      meta: {
+        module: "CONTRABAND_ENGINE",
+        usedConnector: false,
+        provider: "fly-sprite-linux-fs",
+        model: "barnaby-locker",
+      },
+    };
+  }
+
+  // KEY_R00 or EXPLORE_R00: Unlocks and explores Reality R00: The Unwritten Draft!
+  const explorePrompt =
+    input.r00Prompt?.trim() ||
+    `Step through the unlisted keyhole into Reality R00: The Unwritten Draft before R01 ever existed.`;
+
+  const r00Res = await proposeStructured({
+    roleName: "REALITY_R00_EXPLORER",
+    systemPrompt: `You are narrating a live encounter inside REALITY R00: THE UNWRITTEN DRAFT, a broken, unfinished proto-reality that The Department of Other Lives tried to delete before Reality R01 was even born.
+Everything in R00 looks half-sketched in graphite pencil, placeholder labels float in midair ("INSERT SKY HERE", "PROTOTYPE ${input.subjectName.toUpperCase()} v0.1"), and half-finished versions of ${input.subjectName} wander around arguing about what color gravity should be.
+Stay directly responsive to what ${input.subjectName} just tried in R00. Be surreal, uncanny, and weirdly funny in 2-3 vivid sentences. Never use em dashes or en dashes.
+Return strictly valid JSON: { "reply": string }`,
+    userPrompt: explorePrompt,
+    schema: z.object({ reply: z.string().min(10).max(560) }),
+    maxTokens: 320,
+    temperature: 0.92,
+    fallback: () => ({
+      reply: `You step into Reality R00, where the floorboards are still sketched in smudged pencil and a cardboard sign hanging from the ceiling reads "SKY PENDING APPROVAL". An unfinished prototype of ${input.subjectName} wearing two left shoes waves at you and asks if you remembered to bring eyebrows from R01.`,
+    }),
+  });
+
+  const nextLog = [
+    `${input.r00Prompt ? `You: "${input.r00Prompt}" -> ` : ""}${r00Res.proposal.reply}`,
+    ...current.r00Log,
+  ].slice(0, 10);
+
+  const nextState = {
+    ...current,
+    unlockedR00: true,
+    r00Log: nextLog,
+    contraband: [
+      {
+        code: "KEY_R00" as const,
+        name: "Unlisted Key to Reality R00",
+        effect: "Unlocked Reality R00: The Unwritten Draft.",
+        used: true,
+        acquiredAt: nowIso,
+      },
+      ...current.contraband.filter((c) => c.code !== "KEY_R00"),
+    ],
+  };
+
+  writeRawDiskFile(
+    input.subjectCode,
+    "reality_r00_draft.txt",
+    `REALITY R00: THE UNWRITTEN DRAFT (FORBIDDEN PROTO-LOG)\nSubject: ${input.subjectName}\n\n${nextLog.join("\n\n")}\n`
+  );
+  const savedManhunt = writeManhuntState(
+    input.subjectCode,
+    input.subjectName,
+    nextState
+  );
+
+  return {
+    proposal: {
+      itemCode: input.itemCode,
+      headline: "Reality R00: The Unwritten Draft",
+      story: r00Res.proposal.reply,
+      manhunt: savedManhunt,
+    },
+    meta: r00Res.meta,
+  };
+}
+
+/**
+ * MODULE 14: IDENTITY ACTIONS (Body-Swap Pilot, Identity Drift Resolution, Sticky Notes)
+ */
+export function runIdentityAction(
+  input: z.infer<typeof IdentityActionInputSchema>
+) {
+  const current = readManhuntState(input.subjectCode);
+  const nowIso = new Date().toISOString();
+  let nextState = { ...current };
+  let message = "Updated.";
+
+  if (input.action === "PILOT_SELF" && input.pilotedSelf) {
+    nextState = {
+      ...current,
+      pilotedSelf: input.pilotedSelf,
+      stickyNotes: [
+        {
+          id: `NOTE-${Date.now().toString().slice(-5)}`,
+          author: `Original ${input.subjectName} (R01)`,
+          text: `Hey! Give me back my seat. Why are you walking around in ${input.pilotedSelf.realityCode}'s body?!`,
+          createdAt: nowIso,
+        },
+        ...current.stickyNotes,
+      ].slice(0, 4),
+    };
+    message = `You stepped into ${input.pilotedSelf.name} (${input.pilotedSelf.realityCode}). Original you (R01) is now AI-controlled at the Dinner Table.`;
+  } else if (input.action === "RETURN_TO_R01") {
+    nextState = {
+      ...current,
+      pilotedSelf: null,
+    };
+    message = `Returned cleanly to your original R01 body.`;
+  } else if (input.action === "REANCHOR_R01") {
+    nextState = {
+      ...current,
+      identityDrift: {
+        level: 0,
+        contaminations: [],
+        abandonedR01: false,
+      },
+    };
+    message = `Re-anchored cleanly in R01. Stolen timeline habits purged from your dossier.`;
+  } else if (input.action === "ABANDON_R01") {
+    nextState = {
+      ...current,
+      identityDrift: {
+        ...current.identityDrift,
+        abandonedR01: true,
+      },
+      activeVerdictStamp: current.activeVerdictStamp || "R01 ABANDONED",
+    };
+    message = `You permanently severed your anchor to Reality R01. You now exist exclusively as a composite of stolen lives.`;
+  } else if (input.action === "DISMISS_STICKY" && input.stickyId) {
+    nextState = {
+      ...current,
+      stickyNotes: current.stickyNotes.filter((s) => s.id !== input.stickyId),
+    };
+    message = `Sticky note removed from the board.`;
+  }
+
+  const savedManhunt = writeManhuntState(
+    input.subjectCode,
+    input.subjectName,
+    nextState
+  );
+
+  return {
+    proposal: {
+      message,
+      manhunt: savedManhunt,
+    },
+    meta: {
+      module: "IDENTITY_ENGINE",
+      usedConnector: false,
+      provider: "fly-sprite-linux-fs",
+      model: "identity-state",
+    },
   };
 }

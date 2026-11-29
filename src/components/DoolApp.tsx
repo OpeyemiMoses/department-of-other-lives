@@ -34,6 +34,7 @@ import {
 } from "@/components/watson/WatsonCanvas3D";
 import { doolAudio } from "@/lib/audio";
 import { watsonVoice } from "@/lib/watson-voice";
+import { ManhuntStatePayload } from "@/lib/manhunt-types";
 
 type AppPhase = "booting" | "book_scene" | "registration" | "dossier_reveal" | "department";
 
@@ -163,6 +164,22 @@ function DoolExperienceInner() {
     Array<{ id: string; title: string; summary: string; realityCode?: string | null }>
   >([]);
   const [suspicionHeat, setSuspicionHeat] = useState<number>(0);
+  const [manhuntState, setManhuntState] = useState<ManhuntStatePayload | null>(null);
+
+  const refreshManhunt = useCallback(async () => {
+    try {
+      const res = await fetch("/api/world/manhunt", { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (data.manhunt) {
+        setManhuntState(data.manhunt);
+        if (typeof data.manhunt.heat === "number") {
+          setSuspicionHeat(data.manhunt.heat);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const refreshNotifications = useCallback(async () => {
     try {
@@ -207,15 +224,8 @@ function DoolExperienceInner() {
     if (notifData.notifications) setNotifications(notifData.notifications);
     if (notifData.worldEvents) setWorldEvents(notifData.worldEvents);
 
-    // Load persisted Internal Affairs suspicion heat if any
-    fetch("/api/world/manhunt", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.manhunt && typeof d.manhunt.heat === "number") {
-          setSuspicionHeat(d.manhunt.heat);
-        }
-      })
-      .catch(() => {});
+    // Load persisted Internal Affairs suspicion heat & haunted board state
+    refreshManhunt();
 
     setPhase("department");
 
@@ -403,6 +413,7 @@ function DoolExperienceInner() {
     (heat: number, watsonReaction?: string) => {
       setSuspicionHeat(heat);
       refreshNotifications();
+      refreshManhunt();
       if (watsonReaction) {
         setWatsonMessages((prev) => [
           ...prev,
@@ -417,8 +428,52 @@ function DoolExperienceInner() {
         setWatsonExpression(heat >= 60 ? "shocked" : "nervous");
       }
     },
-    [refreshNotifications]
+    [refreshNotifications, refreshManhunt]
   );
+
+  const handleReturnToR01 = useCallback(async () => {
+    try {
+      const res = await fetch("/api/world/manhunt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "IDENTITY", action: "RETURN_TO_R01" }),
+      });
+      const data = await res.json();
+      if (res.ok && data.proposal?.manhunt) {
+        setManhuntState(data.proposal.manhunt);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleDismissSticky = useCallback(async (stickyId: string) => {
+    setManhuntState((prev) =>
+      prev
+        ? {
+            ...prev,
+            stickyNotes: (prev.stickyNotes || []).filter((s) => s.id !== stickyId),
+          }
+        : prev
+    );
+    try {
+      const res = await fetch("/api/world/manhunt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "IDENTITY",
+          action: "DISMISS_STICKY",
+          stickyId,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.proposal?.manhunt) {
+        setManhuntState(data.proposal.manhunt);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 
   if (phase === "booting") {
     return (
@@ -492,6 +547,14 @@ function DoolExperienceInner() {
           setActiveSection("anomaly-lab");
           setShowingBoard(false);
         }}
+        onOpenBarnabyLocker={() => {
+          setAnomalySubTab("barnaby");
+          setActiveSection("anomaly-lab");
+          setShowingBoard(false);
+        }}
+        manhunt={manhuntState}
+        onReturnToR01={handleReturnToR01}
+        onDismissSticky={handleDismissSticky}
         clock={me.clock}
         sprite={me.sprite}
         muted={muted}
@@ -541,7 +604,9 @@ function DoolExperienceInner() {
         />
       )}
 
-      {activeSection === "my-file" && <MyFileView />}
+      {activeSection === "my-file" && (
+        <MyFileView onManhuntUpdated={handleManhuntUpdated} />
+      )}
 
       {activeSection === "other-lives" && (
         <OtherLivesView
@@ -550,6 +615,8 @@ function DoolExperienceInner() {
           onAwardShard={awardShard}
           onTriggerReversePrune={triggerReversePrune}
           onManhuntUpdated={handleManhuntUpdated}
+          pilotedSelf={manhuntState?.pilotedSelf ?? null}
+          onReturnToR01={handleReturnToR01}
           onOpenAnomalyTab={(tab) => {
             setAnomalySubTab(tab);
             navigateSection("anomaly-lab", "Opening the Gathering Room...");
@@ -568,6 +635,7 @@ function DoolExperienceInner() {
           onTriggerReversePrune={triggerReversePrune}
           onAwardShard={awardShard}
           onManhuntUpdated={handleManhuntUpdated}
+          onReturnToR01={handleReturnToR01}
           onJumpToOtherLives={() =>
             navigateSection("other-lives", "Opening Alternate Lives Gallery...")
           }

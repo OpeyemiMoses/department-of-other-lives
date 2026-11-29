@@ -27,6 +27,11 @@ import {
   VoicemailVoiceProfile,
 } from "@/lib/voicemail-audio";
 import { doolAudio } from "@/lib/audio";
+import {
+  ContrabandItemPayload,
+  PilotedSelfPayload,
+  TribunalRecordPayload,
+} from "@/lib/manhunt-types";
 
 export type AnomalySubTab =
   | "convergence"
@@ -34,7 +39,8 @@ export type AnomalySubTab =
   | "pull"
   | "disk"
   | "voicemails"
-  | "splice";
+  | "splice"
+  | "barnaby";
 
 interface ManhuntEvidenceItem {
   id: string;
@@ -81,6 +87,13 @@ interface ManhuntStateData {
     outcome: string;
     summary: string;
   }>;
+  tribunalHistory?: TribunalRecordPayload[];
+  activeVerdictStamp?: string | null;
+  pilotedSelf?: PilotedSelfPayload | null;
+  contraband?: ContrabandItemPayload[];
+  guaranteedNextCoverUp?: boolean;
+  unlockedR00?: boolean;
+  r00Log?: string[];
 }
 
 interface AlternateItem {
@@ -160,6 +173,7 @@ interface AnomalyLabViewProps {
   onAwardShard?: (sourceId: string, label: string) => void;
   onJumpToOtherLives?: () => void;
   onManhuntUpdated?: (heat: number, watsonReaction?: string) => void;
+  onReturnToR01?: () => void;
 }
 
 const ALT_FALLBACK_VARIANTS: PortraitVariant[] = [
@@ -223,6 +237,7 @@ export function AnomalyLabView({
   onAwardShard,
   onJumpToOtherLives,
   onManhuntUpdated,
+  onReturnToR01,
 }: AnomalyLabViewProps) {
   const [subTab, setSubTab] = useState<AnomalySubTab>(initialSubTab);
   const [alternates, setAlternates] = useState<AlternateItem[]>([]);
@@ -266,6 +281,34 @@ export function AnomalyLabView({
     watsonReaction: string;
   } | null>(null);
   const [riftError, setRiftError] = useState<string | null>(null);
+
+  // 1c. Playable Internal Affairs Tribunal State
+  const [tribunalDefense, setTribunalDefense] = useState<
+    "TESTIFY" | "BLACKMAIL_WITNESS" | "BLAME_BARNABY" | "BRIBE_ARBITER" | "RIFT_ESCAPE" | "CUSTOM"
+  >("TESTIFY");
+  const [tribunalCustomDraft, setTribunalCustomDraft] = useState("");
+  const [tribunalLoading, setTribunalLoading] = useState(false);
+  const [tribunalResult, setTribunalResult] = useState<{
+    arbiterOpening: string;
+    witnessTestimonies: Array<{
+      witnessName: string;
+      realityCode: string;
+      statement: string;
+    }>;
+    verdict: string;
+    verdictNarrative: string;
+    heatAfter: number;
+    watsonAside: string;
+  } | null>(null);
+
+  // 1d. Uncle Barnaby's Contraband Locker & Reality R00 State
+  const [contrabandLoading, setContrabandLoading] = useState<string | null>(null);
+  const [contrabandOutcome, setContrabandOutcome] = useState<{
+    headline: string;
+    story: string;
+  } | null>(null);
+  const [r00Draft, setR00Draft] = useState("");
+  const [pilotBusyId, setPilotBusyId] = useState<string | null>(null);
   const [messages, setMessages] = useState<DinnerMessage[]>([]);
   const [typingGuest, setTypingGuest] = useState<string | null>(null);
   const [watsonWhisper, setWatsonWhisper] = useState<string>(
@@ -495,6 +538,112 @@ export function AnomalyLabView({
     }
   };
 
+  const executeTribunal = async () => {
+    if (tribunalLoading) return;
+    if (tribunalDefense === "CUSTOM" && !tribunalCustomDraft.trim()) return;
+    setRiftError(null);
+    setTribunalLoading(true);
+    doolAudio.playStampThud();
+    try {
+      const res = await fetch("/api/world/manhunt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "TRIBUNAL",
+          defenseType: tribunalDefense,
+          defenseStatement:
+            tribunalDefense === "CUSTOM" ? tribunalCustomDraft.trim() : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.proposal) {
+        setRiftError(data.error || "Tribunal could not convene right now.");
+        return;
+      }
+      if (tribunalDefense === "CUSTOM") setTribunalCustomDraft("");
+      setTribunalResult({
+        arbiterOpening: data.proposal.arbiterOpening,
+        witnessTestimonies: data.proposal.witnessTestimonies || [],
+        verdict: data.proposal.verdict,
+        verdictNarrative: data.proposal.verdictNarrative,
+        heatAfter: data.proposal.heatAfter,
+        watsonAside: data.proposal.watsonAside,
+      });
+      if (data.proposal.manhunt) {
+        setManhunt(data.proposal.manhunt);
+        onManhuntUpdated?.(
+          data.proposal.manhunt.heat || 0,
+          data.proposal.watsonAside
+        );
+      }
+      loadSpriteDisk();
+    } finally {
+      setTribunalLoading(false);
+    }
+  };
+
+  const executeContraband = async (
+    itemCode: "ALIBI_1998" | "BORROWED_LUCK" | "KEY_R00" | "EXPLORE_R00",
+    r00Prompt?: string
+  ) => {
+    if (contrabandLoading) return;
+    setContrabandLoading(itemCode);
+    setRiftError(null);
+    doolAudio.playKeyUnlock();
+    try {
+      const res = await fetch("/api/world/manhunt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "CONTRABAND",
+          itemCode,
+          r00Prompt: r00Prompt || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.proposal) {
+        setRiftError(data.error || "Barnaby's locker is jammed right now.");
+        return;
+      }
+      if (itemCode === "EXPLORE_R00") setR00Draft("");
+      setContrabandOutcome({
+        headline: data.proposal.headline,
+        story: data.proposal.story,
+      });
+      if (data.proposal.manhunt) {
+        setManhunt(data.proposal.manhunt);
+        onManhuntUpdated?.(data.proposal.manhunt.heat || 0);
+      }
+      loadSpriteDisk();
+    } finally {
+      setContrabandLoading(null);
+    }
+  };
+
+  const handlePilotAlternate = async (altId: string | null) => {
+    setPilotBusyId(altId || "R01");
+    doolAudio.playPortalTransit();
+    try {
+      const res = await fetch("/api/world/manhunt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "IDENTITY",
+          action: altId ? "PILOT_SELF" : "RETURN_TO_R01",
+          alternateLifeId: altId,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.proposal?.manhunt) {
+        setManhunt(data.proposal.manhunt);
+        onManhuntUpdated?.(data.proposal.manhunt.heat || 0);
+        if (!altId) onReturnToR01?.();
+      }
+    } finally {
+      setPilotBusyId(null);
+    }
+  };
+
   const toggleSeat = (id: string) => {
     const target = alternates.find((a) => a.id === id);
     if (!target || target.status.toUpperCase() === "DECEASED") return;
@@ -518,7 +667,8 @@ export function AnomalyLabView({
         | "look_under_table"
         | "accuse_fake"
         | "wildcard_chaos"
-        | "custom_action";
+        | "custom_action"
+        | "seance";
       customAction?: string;
       eventTarget?: string;
       overrideBodySwap?: { guestA: string; guestB: string } | null;
@@ -541,11 +691,12 @@ export function AnomalyLabView({
     const effectiveBodySwap =
       opts?.overrideBodySwap !== undefined ? opts.overrideBodySwap : bodySwap;
 
+    const activePilot = manhunt.pilotedSelf || null;
     const userMsg: DinnerMessage = {
       id: `user-${Date.now()}`,
       sender: "USER",
-      speakerName: subjectName,
-      realityCode: "R01",
+      speakerName: activePilot ? activePilot.name : subjectName,
+      realityCode: activePilot ? activePilot.realityCode : "R01",
       text: trimmed,
       isWhisper: Boolean(whisperGuest),
       whisperTarget: whisperGuest?.name,
@@ -584,6 +735,7 @@ export function AnomalyLabView({
             ? { name: whisperGuest.name, realityCode: whisperGuest.realityCode }
             : null,
           bodySwap: effectiveBodySwap,
+          pilotedSelf: activePilot,
           turnCount: nextTurn,
         }),
       });
@@ -901,11 +1053,12 @@ export function AnomalyLabView({
     }
   };
 
-  /* === VOICEMAILS === */
+  /* === VOICEMAILS (LIVING + 3 AM GHOST INTERCEPTS FOR DECEASED SELVES) === */
   const playVoicemail = async (opts: {
     id: string;
     alternateLifeId?: string;
     isUncleU99?: boolean;
+    isGhost?: boolean;
   }) => {
     setVoicemailLoadingId(opts.id);
     voicemailAudio.stop();
@@ -917,6 +1070,7 @@ export function AnomalyLabView({
         body: JSON.stringify({
           alternateLifeId: opts.alternateLifeId,
           isUncleU99: Boolean(opts.isUncleU99),
+          isGhost: Boolean(opts.isGhost),
         }),
       });
       const data = await res.json();
@@ -1038,6 +1192,7 @@ export function AnomalyLabView({
               { id: "pull", label: "Pull From 20 Realities" },
               { id: "disk", label: "Backroom Files" },
               { id: "voicemails", label: "Voicemails" },
+              { id: "barnaby", label: "Barnaby's Locker" },
               { id: "splice", label: "Merge & Forms" },
             ] as const
           ).map((t) => {
@@ -1093,36 +1248,69 @@ export function AnomalyLabView({
                 .filter((alt) => alt.status.toUpperCase() !== "DECEASED")
                 .map((alt, idx) => {
                   const seated = seatedIds.includes(alt.id);
+                  const isPiloting = manhunt.pilotedSelf?.id === alt.id;
                   return (
-                    <button
+                    <div
                       key={alt.id}
-                      type="button"
-                      onClick={() => toggleSeat(alt.id)}
-                      className={`w-full text-left rounded-[2px] p-2.5 border transition-colors flex items-center gap-3 cursor-pointer ${
-                        seated
-                          ? "bg-[#291c14] border-[#c59b57]/55 text-[#f7ebd4]"
-                          : "bg-[#150e09]/60 border-[#b8925a]/15 text-[#8f7b63] opacity-65 hover:opacity-90"
+                      className={`w-full rounded-[2px] p-2.5 border transition-colors flex items-center gap-2.5 ${
+                        isPiloting
+                          ? "bg-[#362314] border-[#e0b261] text-[#fff2d6]"
+                          : seated
+                            ? "bg-[#291c14] border-[#c59b57]/55 text-[#f7ebd4]"
+                            : "bg-[#150e09]/60 border-[#b8925a]/15 text-[#8f7b63] opacity-65 hover:opacity-90"
                       }`}
                     >
-                      <div className="h-12 w-10 shrink-0 rounded-sm overflow-hidden border border-[#b8925a]/35">
-                        <IllustratedPortrait
-                          variant={resolvePortraitVariant(alt, idx)}
-                          realityCode={alt.realityCode}
-                          className="h-full w-full"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="font-serif text-sm font-semibold truncate">
-                          {alt.name}
+                      <button
+                        type="button"
+                        onClick={() => toggleSeat(alt.id)}
+                        className="flex items-center gap-2.5 flex-1 min-w-0 text-left cursor-pointer"
+                      >
+                        <div className="h-12 w-10 shrink-0 rounded-sm overflow-hidden border border-[#b8925a]/35">
+                          <IllustratedPortrait
+                            variant={resolvePortraitVariant(alt, idx)}
+                            realityCode={alt.realityCode}
+                            className="h-full w-full"
+                          />
                         </div>
-                        <div className="font-mono text-[10px] text-[#b89c78] truncate">
-                          {alt.realityCode} · {alt.portraitConfig?.species && alt.portraitConfig.species !== "human" ? alt.portraitConfig.species : alt.title}
+                        <div className="min-w-0 flex-1">
+                          <div className="font-serif text-sm font-semibold truncate">
+                            {alt.name}
+                          </div>
+                          <div className="font-mono text-[10px] text-[#b89c78] truncate">
+                            {isPiloting
+                              ? `${alt.realityCode} · YOU ARE PILOTING`
+                              : `${alt.realityCode} · ${alt.portraitConfig?.species && alt.portraitConfig.species !== "human" ? alt.portraitConfig.species : alt.title}`}
+                          </div>
                         </div>
+                      </button>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => toggleSeat(alt.id)}
+                          className="font-mono text-[10px] text-[#cfa258] cursor-pointer"
+                        >
+                          {seated ? "In" : "Out"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={Boolean(pilotBusyId)}
+                          onClick={() =>
+                            handlePilotAlternate(isPiloting ? null : alt.id)
+                          }
+                          className={`px-1.5 py-0.5 rounded-[2px] font-mono text-[9px] uppercase border cursor-pointer ${
+                            isPiloting
+                              ? "border-[#e0b261] bg-[#5e381c] text-[#fff2d6]"
+                              : "border-[#b8925a]/40 bg-[#1a110b] hover:bg-[#332116] text-[#d6be9a]"
+                          }`}
+                        >
+                          {pilotBusyId === alt.id
+                            ? "..."
+                            : isPiloting
+                              ? "Exit"
+                              : "Pilot"}
+                        </button>
                       </div>
-                      <span className="font-mono text-[10px] text-[#cfa258]">
-                        {seated ? "In" : "Out"}
-                      </span>
-                    </button>
+                    </div>
                   );
                 })}
 
@@ -1229,12 +1417,24 @@ export function AnomalyLabView({
                   The Dining Room
                 </h2>
                 <p className="text-xs text-[#b59f82] mt-0.5">
-                  {bodySwap
-                    ? `Something shifted during Grace, ${bodySwap.guestA} and ${bodySwap.guestB} are speaking in the wrong bodies.`
-                    : watsonWhisper}
+                  {manhunt.pilotedSelf
+                    ? `Body-Swap Active: You are sitting in ${manhunt.pilotedSelf.name}'s body (${manhunt.pilotedSelf.realityCode}). AI-controlled Original ${subjectName} (R01) is seated across the table watching you.`
+                    : bodySwap
+                      ? `Something shifted during Grace, ${bodySwap.guestA} and ${bodySwap.guestB} are speaking in the wrong bodies.`
+                      : watsonWhisper}
                 </p>
               </div>
               <div className="flex items-center gap-2">
+                {manhunt.pilotedSelf && (
+                  <button
+                    type="button"
+                    disabled={Boolean(pilotBusyId)}
+                    onClick={() => handlePilotAlternate(null)}
+                    className="px-3 py-1.5 rounded-[2px] border border-[#d8ad64] bg-[#3a2415] hover:bg-[#4e301c] text-xs font-mono uppercase text-[#fff2d6] cursor-pointer"
+                  >
+                    Return to R01 Body
+                  </button>
+                )}
                 {bodySwap && (
                   <button
                     type="button"
@@ -1319,7 +1519,9 @@ export function AnomalyLabView({
                           <div className="font-mono text-[10px] tracking-wider uppercase text-[#d8b377] mb-1">
                             {msg.isWhisper
                               ? `Whispered under table to ${msg.whisperTarget}`
-                              : "You · R01"}
+                              : msg.realityCode !== "R01"
+                                ? `You (Piloting ${msg.speakerName} · ${msg.realityCode})`
+                                : "You · R01"}
                           </div>
                           <p
                             className={`text-[15px] leading-relaxed ${
@@ -1509,6 +1711,21 @@ export function AnomalyLabView({
                 >
                   Do Anything
                 </button>
+                {alternates.some((a) => a.status.toUpperCase() === "DECEASED") && (
+                  <button
+                    type="button"
+                    disabled={tableLoading || Boolean(typingGuest) || loadingAlts}
+                    onClick={() =>
+                      sendDinnerMessage(
+                        "Everyone joins hands around the empty chair to hold a seance and contact the eliminated self.",
+                        { tableEvent: "seance" }
+                      )
+                    }
+                    className="px-3 py-1.5 rounded-[2px] bg-[#2f161b] hover:bg-[#472028] border border-[#c47885]/60 text-xs font-serif text-[#f7dce0] disabled:opacity-40 cursor-pointer"
+                  >
+                    Hold a Seance
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -1723,6 +1940,12 @@ export function AnomalyLabView({
                 </div>
               </div>
             </div>
+
+            {manhunt.guaranteedNextCoverUp && (
+              <div className="rounded-[2px] border border-[#cfa258]/70 bg-[#2d2113] px-4 py-2.5 text-xs font-mono text-[#fce6b8]">
+                Jar of Borrowed Luck Active: Your next Cover-Up move is 100% guaranteed to succeed without backfiring.
+              </div>
+            )}
 
             {riftError && (
               <div className="rounded border border-[#b34942] bg-[#361412] px-4 py-2.5 text-xs text-[#f6cbc5]">
@@ -2031,6 +2254,132 @@ export function AnomalyLabView({
                 </div>
               )}
             </div>
+          </div>
+
+          {/* PLAYABLE INTERNAL AFFAIRS TRIBUNAL COURTROOM */}
+          <div className="rounded-[2px] bg-[#1b110c]/95 border-2 border-[#a8463e]/65 p-6 space-y-5 shadow-lg">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#b8925a]/25 pb-4">
+              <div>
+                <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#e69289]">
+                  Internal Affairs Courtroom · Case Docket IA-19
+                </div>
+                <h3 className="mt-1 font-serif text-xl font-bold text-[#fff2d6]">
+                  Internal Affairs Tribunal
+                </h3>
+                <p className="mt-1 text-xs text-[#ccb79b] max-w-2xl leading-relaxed">
+                  Stand trial before the deadpan Department Arbiter while your surviving alternate selves testify against you (including animals and custom realities). Choose your defense strategy below to earn a permanent verdict stamp on My File and save the courtroom transcript to Backroom Files.
+                </p>
+              </div>
+              {manhunt.activeVerdictStamp && (
+                <div className="px-3 py-1.5 border-2 border-[#b5453e] bg-[#361412] font-mono text-xs font-bold uppercase text-[#ffd8d3]">
+                  Current Stamp: {manhunt.activeVerdictStamp}
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+              {(
+                [
+                  { id: "TESTIFY", label: "Testify Freely" },
+                  { id: "BLACKMAIL_WITNESS", label: "Blackmail Witness" },
+                  { id: "BLAME_BARNABY", label: "Blame Barnaby" },
+                  { id: "BRIBE_ARBITER", label: "Bribe Arbiter" },
+                  { id: "RIFT_ESCAPE", label: "Escape Through Rift" },
+                  { id: "CUSTOM", label: "Custom Defense" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setTribunalDefense(opt.id)}
+                  className={`px-3 py-2.5 rounded-[2px] border text-xs font-serif font-semibold transition-colors cursor-pointer ${
+                    tribunalDefense === opt.id
+                      ? "bg-[#5c1e1a] border-[#e0b261] text-[#fff4de]"
+                      : "bg-[#150d09] border-[#b8925a]/35 text-[#ccb79b] hover:border-[#d8ad64]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {tribunalDefense === "CUSTOM" && (
+              <input
+                type="text"
+                value={tribunalCustomDraft}
+                onChange={(e) => setTribunalCustomDraft(e.target.value)}
+                placeholder="Type your exact courtroom argument or chaotic stunt..."
+                className="w-full rounded-[2px] bg-[#140d09] border border-[#b8925a]/45 px-4 py-2.5 text-sm text-[#f7ebd4] placeholder:text-[#8c7860] focus:outline-none focus:border-[#d8ad64]"
+              />
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="font-mono text-[11px] text-[#bfa786]">
+                {manhunt.warrantIssued
+                  ? "Warrant active: The Tribunal is demanding your immediate appearance."
+                  : manhunt.heat >= 40
+                    ? "Heat is elevated. You may face the Tribunal now to settle or escape charges."
+                    : "You can voluntarily summon Internal Affairs anytime to test your defense."}
+              </div>
+              <button
+                type="button"
+                disabled={
+                  tribunalLoading ||
+                  (tribunalDefense === "CUSTOM" && !tribunalCustomDraft.trim())
+                }
+                onClick={executeTribunal}
+                className="px-5 py-2.5 rounded-[2px] bg-[#7d221f] hover:bg-[#992a26] border border-[#dfb570] text-[#fff4de] font-serif text-sm font-bold disabled:opacity-40 cursor-pointer"
+              >
+                {tribunalLoading ? "Tribunal in Session..." : "Convene Tribunal"}
+              </button>
+            </div>
+
+            {tribunalResult && (
+              <div className="rounded-[2px] bg-[#f4ead6] border-2 border-[#7c4d29] p-5 text-[#22160d] space-y-4 shadow">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#8c643b]/35 pb-3">
+                  <div>
+                    <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#7a1e1a]">
+                      Official Courtroom Transcript · Saved to Backroom Files
+                    </div>
+                    <h4 className="font-serif text-xl font-bold text-[#21140b]">
+                      Verdict: {tribunalResult.verdict}
+                    </h4>
+                  </div>
+                  <span className="px-2.5 py-1 bg-[#7a1e1a] text-[#fff2dc] font-mono text-[11px] font-bold uppercase">
+                    Heat After: {tribunalResult.heatAfter}%
+                  </span>
+                </div>
+
+                <p className="font-serif italic text-sm text-[#3d2614]">
+                  <strong>The Arbiter:</strong> &ldquo;{tribunalResult.arbiterOpening}&rdquo;
+                </p>
+
+                <div className="space-y-2">
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-[#6e4b2a]">
+                    Witness Testimonies Called Against You
+                  </div>
+                  {tribunalResult.witnessTestimonies.map((w, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3 bg-[#e7d6b8] border-l-2 border-[#7a1e1a] text-sm font-serif text-[#24160d]"
+                    >
+                      <span className="font-mono text-[10px] font-bold uppercase text-[#7a1e1a] mr-2">
+                        {w.witnessName} ({w.realityCode}):
+                      </span>
+                      &ldquo;{w.statement}&rdquo;
+                    </div>
+                  ))}
+                </div>
+
+                <p className="font-serif text-[15px] leading-relaxed text-[#22160d]">
+                  {tribunalResult.verdictNarrative}
+                </p>
+
+                <div className="pt-2 border-t border-[#8c643b]/30 text-xs font-serif text-[#5e3f24]">
+                  <strong>Watson:</strong> {tribunalResult.watsonAside}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -2452,45 +2801,260 @@ export function AnomalyLabView({
               </button>
             </div>
 
-            {alternates.map((alt, idx) => (
-              <div
-                key={alt.id}
-                className="rounded-lg bg-[#f4ead6] border border-[#a88252]/65 p-5 text-[#22170f] flex flex-col justify-between gap-4"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="h-16 w-14 shrink-0 rounded-sm overflow-hidden border border-[#7c5834]/50">
-                    <IllustratedPortrait
-                      variant={resolvePortraitVariant(alt, idx)}
-                      realityCode={alt.realityCode}
-                      className="h-full w-full"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-mono text-[10px] text-[#7d221f] uppercase">
-                      {alt.realityCode}
-                    </div>
-                    <div className="font-serif text-base font-bold truncate">
-                      {alt.name}
-                    </div>
-                    <div className="text-xs text-[#634b34] truncate">
-                      {alt.title}
-                    </div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={voicemailLoadingId !== null}
-                  onClick={() =>
-                    playVoicemail({ id: alt.id, alternateLifeId: alt.id })
-                  }
-                  className="w-full py-2.5 rounded-md bg-[#261810] hover:bg-[#3a2519] text-[#f7ebd4] font-serif text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-45 cursor-pointer"
+            {alternates.map((alt, idx) => {
+              const isDead = alt.status.toUpperCase() === "DECEASED";
+              return (
+                <div
+                  key={alt.id}
+                  className={`rounded-[2px] border p-5 flex flex-col justify-between gap-4 ${
+                    isDead
+                      ? "bg-[#221314] border-[#963b3a] text-[#f2dad8]"
+                      : "bg-[#f4ead6] border-[#a88252]/65 text-[#22170f]"
+                  }`}
                 >
-                  <Play className="h-3.5 w-3.5" />
-                  {voicemailLoadingId === alt.id ? "Loading tape..." : "Play Message"}
-                </button>
-              </div>
-            ))}
+                  <div className="flex items-center gap-3.5">
+                    <div
+                      className={`h-16 w-14 shrink-0 rounded-sm overflow-hidden border ${
+                        isDead
+                          ? "border-[#963b3a] grayscale contrast-125 opacity-75"
+                          : "border-[#7c5834]/50"
+                      }`}
+                    >
+                      <IllustratedPortrait
+                        variant={resolvePortraitVariant(alt, idx)}
+                        realityCode={alt.realityCode}
+                        className="h-full w-full"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <div
+                        className={`font-mono text-[10px] uppercase ${
+                          isDead ? "text-[#e58c86] font-bold" : "text-[#7d221f]"
+                        }`}
+                      >
+                        {isDead
+                          ? `3 AM GHOST INTERCEPT · ${alt.realityCode}`
+                          : alt.realityCode}
+                      </div>
+                      <div className="font-serif text-base font-bold truncate">
+                        {alt.name}
+                      </div>
+                      <div
+                        className={`text-xs truncate ${
+                          isDead ? "text-[#caa7a4]" : "text-[#634b34]"
+                        }`}
+                      >
+                        {isDead
+                          ? "Calling from a disconnected timeline"
+                          : alt.title}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={voicemailLoadingId !== null}
+                    onClick={() =>
+                      playVoicemail({
+                        id: alt.id,
+                        alternateLifeId: alt.id,
+                        isGhost: isDead,
+                      })
+                    }
+                    className={`w-full py-2.5 rounded-[2px] font-serif text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-45 cursor-pointer ${
+                      isDead
+                        ? "bg-[#631c1b] hover:bg-[#7d2322] text-[#fff1ef]"
+                        : "bg-[#261810] hover:bg-[#3a2519] text-[#f7ebd4]"
+                    }`}
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    {voicemailLoadingId === alt.id
+                      ? "Tuning static..."
+                      : isDead
+                        ? "Play 3 AM Ghost Tape"
+                        : "Play Message"}
+                  </button>
+                </div>
+              );
+            })}
           </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* TAB 6: UNCLE BARNABY'S CONTRABAND LOCKER & REALITY R00               */}
+      {/* ==================================================================== */}
+      {subTab === "barnaby" && (
+        <div className="space-y-6">
+          <div className="rounded-[2px] bg-[#1c130d]/95 border border-[#c59b57]/50 p-6 flex flex-wrap items-center gap-5 shadow-lg">
+            <div className="h-24 w-20 shrink-0 rounded-sm overflow-hidden border-2 border-[#b88b4b]">
+              <IllustratedPortrait
+                variant="uncle-u99"
+                realityCode="U-99"
+                className="h-full w-full"
+              />
+            </div>
+            <div className="flex-1 min-w-[240px]">
+              <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#dfb267]">
+                Storage Room Behind Annex R19 · Unlisted Counter
+              </div>
+              <h2 className="mt-1 font-serif text-2xl font-bold text-[#fff2d6]">
+                Uncle Barnaby&apos;s Contraband Locker
+              </h2>
+              <p className="mt-1 text-sm text-[#cbb599] leading-relaxed">
+                Every cursed item below modifies your real Fly.io Sprite disk files and PostgreSQL timeline permanently. Use them to shed Internal Affairs heat, rig your next cover-up, or unlock the deleted proto-reality R00.
+              </p>
+            </div>
+          </div>
+
+          {contrabandOutcome && (
+            <div className="rounded-[2px] bg-[#2a1b11] border-2 border-[#d4a55a] p-5 space-y-2 shadow-lg">
+              <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#e8be72]">
+                Contraband Applied · Written to Sprite Disk
+              </div>
+              <div className="font-serif text-lg font-bold text-[#fff4de]">
+                {contrabandOutcome.headline}
+              </div>
+              <p className="font-serif text-sm text-[#e6d5bc] leading-relaxed">
+                {contrabandOutcome.story}
+              </p>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {/* ITEM 1: USED ALIBI FROM 1998 */}
+            <div className="rounded-[2px] bg-[#f4ead6] border-2 border-[#8c643b] p-5 text-[#22160d] flex flex-col justify-between gap-4 shadow">
+              <div className="space-y-2">
+                <div className="font-mono text-[10px] uppercase tracking-wider font-bold text-[#7a1e1a]">
+                  Contraband #01 · Forged Record
+                </div>
+                <h3 className="font-serif text-xl font-bold">
+                  Used Alibi from 1998
+                </h3>
+                <p className="text-xs text-[#4f3721] leading-relaxed">
+                  Instantly drops Internal Affairs Heat by 40% and clears any active arrest warrant. Writes <strong>alibi_1998_forged.txt</strong> to Sprite disk and permanently injects an awkward 1998 bronze goat auction into My File.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={Boolean(contrabandLoading)}
+                onClick={() => executeContraband("ALIBI_1998")}
+                className="w-full py-2.5 rounded-[2px] bg-[#2b1a10] hover:bg-[#402718] text-[#fff2d6] font-serif text-sm font-semibold disabled:opacity-45 cursor-pointer"
+              >
+                {contrabandLoading === "ALIBI_1998"
+                  ? "Stamping Forged Affidavit..."
+                  : "File 1998 Alibi (-40% Heat)"}
+              </button>
+            </div>
+
+            {/* ITEM 2: JAR OF BORROWED LUCK */}
+            <div className="rounded-[2px] bg-[#f4ead6] border-2 border-[#8c643b] p-5 text-[#22160d] flex flex-col justify-between gap-4 shadow">
+              <div className="space-y-2">
+                <div className="font-mono text-[10px] uppercase tracking-wider font-bold text-[#7a1e1a]">
+                  Contraband #02 · Rigged Odds
+                </div>
+                <h3 className="font-serif text-xl font-bold">
+                  Jar of Borrowed Luck
+                </h3>
+                <p className="text-xs text-[#4f3721] leading-relaxed">
+                  Guarantees that your very next Cover-Up move against Internal Affairs (Bury, Tamper, Frame, or Custom Scheme) succeeds 100% with zero chance of backfiring.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={Boolean(contrabandLoading) || manhunt.guaranteedNextCoverUp}
+                onClick={() => executeContraband("BORROWED_LUCK")}
+                className="w-full py-2.5 rounded-[2px] bg-[#2b1a10] hover:bg-[#402718] text-[#fff2d6] font-serif text-sm font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                {manhunt.guaranteedNextCoverUp
+                  ? "Luck Active for Next Cover-Up"
+                  : contrabandLoading === "BORROWED_LUCK"
+                    ? "Uncorking Jar..."
+                    : "Uncork Borrowed Luck"}
+              </button>
+            </div>
+
+            {/* ITEM 3: UNLISTED KEY TO REALITY R00 */}
+            <div className="rounded-[2px] bg-[#221412] border-2 border-[#b5453e] p-5 text-[#f7e5dc] flex flex-col justify-between gap-4 shadow">
+              <div className="space-y-2">
+                <div className="font-mono text-[10px] uppercase tracking-wider font-bold text-[#e89189]">
+                  Contraband #03 · Forbidden Proto-Reality
+                </div>
+                <h3 className="font-serif text-xl font-bold text-[#fff2e6]">
+                  Unlisted Key to Reality R00
+                </h3>
+                <p className="text-xs text-[#d6bab2] leading-relaxed">
+                  Unlocks <strong>Reality R00: The Unwritten Draft</strong>, the unfinished graphite-sketch prototype world D.O.O.L. tried to erase before Reality R01 was ever compiled.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={Boolean(contrabandLoading)}
+                onClick={() => executeContraband("KEY_R00")}
+                className="w-full py-2.5 rounded-[2px] bg-[#7a1e1a] hover:bg-[#962621] border border-[#e0b261]/70 text-[#fff3e0] font-serif text-sm font-semibold disabled:opacity-45 cursor-pointer"
+              >
+                {contrabandLoading === "KEY_R00"
+                  ? "Turning Unlisted Key..."
+                  : manhunt.unlockedR00
+                    ? "Step Into Reality R00 Again"
+                    : "Unlock Reality R00"}
+              </button>
+            </div>
+          </div>
+
+          {/* LIVE INTERACTIVE REALITY R00: THE UNWRITTEN DRAFT EXPLORER */}
+          {manhunt.unlockedR00 && (
+            <div className="rounded-[2px] bg-[#161210] border-2 border-dashed border-[#c59b57]/75 p-6 space-y-4 shadow-lg">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#b8925a]/25 pb-3">
+                <div>
+                  <div className="font-mono text-[10px] tracking-[0.22em] uppercase text-[#d8ad64]">
+                    Proto-Coordinate R00 · Saved to reality_r00_draft.txt
+                  </div>
+                  <h3 className="font-serif text-xl font-bold text-[#f7ebd4]">
+                    Reality R00: The Unwritten Draft
+                  </h3>
+                </div>
+                <span className="font-mono text-[10px] uppercase px-2 py-0.5 border border-[#b8925a]/50 text-[#e0c292]">
+                  Unfinished Sandbox
+                </span>
+              </div>
+
+              <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+                {(manhunt.r00Log || []).map((entry, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3.5 rounded-[2px] bg-[#211a14] border-l-2 border-[#cfa258] font-serif text-sm text-[#eee0c6] leading-relaxed"
+                  >
+                    {entry}
+                  </div>
+                ))}
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!r00Draft.trim() || contrabandLoading) return;
+                  executeContraband("EXPLORE_R00", r00Draft.trim());
+                }}
+                className="flex flex-wrap sm:flex-nowrap gap-2.5"
+              >
+                <input
+                  type="text"
+                  value={r00Draft}
+                  onChange={(e) => setR00Draft(e.target.value)}
+                  disabled={Boolean(contrabandLoading)}
+                  placeholder="Do or ask anything inside the half-drawn proto-reality R00 (e.g. talk to Prototype v0.1, erase the sky sign)..."
+                  className="flex-1 min-w-[200px] rounded-[2px] bg-[#0f0b09] border border-[#b8925a]/50 px-4 py-2.5 text-sm text-[#f7ebd4] placeholder:text-[#8c7860] focus:outline-none focus:border-[#d8ad64]"
+                />
+                <button
+                  type="submit"
+                  disabled={!r00Draft.trim() || Boolean(contrabandLoading)}
+                  className="px-5 py-2.5 rounded-[2px] bg-[#5c221d] hover:bg-[#732b24] border border-[#d8ad64]/70 text-[#fff4de] font-serif text-sm font-semibold disabled:opacity-40 cursor-pointer shrink-0"
+                >
+                  {contrabandLoading === "EXPLORE_R00" ? "Sketching..." : "Act in R00"}
+                </button>
+              </form>
+            </div>
+          )}
         </div>
       )}
 

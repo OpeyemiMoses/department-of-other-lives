@@ -540,6 +540,45 @@ export interface WorldRiftRecord {
   createdAt: string;
 }
 
+export interface BoardStickyNote {
+  id: string;
+  author: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface IdentityContamination {
+  fromName: string;
+  fromReality: string;
+  trait: string;
+  crossedOutOrigin: string;
+  acquiredAt: string;
+}
+
+export interface TribunalRecord {
+  id: string;
+  verdict: string;
+  narrative: string;
+  defenseMove: string;
+  createdAt: string;
+}
+
+export interface PilotedSelfInfo {
+  id: string;
+  name: string;
+  realityCode: string;
+  title: string;
+  species: string;
+}
+
+export interface ContrabandItem {
+  code: "ALIBI_1998" | "BORROWED_LUCK" | "KEY_R00";
+  name: string;
+  effect: string;
+  used: boolean;
+  acquiredAt: string;
+}
+
 export interface ManhuntState {
   heat: number;
   warrantIssued: boolean;
@@ -563,34 +602,61 @@ export interface ManhuntState {
     outcome: string;
     summary: string;
   }>;
+  stickyNotes: BoardStickyNote[];
+  ghostFiles: Array<{
+    realityCode: string;
+    name: string;
+    fileName: string;
+    excerpt: string;
+    createdAt: string;
+  }>;
+  identityDrift: {
+    level: number;
+    contaminations: IdentityContamination[];
+    abandonedR01: boolean;
+  };
+  tribunalHistory: TribunalRecord[];
+  activeVerdictStamp: string | null;
+  pilotedSelf: PilotedSelfInfo | null;
+  contraband: ContrabandItem[];
+  guaranteedNextCoverUp: boolean;
+  unlockedR00: boolean;
+  r00Log: string[];
 }
 
-const DEFAULT_MANHUNT: ManhuntState = {
-  heat: 0,
-  warrantIssued: false,
-  stolenLives: [],
-  eliminatedSelves: [],
-  framedTargets: [],
-  rifts: [],
-  evidence: [],
-  coverUpLog: [],
-};
+function createEmptyManhunt(): ManhuntState {
+  return {
+    heat: 0,
+    warrantIssued: false,
+    stolenLives: [],
+    eliminatedSelves: [],
+    framedTargets: [],
+    rifts: [],
+    evidence: [],
+    coverUpLog: [],
+    stickyNotes: [],
+    ghostFiles: [],
+    identityDrift: {
+      level: 0,
+      contaminations: [],
+      abandonedR01: false,
+    },
+    tribunalHistory: [],
+    activeVerdictStamp: null,
+    pilotedSelf: null,
+    contraband: [],
+    guaranteedNextCoverUp: false,
+    unlockedR00: false,
+    r00Log: [],
+  };
+}
 
 export function readManhuntState(subjectCode: string): ManhuntState {
+  const empty = createEmptyManhunt();
   try {
     const dir = getSubjectDir(subjectCode);
     const file = path.join(dir, ".manhunt_state.json");
-    if (!fs.existsSync(file)) {
-      return {
-        ...DEFAULT_MANHUNT,
-        stolenLives: [],
-        eliminatedSelves: [],
-        framedTargets: [],
-        rifts: [],
-        evidence: [],
-        coverUpLog: [],
-      };
-    }
+    if (!fs.existsSync(file)) return empty;
     const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as Partial<ManhuntState>;
     return {
       heat: typeof parsed.heat === "number" ? parsed.heat : 0,
@@ -601,18 +667,45 @@ export function readManhuntState(subjectCode: string): ManhuntState {
       rifts: Array.isArray(parsed.rifts) ? parsed.rifts : [],
       evidence: Array.isArray(parsed.evidence) ? parsed.evidence : [],
       coverUpLog: Array.isArray(parsed.coverUpLog) ? parsed.coverUpLog : [],
+      stickyNotes: Array.isArray(parsed.stickyNotes) ? parsed.stickyNotes : [],
+      ghostFiles: Array.isArray(parsed.ghostFiles) ? parsed.ghostFiles : [],
+      identityDrift: {
+        level:
+          typeof parsed.identityDrift?.level === "number"
+            ? parsed.identityDrift.level
+            : Array.isArray(parsed.stolenLives)
+              ? parsed.stolenLives.length
+              : 0,
+        contaminations: Array.isArray(parsed.identityDrift?.contaminations)
+          ? parsed.identityDrift.contaminations
+          : [],
+        abandonedR01: Boolean(parsed.identityDrift?.abandonedR01),
+      },
+      tribunalHistory: Array.isArray(parsed.tribunalHistory) ? parsed.tribunalHistory : [],
+      activeVerdictStamp:
+        typeof parsed.activeVerdictStamp === "string" ? parsed.activeVerdictStamp : null,
+      pilotedSelf: parsed.pilotedSelf || null,
+      contraband: Array.isArray(parsed.contraband) ? parsed.contraband : [],
+      guaranteedNextCoverUp: Boolean(parsed.guaranteedNextCoverUp),
+      unlockedR00: Boolean(parsed.unlockedR00),
+      r00Log: Array.isArray(parsed.r00Log) ? parsed.r00Log : [],
     };
   } catch {
-    return {
-      ...DEFAULT_MANHUNT,
-      stolenLives: [],
-      eliminatedSelves: [],
-      framedTargets: [],
-      rifts: [],
-      evidence: [],
-      coverUpLog: [],
-    };
+    return empty;
   }
+}
+
+export function writeRawDiskFile(
+  subjectCode: string,
+  fileName: string,
+  content: string
+): string {
+  const dir = getSubjectDir(subjectCode);
+  fs.mkdirSync(dir, { recursive: true });
+  const safeName = path.basename(fileName).replace(/[^a-zA-Z0-9._-]/g, "_");
+  const full = path.join(dir, safeName);
+  fs.writeFileSync(full, content, "utf8");
+  return safeName;
 }
 
 export function writeManhuntState(
@@ -698,6 +791,19 @@ export function buildWorldCrimeContext(subjectCode?: string): string {
   if (state.rifts.length > 0) {
     const latest = state.rifts[0];
     bits.push(`LATEST REALITY RIFT: ${latest.headline} (${latest.riftEffect})`);
+  }
+  if (state.identityDrift.contaminations.length > 0) {
+    bits.push(
+      `IDENTITY CONTAMINATION (PLAYER PICKED UP STOLEN LIFE HABITS): ${state.identityDrift.contaminations.map((c) => `${c.trait} (from ${c.fromReality})`).join(" | ")}`
+    );
+  }
+  if (state.activeVerdictStamp) {
+    bits.push(`INTERNAL AFFAIRS TRIBUNAL VERDICT ON PLAYER: ${state.activeVerdictStamp}`);
+  }
+  if (state.pilotedSelf) {
+    bits.push(
+      `PLAYER IS CURRENTLY BODY-SWAPPED INTO: ${state.pilotedSelf.name} (${state.pilotedSelf.realityCode}, form: ${state.pilotedSelf.species})`
+    );
   }
   return bits.join("\n");
 }

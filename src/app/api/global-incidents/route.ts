@@ -47,5 +47,23 @@ export async function GET() {
     })),
   }));
 
-  return NextResponse.json({ ok: true, incidents: sanitized });
+  const globalChaosRows = await prisma.worldEvent.findMany({
+    where: { scope: "GLOBAL" },
+    orderBy: { createdAt: "desc" },
+    take: 18,
+    select: {
+      id: true,
+      realityCode: true,
+      eventType: true,
+      title: true,
+      summary: true,
+      createdAt: true,
+    },
+  });
+
+  return NextResponse.json({
+    ok: true,
+    incidents: sanitized,
+    chaosWire: globalChaosRows,
+  });
 }

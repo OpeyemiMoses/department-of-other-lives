@@ -24,6 +24,7 @@ import { RedactedText } from "@/components/ui/RedactedText";
 import { useSceneTransition } from "@/components/motion/SceneTransitionEngine";
 import { doolAudio } from "@/lib/audio";
 import { watsonVoice } from "@/lib/watson-voice";
+import { PilotedSelfPayload } from "@/lib/manhunt-types";
 
 interface AlternateLifeItem {
   id: string;
@@ -97,9 +98,18 @@ interface OtherLivesViewProps {
   onAwardShard?: (sourceId: string, label: string) => void;
   onTriggerReversePrune?: (callerName: string) => void;
   onOpenAnomalyTab?: (
-    subTab: "convergence" | "rifts" | "pull" | "disk" | "voicemails" | "splice"
+    subTab:
+      | "convergence"
+      | "rifts"
+      | "pull"
+      | "disk"
+      | "voicemails"
+      | "splice"
+      | "barnaby"
   ) => void;
   onManhuntUpdated?: (heat: number, watsonReaction?: string) => void;
+  pilotedSelf?: PilotedSelfPayload | null;
+  onReturnToR01?: () => void;
 }
 
 const STATUS_PILL_STYLE: Record<string, string> = {
@@ -126,9 +136,13 @@ export function OtherLivesView({
   onTriggerReversePrune,
   onOpenAnomalyTab,
   onManhuntUpdated,
+  pilotedSelf,
+  onReturnToR01,
 }: OtherLivesViewProps) {
   const { triggerTransition } = useSceneTransition();
   const [crimeBusy, setCrimeBusy] = useState(false);
+  const [pilotBusy, setPilotBusy] = useState(false);
+  const [pilotNotice, setPilotNotice] = useState<string | null>(null);
   const [crimeBanner, setCrimeBanner] = useState<{
     headline: string;
     narrative: string;
@@ -586,11 +600,91 @@ export function OtherLivesView({
                           setCrimeBusy(false);
                         }
                       }}
-                      className="px-2.5 py-2 rounded bg-[#3d1514] hover:bg-[#571d1b] border border-[#b8544d]/65 text-[#fce4df] font-serif text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                      className="px-2.5 py-2 rounded-[2px] bg-[#3d1514] hover:bg-[#571d1b] border border-[#b8544d]/65 text-[#fce4df] font-serif text-xs font-semibold disabled:opacity-40 cursor-pointer"
                     >
                       {crimeBusy ? "Working..." : "Eliminate Self"}
                     </button>
                   </div>
+
+                  {/* BODY-SWAP MODE: STEP INTO THIS ALTERNATE SELF'S BODY */}
+                  {pilotedSelf?.id === selected.id ? (
+                    <div className="p-2.5 rounded-[2px] bg-[#2a1f12] border border-[#c99752]/70 space-y-2">
+                      <div className="font-mono text-[10px] uppercase tracking-wider text-[#f3ca82]">
+                        Currently Piloting {selected.name} ({selected.realityCode})
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {onOpenAnomalyTab && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenAnomalyTab("convergence")}
+                            className="px-2.5 py-1.5 rounded-[2px] bg-[#5c2c18] hover:bg-[#73381f] text-[#fff2d6] font-serif text-xs cursor-pointer"
+                          >
+                            Enter Dinner as Them
+                          </button>
+                        )}
+                        {onReturnToR01 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              doolAudio.playKeySnap();
+                              onReturnToR01();
+                            }}
+                            className="px-2.5 py-1.5 rounded-[2px] border border-[#b8925a]/50 bg-[#1c130d] text-[#e6d1b1] font-serif text-xs cursor-pointer"
+                          >
+                            Return to R01
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={pilotBusy}
+                      onClick={async () => {
+                        setPilotBusy(true);
+                        setPilotNotice(null);
+                        doolAudio.playPortalTransit();
+                        try {
+                          const res = await fetch("/api/world/manhunt", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              mode: "IDENTITY",
+                              action: "PILOT_SELF",
+                              alternateLifeId: selected.id,
+                            }),
+                          });
+                          const data = await res.json();
+                          if (res.ok && data.proposal) {
+                            setPilotNotice(data.proposal.message);
+                            onManhuntUpdated?.(data.proposal.manhunt?.heat ?? 0);
+                          }
+                        } finally {
+                          setPilotBusy(false);
+                        }
+                      }}
+                      className="w-full px-3 py-2 rounded-[2px] bg-[#261c14] hover:bg-[#38291d] border border-[#c99752]/55 text-[#f7e7c8] font-serif text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                    >
+                      {pilotBusy
+                        ? "Swapping Consciousness..."
+                        : `Step Into ${selected.name}'s Body`}
+                    </button>
+                  )}
+
+                  {pilotNotice && (
+                    <div className="p-2.5 rounded-[2px] bg-[#241b12] border border-[#cfa258]/60 text-[11px] text-[#f2dfb9] space-y-1.5">
+                      <div>{pilotNotice}</div>
+                      {onOpenAnomalyTab && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenAnomalyTab("convergence")}
+                          className="font-mono text-[10px] uppercase tracking-wider text-[#f3ca82] hover:underline cursor-pointer"
+                        >
+                          Walk Into Thanksgiving Dinner as {selected.name} →
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 

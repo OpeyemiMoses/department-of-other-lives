@@ -26,6 +26,7 @@ const ConvergenceRequestSchema = z.object({
       "accuse_fake",
       "wildcard_chaos",
       "custom_action",
+      "seance",
     ])
     .optional()
     .nullable(),
@@ -42,6 +43,16 @@ const ConvergenceRequestSchema = z.object({
     .object({
       guestA: z.string(),
       guestB: z.string(),
+    })
+    .optional()
+    .nullable(),
+  pilotedSelf: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      realityCode: z.string(),
+      title: z.string(),
+      species: z.string().default("human"),
     })
     .optional()
     .nullable(),
@@ -137,6 +148,7 @@ export async function POST(req: Request) {
         eventTarget: parsed.data.eventTarget ?? null,
         whisperTo: parsed.data.whisperTo ?? null,
         bodySwap: parsed.data.bodySwap ?? null,
+        pilotedSelf: parsed.data.pilotedSelf ?? null,
         turnCount: parsed.data.turnCount,
       }
     );

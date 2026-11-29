@@ -7,6 +7,7 @@ import { callSpriteAgent } from "@/lib/sprite-client";
 const VoicemailRequestSchema = z.object({
   alternateLifeId: z.string().uuid().optional(),
   isUncleU99: z.boolean().default(false),
+  isGhost: z.boolean().default(false),
 });
 
 export async function POST(req: Request) {
@@ -76,8 +77,13 @@ export async function POST(req: Request) {
       0,
       allAlts.findIndex((a) => a.id === alt.id)
     );
-    const voiceProfile =
-      alt.realityCode === "R-ERR" ? "chimera" : `alt-${idx % 5}`;
+    const isGhostCall =
+      parsed.data.isGhost || alt.status.toUpperCase() === "DECEASED";
+    const voiceProfile = isGhostCall
+      ? "chimera"
+      : alt.realityCode === "R-ERR"
+        ? "chimera"
+        : `alt-${idx % 5}`;
 
     const secret = Array.isArray(alt.secrets) ? String(alt.secrets[0] || "") : "";
 
@@ -93,6 +99,7 @@ export async function POST(req: Request) {
         personality: alt.personality,
         secret,
         isUncleU99: false,
+        isGhost: isGhostCall,
       }
     );
 
@@ -101,6 +108,7 @@ export async function POST(req: Request) {
       callerName: alt.name,
       realityCode: alt.realityCode,
       voiceProfile,
+      isGhost: isGhostCall,
       voicemail: proposal,
       agentMeta: meta,
     });

@@ -240,10 +240,21 @@ export const ConvergenceInputSchema = z.object({
       "accuse_fake",
       "wildcard_chaos",
       "custom_action",
+      "seance",
     ])
     .optional()
     .nullable(),
   customAction: z.string().max(400).optional().nullable(),
+  pilotedSelf: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      realityCode: z.string(),
+      title: z.string(),
+      species: z.string().default("human"),
+    })
+    .optional()
+    .nullable(),
   eventTarget: z.string().max(120).optional().nullable(),
   whisperTo: z
     .object({
@@ -310,6 +321,7 @@ export const VoicemailInputSchema = z.object({
   personality: z.string().default("haunted, candid"),
   secret: z.string().optional(),
   isUncleU99: z.boolean().default(false),
+  isGhost: z.boolean().default(false),
 });
 
 export const VoicemailProposalSchema = z.object({
@@ -386,4 +398,83 @@ export const CoverUpProposalSchema = z.object({
   dispatchTitle: z.string().min(4).max(120),
   dispatchBody: z.string().min(12).max(380),
   watsonReaction: z.string().min(8).max(280),
+});
+
+export const TribunalInputSchema = z.object({
+  subjectCode: z.string().min(1),
+  subjectName: z.string().min(1),
+  defenseType: z.enum([
+    "TESTIFY",
+    "BLACKMAIL_WITNESS",
+    "BLAME_BARNABY",
+    "BRIBE_ARBITER",
+    "RIFT_ESCAPE",
+    "CUSTOM",
+  ]),
+  defenseStatement: z.string().max(500).optional().nullable(),
+  survivingAlternates: z
+    .array(
+      z.object({
+        name: z.string(),
+        realityCode: z.string(),
+        title: z.string(),
+        species: z.string().optional(),
+      })
+    )
+    .max(12)
+    .default([]),
+});
+
+export const TribunalProposalSchema = z.object({
+  arbiterOpening: z.string().min(10).max(340),
+  witnessTestimonies: z
+    .array(
+      z.object({
+        witnessName: z.string().min(2).max(100),
+        realityCode: z.string().min(2).max(16),
+        statement: z.string().min(8).max(320),
+      })
+    )
+    .min(1)
+    .max(3),
+  verdict: z.enum([
+    "ACQUITTED ON TECHNICALITY",
+    "MULTIVERSE FUGITIVE",
+    "REPLACED BY WITNESS",
+    "ESCAPED THROUGH RIFT",
+  ]),
+  verdictNarrative: z.string().min(15).max(520),
+  heatAfter: z.number().int().min(0).max(80),
+  watsonAside: z.string().min(8).max(280),
+  globalBulletin: z.string().min(12).max(260),
+});
+
+export const ContrabandInputSchema = z.object({
+  subjectCode: z.string().min(1),
+  subjectName: z.string().min(1),
+  itemCode: z.enum(["ALIBI_1998", "BORROWED_LUCK", "KEY_R00", "EXPLORE_R00"]),
+  r00Prompt: z.string().max(300).optional().nullable(),
+});
+
+export const IdentityActionInputSchema = z.object({
+  subjectCode: z.string().min(1),
+  subjectName: z.string().min(1),
+  action: z.enum([
+    "PILOT_SELF",
+    "RETURN_TO_R01",
+    "REANCHOR_R01",
+    "ABANDON_R01",
+    "DISMISS_STICKY",
+  ]),
+  pilotedSelf: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      realityCode: z.string(),
+      title: z.string(),
+      species: z.string().default("human"),
+    })
+    .optional()
+    .nullable(),
+  stickyId: z.string().optional().nullable(),
 });

@@ -5,6 +5,8 @@ import { Stamp } from "@/components/ui/Stamp";
 import { RedactedText } from "@/components/ui/RedactedText";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { IllustratedPortrait } from "@/components/art/IllustratedPortrait";
+import { ManhuntStatePayload } from "@/lib/manhunt-types";
+import { doolAudio } from "@/lib/audio";
 
 interface SubjectFull {
   id: string;
@@ -44,19 +46,54 @@ interface SubjectFull {
   } | null;
 }
 
-export function MyFileView() {
+interface MyFileViewProps {
+  onManhuntUpdated?: (heat: number, watsonReaction?: string) => void;
+}
+
+export function MyFileView({ onManhuntUpdated }: MyFileViewProps = {}) {
   const [subject, setSubject] = useState<SubjectFull | null>(null);
+  const [manhunt, setManhunt] = useState<ManhuntStatePayload | null>(null);
+  const [driftBusy, setDriftBusy] = useState(false);
+  const [driftNotice, setDriftNotice] = useState<string | null>(null);
   const [tab, setTab] = useState<"overview" | "timeline" | "decisions" | "observations">("overview");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/subject")
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.subject) setSubject(d.subject);
+    Promise.all([
+      fetch("/api/subject", { cache: "no-store" }).then((r) => r.json()),
+      fetch("/api/world/manhunt", { cache: "no-store" })
+        .then((r) => r.json())
+        .catch(() => ({})),
+    ])
+      .then(([sData, mData]) => {
+        if (sData.subject) setSubject(sData.subject);
+        if (mData.manhunt) setManhunt(mData.manhunt);
       })
       .finally(() => setLoading(false));
   }, []);
+
+  const handleIdentityAction = async (action: "REANCHOR_R01" | "ABANDON_R01") => {
+    setDriftBusy(true);
+    setDriftNotice(null);
+    doolAudio.playStampThud();
+    try {
+      const res = await fetch("/api/world/manhunt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "IDENTITY", action }),
+      });
+      const data = await res.json();
+      if (res.ok && data.proposal) {
+        if (data.proposal.manhunt) {
+          setManhunt(data.proposal.manhunt);
+          onManhuntUpdated?.(data.proposal.manhunt.heat ?? 0);
+        }
+        setDriftNotice(data.proposal.message);
+      }
+    } finally {
+      setDriftBusy(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -123,7 +160,21 @@ export function MyFileView() {
               <span>OBSERVATION: {subject.observationStatus}</span>
             </div>
           </div>
-          <Stamp label="CONFIDENTIAL" tone="crimson" size="md" rotate={-5} />
+          <div className="flex flex-wrap items-center gap-3">
+            {manhunt?.activeVerdictStamp && (
+              <Stamp
+                label={manhunt.activeVerdictStamp.slice(0, 26)}
+                tone={
+                  manhunt.activeVerdictStamp.includes("ACQUITTED")
+                    ? "emerald"
+                    : "crimson"
+                }
+                size="sm"
+                rotate={4}
+              />
+            )}
+            <Stamp label="CONFIDENTIAL" tone="crimson" size="md" rotate={-5} />
+          </div>
         </div>
 
         {tab === "overview" && (
@@ -160,16 +211,32 @@ export function MyFileView() {
                   <span className="block font-mono text-[10px] uppercase text-dool-inkFaded">
                     Origin / Location
                   </span>
-                  <span className="font-serif text-base text-dool-ink">
-                    {subject.originLocation || "Unlisted Coordinate"}
-                  </span>
+                  {manhunt?.identityDrift &&
+                  manhunt.identityDrift.contaminations.length > 0 ? (
+                    <div className="space-y-0.5">
+                      <span className="font-serif text-sm line-through decoration-[#8c1d18] decoration-2 text-dool-inkFaded block">
+                        {subject.originLocation || "Unlisted Coordinate"}
+                      </span>
+                      <span className="font-serif text-base font-semibold text-[#7e1915] block">
+                        {manhunt.identityDrift.abandonedR01
+                          ? "ANCHOR SEVERED (COMPOSITE DRIFTER)"
+                          : `Contaminated by ${manhunt.identityDrift.contaminations[0].fromReality}`}
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="font-serif text-base text-dool-ink">
+                      {subject.originLocation || "Unlisted Coordinate"}
+                    </span>
+                  )}
                 </div>
                 <div>
                   <span className="block font-mono text-[10px] uppercase text-dool-inkFaded">
                     Current Craft
                   </span>
                   <span className="font-serif text-base text-dool-ink">
-                    {subject.occupation || "Undocumented"}
+                    {manhunt?.stolenLives && manhunt.stolenLives.length > 0
+                      ? `${manhunt.stolenLives[0].title} (Usurped from ${manhunt.stolenLives[0].realityCode})`
+                      : subject.occupation || "Undocumented"}
                   </span>
                 </div>
                 <div className="sm:col-span-2">
@@ -201,6 +268,65 @@ export function MyFileView() {
                   </div>
                 )}
               </div>
+
+              {/* IDENTITY CONTAMINATION BOX (BLEEDS INTO YOUR FILE WHEN YOU STEAL LIVES) */}
+              {manhunt?.identityDrift &&
+                manhunt.identityDrift.contaminations.length > 0 && (
+                  <div className="p-4 rounded-[2px] bg-[#8c1d18]/10 border-2 border-[#8c1d18]/60 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#7a1814]">
+                        Identity Contamination Detected · Drift Level{" "}
+                        {manhunt.identityDrift.level}/5
+                      </div>
+                      <span className="font-mono text-[10px] uppercase px-2 py-0.5 bg-[#7a1814] text-[#fff2dc]">
+                        {manhunt.identityDrift.abandonedR01
+                          ? "R01 Abandoned"
+                          : "Original File Mutating"}
+                      </span>
+                    </div>
+                    <p className="font-serif text-sm text-[#3d1c17]">
+                      Stealing other timelines has started overwriting your original R01 dossier with their reflexes, speech patterns, and history:
+                    </p>
+                    <ul className="space-y-1.5">
+                      {manhunt.identityDrift.contaminations.map((c, idx) => (
+                        <li
+                          key={idx}
+                          className="p-2.5 bg-[#f4ead2]/80 border-l-2 border-[#8c1d18] text-xs font-serif text-[#29160d]"
+                        >
+                          <span className="font-mono text-[10px] font-bold uppercase text-[#8c1d18] mr-2">
+                            [{c.fromReality} · {c.fromName}]
+                          </span>
+                          {c.trait}
+                        </li>
+                      ))}
+                    </ul>
+                    {driftNotice && (
+                      <div className="font-mono text-xs text-[#691c17] font-bold">
+                        {driftNotice}
+                      </div>
+                    )}
+                    <div className="flex flex-wrap gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        disabled={driftBusy}
+                        onClick={() => handleIdentityAction("REANCHOR_R01")}
+                        className="px-3.5 py-2 rounded-[2px] bg-[#2a3b2c] hover:bg-[#354c38] text-[#eef7ee] font-mono text-[11px] uppercase tracking-wider font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        Re-Anchor in R01
+                      </button>
+                      {!manhunt.identityDrift.abandonedR01 && (
+                        <button
+                          type="button"
+                          disabled={driftBusy}
+                          onClick={() => handleIdentityAction("ABANDON_R01")}
+                          className="px-3.5 py-2 rounded-[2px] bg-[#6e1a16] hover:bg-[#87211c] text-[#fff1dc] font-mono text-[11px] uppercase tracking-wider font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          Abandon R01 Forever
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
             </div>
           </div>
         )}
@@ -213,8 +339,14 @@ export function MyFileView() {
                 className="relative pl-6 border-l-2 border-dool-burgundy/60 pb-2"
               >
                 <span className="absolute -left-[7px] top-1 h-3 w-3 rounded-full bg-dool-burgundy border-2 border-[#e6d7bb]" />
-                <div className="font-mono text-[11px] tracking-widest uppercase text-dool-burgundy font-bold">
-                  {item.year}
+                <div className="font-mono text-[11px] tracking-widest uppercase text-dool-burgundy font-bold flex items-center gap-2">
+                  <span>{item.year}</span>
+                  {item.year === "1998" &&
+                    item.title.toLowerCase().includes("alibi") && (
+                      <span className="px-1.5 py-0.5 bg-[#7a1814] text-[#fff2dc] text-[9px]">
+                        BARNABY FORGED ALIBI
+                      </span>
+                    )}
                 </div>
                 <h3 className="font-serif text-xl font-semibold text-dool-ink mt-0.5">
                   {item.title}
