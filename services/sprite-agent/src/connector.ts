@@ -220,30 +220,48 @@ async function tryDirectProviderFallback(
   messageList: ChatTurn[],
   temperature: number,
   maxTokens: number,
-  deadline: number
+  deadline: number,
+  skipModels?: string[]
 ): Promise<ConnectorCallResult | null> {
+  const skip = new Set(skipModels || []);
   const providers: Array<{
     name: string;
     url: string;
     apiKey: string;
     model: string;
+    jsonMode?: boolean;
     extraHeaders?: Record<string, string>;
   }> = [];
 
+  if (process.env.GROQ_API_KEY) {
+    const groqModels = process.env.GROQ_MODEL
+      ? [
+          process.env.GROQ_MODEL,
+          "llama-3.3-70b-versatile",
+          "llama-3.1-8b-instant",
+        ]
+      : [
+          "llama-3.3-70b-versatile",
+          "meta-llama/llama-4-scout-17b-16e-instruct",
+          "llama-3.1-8b-instant",
+        ];
+    for (const m of Array.from(new Set(groqModels))) {
+      providers.push({
+        name: "groq",
+        url: "https://api.groq.com/openai/v1/chat/completions",
+        apiKey: process.env.GROQ_API_KEY,
+        model: m,
+        jsonMode: true,
+      });
+    }
+  }
   if (process.env.GEMINI_API_KEY) {
     providers.push({
       name: "gemini",
       url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
       apiKey: process.env.GEMINI_API_KEY,
       model: process.env.GEMINI_MODEL || "gemini-2.5-flash-lite",
-    });
-  }
-  if (process.env.GROQ_API_KEY) {
-    providers.push({
-      name: "groq",
-      url: "https://api.groq.com/openai/v1/chat/completions",
-      apiKey: process.env.GROQ_API_KEY,
-      model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
+      jsonMode: true,
     });
   }
   if (process.env.OPENROUTER_API_KEY) {
@@ -252,6 +270,7 @@ async function tryDirectProviderFallback(
       url: "https://openrouter.ai/api/v1/chat/completions",
       apiKey: process.env.OPENROUTER_API_KEY,
       model: process.env.OPENROUTER_DIRECT_MODEL || "google/gemini-2.5-flash-lite",
+      jsonMode: true,
       extraHeaders: {
         "HTTP-Referer": "https://dool.sprites.app",
         "X-Title": "The Department of Other Lives (D.O.O.L.)",
@@ -264,10 +283,14 @@ async function tryDirectProviderFallback(
       url: "https://api.openai.com/v1/chat/completions",
       apiKey: process.env.OPENAI_API_KEY,
       model: process.env.OPENAI_MODEL || "gpt-4.1-nano",
+      jsonMode: true,
     });
   }
 
-  for (const p of providers) {
+  const ordered = providers.filter((p) => !skip.has(`${p.name}:${p.model}`));
+  const activeList = ordered.length > 0 ? ordered : providers;
+
+  for (const p of activeList) {
     const remaining = deadline - Date.now();
     if (remaining < 2_500) break;
     try {
@@ -276,6 +299,15 @@ async function tryDirectProviderFallback(
         () => controller.abort(),
         Math.min(11_000, remaining)
       );
+      const body: Record<string, unknown> = {
+        model: p.model,
+        temperature,
+        max_tokens: maxTokens,
+        messages: messageList,
+      };
+      if (p.jsonMode) {
+        body.response_format = { type: "json_object" };
+      }
       const res = await fetch(p.url, {
         method: "POST",
         headers: {
@@ -284,12 +316,7 @@ async function tryDirectProviderFallback(
           ...(p.extraHeaders || {}),
         },
         signal: controller.signal,
-        body: JSON.stringify({
-          model: p.model,
-          temperature,
-          max_tokens: maxTokens,
-          messages: messageList,
-        }),
+        body: JSON.stringify(body),
       });
       clearTimeout(timer);
       if (!res.ok) continue;
@@ -450,7 +477,8 @@ export async function callOpenRouterViaSpritesConnector(opts: {
     messageList,
     temperature,
     maxTokens,
-    deadline
+    deadline,
+    opts.skipModels
   );
   if (directRes) return directRes;
 
