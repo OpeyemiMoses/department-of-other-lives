@@ -472,6 +472,7 @@ export const IdentityActionInputSchema = z.object({
     "REANCHOR_R01",
     "ABANDON_R01",
     "DISMISS_STICKY",
+    "RESTORE_LIFE",
   ]),
   pilotedSelf: z
     .object({
@@ -480,6 +481,14 @@ export const IdentityActionInputSchema = z.object({
       realityCode: z.string(),
       title: z.string(),
       species: z.string().default("human"),
+    })
+    .optional()
+    .nullable(),
+  targetSelf: z
+    .object({
+      name: z.string(),
+      realityCode: z.string(),
+      wasStatus: z.string().optional(),
     })
     .optional()
     .nullable(),

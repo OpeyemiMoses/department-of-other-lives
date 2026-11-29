@@ -309,6 +309,8 @@ export function AnomalyLabView({
   } | null>(null);
   const [r00Draft, setR00Draft] = useState("");
   const [pilotBusyId, setPilotBusyId] = useState<string | null>(null);
+  const [restoreBusyId, setRestoreBusyId] = useState<string | null>(null);
+  const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
   const [messages, setMessages] = useState<DinnerMessage[]>([]);
   const [typingGuest, setTypingGuest] = useState<string | null>(null);
   const [watsonWhisper, setWatsonWhisper] = useState<string>(
@@ -641,6 +643,42 @@ export function AnomalyLabView({
       }
     } finally {
       setPilotBusyId(null);
+    }
+  };
+
+  const handleRestoreLife = async (altId: string) => {
+    if (restoreBusyId) return;
+    setRestoreBusyId(altId);
+    setRestoreNotice(null);
+    setRiftError(null);
+    doolAudio.playKeyUnlock();
+    try {
+      const res = await fetch("/api/world/manhunt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "IDENTITY",
+          action: "RESTORE_LIFE",
+          alternateLifeId: altId,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.proposal) {
+        setRiftError(data.error || "Could not restore that life right now.");
+        return;
+      }
+      setRestoreNotice(data.proposal.message);
+      if (data.proposal.manhunt) {
+        setManhunt(data.proposal.manhunt);
+        onManhuntUpdated?.(data.proposal.manhunt.heat || 0);
+      }
+      setAlternates((prev) =>
+        prev.map((a) => (a.id === altId ? { ...a, status: "ACTIVE" } : a))
+      );
+      setSeatedIds((prev) => (prev.includes(altId) ? prev : [...prev, altId]));
+      loadSpriteDisk();
+    } finally {
+      setRestoreBusyId(null);
     }
   };
 
@@ -1360,9 +1398,14 @@ export function AnomalyLabView({
                         {alt.realityCode} · Empty Chair (Deceased)
                       </div>
                     </div>
-                    <span className="font-mono text-[9px] uppercase text-[#c7756f]">
-                      Gone
-                    </span>
+                    <button
+                      type="button"
+                      disabled={Boolean(restoreBusyId)}
+                      onClick={() => handleRestoreLife(alt.id)}
+                      className="px-2 py-1 rounded-[2px] border border-[#84b88d]/65 bg-[#203322] hover:bg-[#2c472f] font-mono text-[9px] uppercase text-[#e4f5e5] cursor-pointer disabled:opacity-45 shrink-0"
+                    >
+                      {restoreBusyId === alt.id ? "..." : "Restore"}
+                    </button>
                   </div>
                 ))}
 
@@ -1964,6 +2007,20 @@ export function AnomalyLabView({
               </div>
             </div>
 
+            {manhunt.heat === 0 &&
+              !manhunt.warrantIssued &&
+              (manhunt.rifts.length > 0 || manhunt.coverUpLog.length > 0) && (
+                <div className="rounded-[2px] border border-[#7ea882]/60 bg-[#1c281d] px-4 py-2.5 text-xs font-mono text-[#d8eed9]">
+                  Heat at 0%: The case went cold and everyone at the Department and the Dinner Table has forgotten what you did.
+                </div>
+              )}
+
+            {restoreNotice && (
+              <div className="rounded-[2px] border border-[#84b88d]/70 bg-[#1e2d20] px-4 py-2.5 text-xs font-mono text-[#e3f5e4]">
+                {restoreNotice}
+              </div>
+            )}
+
             {manhunt.guaranteedNextCoverUp && (
               <div className="rounded-[2px] border border-[#cfa258]/70 bg-[#2d2113] px-4 py-2.5 text-xs font-mono text-[#fce6b8]">
                 Jar of Borrowed Luck Active: Your next Cover-Up move is 100% guaranteed to succeed without backfiring.
@@ -2061,6 +2118,55 @@ export function AnomalyLabView({
                   </button>
                 </div>
               </div>
+
+              {/* GIVE THEM BACK THEIR LIVES (USURPED OR DECEASED ALTERNATE SELVES) */}
+              {alternates.some((a) => {
+                const st = a.status.toUpperCase();
+                return st === "USURPED" || st === "DECEASED";
+              }) && (
+                <div className="pt-4 border-t border-[#b8925a]/25 space-y-2.5">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#9ed1a3]">
+                    Give Them Back Their Lives
+                  </div>
+                  <p className="text-xs text-[#b59f82]">
+                    Return a stolen life or restore an eliminated self. They return as ACTIVE in Other Lives and back to their seat at the Dinner Table (and Heat drops by 15%).
+                  </p>
+                  <div className="space-y-2">
+                    {alternates
+                      .filter((a) => {
+                        const st = a.status.toUpperCase();
+                        return st === "USURPED" || st === "DECEASED";
+                      })
+                      .map((alt) => (
+                        <div
+                          key={alt.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] bg-[#150e0a] border border-[#84b88d]/40 px-3.5 py-2.5"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-serif text-sm font-bold text-[#f7ebd4]">
+                              {alt.name} ({alt.realityCode})
+                            </div>
+                            <div className="font-mono text-[10px] uppercase text-[#cfa282]">
+                              Currently {alt.status}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={Boolean(restoreBusyId)}
+                            onClick={() => handleRestoreLife(alt.id)}
+                            className="px-3.5 py-1.5 rounded-[2px] bg-[#243b28] hover:bg-[#315036] border border-[#84b88d]/70 text-[#eaf7eb] font-serif text-xs font-semibold disabled:opacity-45 cursor-pointer"
+                          >
+                            {restoreBusyId === alt.id
+                              ? "Restoring..."
+                              : alt.status.toUpperCase() === "USURPED"
+                                ? "Return Stolen Life"
+                                : "Restore Life"}
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
 
               {crimeOutcome && (
                 <div className="rounded-md bg-[#241610] border border-[#c77c66]/55 p-4 space-y-2.5">

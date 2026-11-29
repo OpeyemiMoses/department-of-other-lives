@@ -48,8 +48,10 @@ const IdentityActionSchema = z.object({
     "REANCHOR_R01",
     "ABANDON_R01",
     "DISMISS_STICKY",
+    "RESTORE_LIFE",
   ]),
   alternateLifeId: z.string().uuid().optional().nullable(),
+  realityCode: z.string().max(20).optional().nullable(),
   stickyId: z.string().max(80).optional().nullable(),
 });
 
@@ -395,6 +397,11 @@ export async function POST(req: Request) {
         title: string;
         species: string;
       } | null = null;
+      let targetSelfPayload: {
+        name: string;
+        realityCode: string;
+        wasStatus?: string;
+      } | null = null;
 
       if (identityData.action === "PILOT_SELF") {
         const target = allAlternates.find(
@@ -423,26 +430,78 @@ export async function POST(req: Request) {
         };
       }
 
+      if (identityData.action === "RESTORE_LIFE") {
+        const target =
+          (identityData.alternateLifeId
+            ? allAlternates.find((a) => a.id === identityData.alternateLifeId)
+            : null) ||
+          (identityData.realityCode
+            ? allAlternates.find(
+                (a) =>
+                  a.realityCode.toUpperCase() ===
+                  identityData.realityCode?.toUpperCase()
+              )
+            : null);
+
+        if (!target) {
+          return NextResponse.json(
+            { error: "Alternate self not found to restore." },
+            { status: 404 }
+          );
+        }
+
+        targetSelfPayload = {
+          name: target.name,
+          realityCode: target.realityCode,
+          wasStatus: target.status,
+        };
+
+        await prisma.alternateLife.update({
+          where: { id: target.id },
+          data: {
+            status: "ACTIVE",
+            relationshipToOriginal: `Life returned by ${auth.subject.displayName} (R01). Restored to ${target.realityCode}.`,
+          },
+        });
+      }
+
       const { proposal, meta } = await callSpriteAgent<{
         message: string;
-        manhunt: Record<string, unknown>;
+        manhunt: { heat?: number };
       }>("/v1/world/identity-action", {
         subjectCode: auth.subject.subjectCode,
         subjectName: auth.subject.displayName,
-        action: parsed.data.action,
+        action: identityData.action,
         pilotedSelf: pilotedSelfPayload,
-        stickyId: parsed.data.stickyId ?? null,
+        targetSelf: targetSelfPayload,
+        stickyId: identityData.stickyId ?? null,
       });
 
-      if (parsed.data.action === "ABANDON_R01") {
+      if (identityData.action === "ABANDON_R01") {
         await prisma.subject.update({
           where: { id: auth.subject.id },
           data: { status: "R01_ABANDONED" },
         });
-      } else if (parsed.data.action === "REANCHOR_R01") {
+      } else if (identityData.action === "REANCHOR_R01") {
         await prisma.subject.update({
           where: { id: auth.subject.id },
           data: { status: "ACTIVE" },
+        });
+      } else if (identityData.action === "RESTORE_LIFE") {
+        const nextHeat =
+          typeof proposal.manhunt?.heat === "number"
+            ? proposal.manhunt.heat
+            : 0;
+        await prisma.subject.update({
+          where: { id: auth.subject.id },
+          data: {
+            observationStatus:
+              nextHeat >= 70
+                ? "PRIME SUSPECT"
+                : nextHeat >= 20
+                  ? "UNDER INVESTIGATION"
+                  : "ONGOING",
+          },
         });
       }
 

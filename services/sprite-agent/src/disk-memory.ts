@@ -490,10 +490,21 @@ export function buildSpriteDiskContextForPrompt(subjectCode?: string): string {
       "convergence_minutes.log",
       "internal_affairs_case.txt",
       "crime_ledger.log",
+      "tribunal_transcript.txt",
+      "alibi_1998_forged.txt",
+      "barnaby_contraband.log",
+      "reality_r00_draft.txt",
     ]);
+    const manhuntNow = readManhuntState(subjectCode);
+    const heatCooled = manhuntNow.heat <= 0 && !manhuntNow.warrantIssued;
     const planted = fs
       .readdirSync(dir)
-      .filter((f) => !f.startsWith(".") && !standard.has(f))
+      .filter(
+        (f) =>
+          !f.startsWith(".") &&
+          !standard.has(f) &&
+          !(heatCooled && f.endsWith("_last_will.txt"))
+      )
       .slice(-2);
     for (const fileName of planted) {
       const snippet = fs
@@ -708,6 +719,19 @@ export function writeRawDiskFile(
   return safeName;
 }
 
+export function deleteRawDiskFile(subjectCode: string, fileName: string): void {
+  try {
+    const dir = getSubjectDir(subjectCode);
+    const safeName = path.basename(fileName).replace(/[^a-zA-Z0-9._-]/g, "_");
+    const full = path.join(dir, safeName);
+    if (fs.existsSync(full)) {
+      fs.unlinkSync(full);
+    }
+  } catch {
+    // Non-fatal
+  }
+}
+
 export function writeManhuntState(
   subjectCode: string,
   subjectName: string,
@@ -715,10 +739,29 @@ export function writeManhuntState(
 ): ManhuntState {
   const dir = getSubjectDir(subjectCode);
   fs.mkdirSync(dir, { recursive: true });
+  const clampedHeat = Math.max(0, Math.min(100, Math.round(state.heat)));
+  const warrantActive = clampedHeat >= 100 || (clampedHeat > 0 && state.warrantIssued);
+  const heatCleared = clampedHeat === 0 && !warrantActive;
+
+  // When Heat dies down to 0%, collective amnesia kicks in: active clues go cold and IA sticky notes fade!
   const normalized: ManhuntState = {
     ...state,
-    heat: Math.max(0, Math.min(100, Math.round(state.heat))),
-    warrantIssued: state.heat >= 100 || state.warrantIssued,
+    heat: clampedHeat,
+    warrantIssued: warrantActive,
+    evidence: heatCleared
+      ? state.evidence.map((e) =>
+          e.status === "ACTIVE"
+            ? {
+                ...e,
+                status: "BURIED" as const,
+                coverUpNote: "Heat died down to 0%; inquiry went cold and witnesses forgot.",
+              }
+            : e
+        )
+      : state.evidence,
+    stickyNotes: heatCleared
+      ? state.stickyNotes.filter((n) => n.author !== "Internal Affairs")
+      : state.stickyNotes,
   };
   fs.writeFileSync(
     path.join(dir, ".manhunt_state.json"),
@@ -729,24 +772,32 @@ export function writeManhuntState(
   // Mirror human-readable Internal Affairs case file right into the Sprite Backroom Files!
   const activeEv = normalized.evidence.filter((e) => e.status === "ACTIVE");
   const buriedEv = normalized.evidence.filter((e) => e.status !== "ACTIVE");
-  const lines = [
-    `D.O.O.L. INTERNAL AFFAIRS: ACTIVE SUSPECT DOSSIER`,
-    `PRIME SUSPECT: ${subjectName} (${subjectCode})`,
-    `SUSPICION HEAT: ${normalized.heat}% | WARRANT ISSUED: ${normalized.warrantIssued ? "YES (CONTAINMENT ACTIVE)" : "PENDING"}`,
-    `STOLEN IDENTITIES: ${normalized.stolenLives.map((s) => `${s.name} (${s.realityCode})`).join(", ") || "None"}`,
-    `ELIMINATED ALTERNATE SELVES: ${normalized.eliminatedSelves.map((s) => `${s.name} (${s.realityCode})`).join(", ") || "None"}`,
-    `FRAMED SCAPEGOATS: ${normalized.framedTargets.join(", ") || "None"}`,
-    ``,
-    `ACTIVE INCRIMINATING EVIDENCE (${activeEv.length}):`,
-    ...(activeEv.length > 0
-      ? activeEv.map((e) => `- [${e.id}] ${e.title} (${e.location}): ${e.detail}`)
-      : ["- None currently exposed."]),
-    ``,
-    `BURIED / TAMPERED / REDIRECTED EVIDENCE (${buriedEv.length}):`,
-    ...(buriedEv.length > 0
-      ? buriedEv.map((e) => `- [${e.status}] ${e.title}: ${e.coverUpNote || "Altered"}`)
-      : ["- None."]),
-  ];
+  const lines = heatCleared
+    ? [
+        `D.O.O.L. INTERNAL AFFAIRS: CLOSED ARCHIVE RECORD`,
+        `SUBJECT: ${subjectName} (${subjectCode})`,
+        `SUSPICION HEAT: 0% | STATUS: COLD CASE (COLLECTIVE AMNESIA IN EFFECT)`,
+        ``,
+        `All active heat has dissipated. Department staff, Watson, and dinner guests no longer recall prior timeline accusations against ${subjectName}.`,
+      ]
+    : [
+        `D.O.O.L. INTERNAL AFFAIRS: ACTIVE SUSPECT DOSSIER`,
+        `PRIME SUSPECT: ${subjectName} (${subjectCode})`,
+        `SUSPICION HEAT: ${normalized.heat}% | WARRANT ISSUED: ${normalized.warrantIssued ? "YES (CONTAINMENT ACTIVE)" : "PENDING"}`,
+        `STOLEN IDENTITIES: ${normalized.stolenLives.map((s) => `${s.name} (${s.realityCode})`).join(", ") || "None"}`,
+        `ELIMINATED ALTERNATE SELVES: ${normalized.eliminatedSelves.map((s) => `${s.name} (${s.realityCode})`).join(", ") || "None"}`,
+        `FRAMED SCAPEGOATS: ${normalized.framedTargets.join(", ") || "None"}`,
+        ``,
+        `ACTIVE INCRIMINATING EVIDENCE (${activeEv.length}):`,
+        ...(activeEv.length > 0
+          ? activeEv.map((e) => `- [${e.id}] ${e.title} (${e.location}): ${e.detail}`)
+          : ["- None currently exposed."]),
+        ``,
+        `BURIED / TAMPERED / REDIRECTED EVIDENCE (${buriedEv.length}):`,
+        ...(buriedEv.length > 0
+          ? buriedEv.map((e) => `- [${e.status}] ${e.title}: ${e.coverUpNote || "Altered"}`)
+          : ["- None."]),
+      ];
   fs.writeFileSync(
     path.join(dir, "internal_affairs_case.txt"),
     lines.join("\n"),
@@ -759,15 +810,19 @@ export function writeManhuntState(
 export function buildWorldCrimeContext(subjectCode?: string): string {
   if (!subjectCode) return "";
   const state = readManhuntState(subjectCode);
-  if (
-    state.heat <= 0 &&
-    state.rifts.length === 0 &&
-    state.eliminatedSelves.length === 0 &&
-    state.stolenLives.length === 0
-  ) {
-    return "";
-  }
   const bits: string[] = [];
+
+  // When Heat has died down to 0% (and no warrant is active), EVERYONE forgets past crimes!
+  // Only active Body-Swap piloting still applies if the player is literally wearing another body right now.
+  if (state.heat <= 0 && !state.warrantIssued) {
+    if (state.pilotedSelf) {
+      bits.push(
+        `PLAYER IS CURRENTLY BODY-SWAPPED INTO: ${state.pilotedSelf.name} (${state.pilotedSelf.realityCode}, form: ${state.pilotedSelf.species})`
+      );
+    }
+    return bits.join("\n");
+  }
+
   bits.push(`INTERNAL AFFAIRS SUSPICION HEAT ON PLAYER: ${state.heat}%${state.warrantIssued ? " (ARREST WARRANT ACTIVE!)" : ""}`);
   if (state.eliminatedSelves.length > 0) {
     bits.push(

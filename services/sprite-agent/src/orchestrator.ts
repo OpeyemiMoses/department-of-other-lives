@@ -4,6 +4,7 @@ import {
   appendDiskLog,
   buildSpriteDiskContextForPrompt,
   buildWorldCrimeContext,
+  deleteRawDiskFile,
   ensureSubjectDiskSeeded,
   ManhuntEvidence,
   readManhuntState,
@@ -1484,10 +1485,15 @@ RULES:
     )
     .join("\n");
 
+  const heatIsZero = manhuntState.heat <= 0 && !manhuntState.warrantIssued;
   const emptyChairsClause =
     allDeadLabels.length > 0
-      ? `\nEMPTY CHAIRS AT THE TABLE (PERMANENTLY DECEASED / ELIMINATED BY ${input.subjectName} - THEY ARE DEAD AND CANNOT SPEAK!):\n${allDeadLabels.join(", ")}\nCRITICAL: NEVER write a turn spoken by any deceased person listed above! Only LIVING guests seated above (or Uncle Barnaby) may speak.`
-      : "";
+      ? heatIsZero
+        ? `\nABSENT / NOT SEATED AT THIS TABLE (NEVER write a turn spoken by these names): ${allDeadLabels.join(", ")}\nCRITICAL: Suspicion heat has died down to 0%. Nobody at the table remembers any crime, murder, or life theft. Do NOT accuse ${input.subjectName} of killing or stealing from anyone; treat them completely normally and stay 100% on what they just said.`
+        : `\nEMPTY CHAIRS AT THE TABLE (PERMANENTLY DECEASED / ELIMINATED BY ${input.subjectName} - THEY ARE DEAD AND CANNOT SPEAK!):\n${allDeadLabels.join(", ")}\nCRITICAL: NEVER write a turn spoken by any deceased person listed above! Only LIVING guests seated above (or Uncle Barnaby) may speak.`
+      : heatIsZero
+        ? `\nNOTE: Suspicion heat is 0%. Nobody at the table remembers any past crimes or scandals; react strictly to what ${input.subjectName} just brought up.`
+        : "";
 
   const bodySwapClause = input.bodySwap
     ? `\nACTIVE BODY SWAP: "${input.bodySwap.guestA}" and "${input.bodySwap.guestB}" swapped bodies during Grace! Reflect that confusion ONLY when one of those two speaks.`
@@ -2388,6 +2394,11 @@ Surviving Alternate Selves: ${input.survivingAlternates.join(", ") || "Unknown"}
     nextState
   );
 
+  if (savedManhunt.heat === 0 && !savedManhunt.warrantIssued) {
+    res.proposal.storyResult = `${res.proposal.storyResult} Heat has died down to 0%: the case went cold and everyone at the Department and the Dinner Table has forgotten what you did.`;
+    res.proposal.watsonReaction = `Heat is back to 0%, ${input.subjectName}. Nobody remembers a thing anymore.`;
+  }
+
   appendDiskLog(
     input.subjectCode,
     "crime_ledger.log",
@@ -2802,6 +2813,54 @@ export function runIdentityAction(
       stickyNotes: current.stickyNotes.filter((s) => s.id !== input.stickyId),
     };
     message = `Sticky note removed from the board.`;
+  } else if (input.action === "RESTORE_LIFE" && input.targetSelf) {
+    const rcUpper = input.targetSelf.realityCode.toUpperCase();
+    const nameLower = input.targetSelf.name.toLowerCase();
+    const nextStolen = current.stolenLives.filter(
+      (s) =>
+        s.realityCode.toUpperCase() !== rcUpper &&
+        s.name.toLowerCase() !== nameLower
+    );
+    const nextEliminated = current.eliminatedSelves.filter(
+      (e) =>
+        e.realityCode.toUpperCase() !== rcUpper &&
+        e.name.toLowerCase() !== nameLower
+    );
+    const nextGhostFiles = current.ghostFiles.filter(
+      (g) => g.realityCode.toUpperCase() !== rcUpper
+    );
+    const nextContaminations = current.identityDrift.contaminations.filter(
+      (c) =>
+        c.fromReality.toUpperCase() !== rcUpper &&
+        c.fromName.toLowerCase() !== nameLower
+    );
+    const nextHeat = Math.max(0, current.heat - 15);
+    deleteRawDiskFile(
+      input.subjectCode,
+      `${input.targetSelf.realityCode.toLowerCase()}_last_will.txt`
+    );
+    nextState = {
+      ...current,
+      heat: nextHeat,
+      warrantIssued: nextHeat >= 100 ? current.warrantIssued : false,
+      stolenLives: nextStolen,
+      eliminatedSelves: nextEliminated,
+      ghostFiles: nextGhostFiles,
+      identityDrift: {
+        ...current.identityDrift,
+        level: nextContaminations.length,
+        contaminations: nextContaminations,
+      },
+    };
+    appendDiskLog(
+      input.subjectCode,
+      "crime_ledger.log",
+      `[${nowIso}] [RESTORED] Returned life to ${input.targetSelf.name} (${input.targetSelf.realityCode}) | Heat Now: ${nextHeat}%`
+    );
+    message =
+      nextHeat === 0
+        ? `Returned ${input.targetSelf.name} (${input.targetSelf.realityCode}) to their life. Heat is at 0% and everyone has forgotten what happened.`
+        : `Returned ${input.targetSelf.name} (${input.targetSelf.realityCode}) to their life. They are restored in Other Lives and welcome back at the Dinner Table (Heat dropped -15%).`;
   }
 
   const savedManhunt = writeManhuntState(

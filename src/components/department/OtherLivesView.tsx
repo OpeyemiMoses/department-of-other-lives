@@ -141,6 +141,7 @@ export function OtherLivesView({
 }: OtherLivesViewProps) {
   const { triggerTransition } = useSceneTransition();
   const [crimeBusy, setCrimeBusy] = useState(false);
+  const [restoreBusy, setRestoreBusy] = useState(false);
   const [pilotBusy, setPilotBusy] = useState(false);
   const [pilotNotice, setPilotNotice] = useState<string | null>(null);
   const [crimeBanner, setCrimeBanner] = useState<{
@@ -178,6 +179,38 @@ export function OtherLivesView({
   const selected = selectedIdx !== null ? alternates[selectedIdx] ?? null : null;
   const currentTrust = selected ? trustMap[selected.id] ?? 30 : 30;
   const isSecretCracked = selected ? Boolean(crackedMap[selected.id]) : false;
+
+  const handleRestoreAlternate = async (alt: AlternateLifeItem) => {
+    if (restoreBusy) return;
+    setRestoreBusy(true);
+    setCrimeBanner(null);
+    doolAudio.playKeyUnlock();
+    try {
+      const res = await fetch("/api/world/manhunt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "IDENTITY",
+          action: "RESTORE_LIFE",
+          alternateLifeId: alt.id,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.proposal) {
+        setAlternates((prev) =>
+          prev.map((a) => (a.id === alt.id ? { ...a, status: "ACTIVE" } : a))
+        );
+        setCrimeBanner({
+          headline: `Life Restored: ${alt.name} (${alt.realityCode})`,
+          narrative: data.proposal.message,
+          riftEffect: "Status returned to ACTIVE in Other Lives and the Dinner Table.",
+        });
+        onManhuntUpdated?.(data.proposal.manhunt?.heat ?? 0);
+      }
+    } finally {
+      setRestoreBusy(false);
+    }
+  };
 
   const openAlternate = (alt: AlternateLifeItem, idx: number) => {
     watsonVoice.stop();
@@ -514,11 +547,41 @@ export function OtherLivesView({
                   )}
                 </div>
               )}
-              {selected.status !== "DECEASED" && (
+              {selected.status.toUpperCase() === "DECEASED" && (
+                <div className="pt-3 border-t border-[#b58443]/30 space-y-2">
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-[#e3a88a]">
+                    Reverse Elimination
+                  </div>
+                  <button
+                    type="button"
+                    disabled={restoreBusy}
+                    onClick={() => handleRestoreAlternate(selected)}
+                    className="w-full px-3 py-2.5 rounded-[2px] bg-[#243b28] hover:bg-[#2f4e35] border border-[#84b88d]/70 text-[#eaf7eb] font-serif text-xs font-semibold disabled:opacity-45 cursor-pointer"
+                  >
+                    {restoreBusy
+                      ? "Restoring Timeline..."
+                      : `Give ${selected.name} Back Their Life`}
+                  </button>
+                </div>
+              )}
+
+              {selected.status.toUpperCase() !== "DECEASED" && (
                 <div className="pt-3 border-t border-[#b58443]/30 space-y-2">
                   <div className="font-mono text-[10px] uppercase tracking-wider text-[#d8ad64]">
                     Forbidden Timeline Moves
                   </div>
+                  {selected.status.toUpperCase() === "USURPED" && (
+                    <button
+                      type="button"
+                      disabled={restoreBusy}
+                      onClick={() => handleRestoreAlternate(selected)}
+                      className="w-full px-3 py-2 rounded-[2px] bg-[#243b28] hover:bg-[#2f4e35] border border-[#84b88d]/70 text-[#eaf7eb] font-serif text-xs font-semibold disabled:opacity-45 cursor-pointer"
+                    >
+                      {restoreBusy
+                        ? "Returning Life..."
+                        : `Give ${selected.name} Back Their Stolen Life`}
+                    </button>
+                  )}
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -871,15 +934,25 @@ export function OtherLivesView({
                       This version of you has been permanently eliminated. Their chair at Thanksgiving dinner is empty and Internal Affairs has logged the fracture.
                     </p>
                   </div>
-                  {onOpenAnomalyTab && (
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => onOpenAnomalyTab("rifts")}
-                      className="px-3.5 py-2 rounded-[2px] border border-[#c99752]/60 bg-[#3a1f15] hover:bg-[#4e2a1d] font-serif text-xs font-semibold text-[#f7ebd4] cursor-pointer"
+                      disabled={restoreBusy}
+                      onClick={() => handleRestoreAlternate(selected)}
+                      className="px-3.5 py-2 rounded-[2px] border border-[#84b88d]/70 bg-[#243b28] hover:bg-[#2f4e35] font-serif text-xs font-semibold text-[#eaf7eb] disabled:opacity-45 cursor-pointer"
                     >
-                      Go to Cover-Up Desk
+                      {restoreBusy ? "Restoring..." : "Give Back Their Life"}
                     </button>
-                  )}
+                    {onOpenAnomalyTab && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenAnomalyTab("rifts")}
+                        className="px-3.5 py-2 rounded-[2px] border border-[#c99752]/60 bg-[#3a1f15] hover:bg-[#4e2a1d] font-serif text-xs font-semibold text-[#f7ebd4] cursor-pointer"
+                      >
+                        Go to Cover-Up Desk
+                      </button>
+                    )}
+                  </div>
                 </div>
               ) : (
                 <form
