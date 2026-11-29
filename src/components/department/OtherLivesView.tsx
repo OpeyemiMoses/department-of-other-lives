@@ -371,18 +371,18 @@ export function OtherLivesView({
           <button
             type="button"
             onClick={() => setSelectedIdx(null)}
-            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#2b1a10]/90 border border-[#d6a65d]/70 font-serif text-sm text-[#fce4b4] hover:border-[#ffe29e]"
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[2px] bg-[#2b1a10]/90 border border-[#d6a65d]/70 font-serif text-sm text-[#fce4b4] hover:border-[#ffe29e] cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back to All Five Other Lives
+            Back to All Other Lives
           </button>
 
           {/* Live Breakthrough / Secret Crack Gauge */}
-          <div className="flex items-center gap-3 px-4 py-1.5 rounded-full bg-black/65 border border-[#d6a65d]/65">
+          <div className="flex items-center gap-3 px-3.5 py-1.5 rounded-[2px] bg-black/65 border border-[#d6a65d]/65">
             <span className="font-mono text-[10px] uppercase text-[#f4cf89]">
               PRESSURE / TRUST
             </span>
-            <div className="w-28 h-2.5 rounded-full bg-[#24160e] border border-[#b58443]/60 overflow-hidden">
+            <div className="w-28 h-2.5 rounded-[2px] bg-[#24160e] border border-[#b58443]/60 overflow-hidden">
               <motion.div
                 animate={{ width: `${currentTrust}%` }}
                 className={`h-full ${
@@ -774,12 +774,12 @@ export function OtherLivesView({
                       ? `Waiting for ${selected.name}...`
                       : `Interrogate or talk freely with ${selected.name}...`
                   }
-                  className="flex-1 rounded-full bg-[#1a110b] border-2 border-[#c89652]/65 px-4 py-2.5 text-sm text-[#fff4de] placeholder:text-[#9c8264] focus:outline-none focus:border-[#ffe09e]"
+                  className="flex-1 rounded-[2px] bg-[#1a110b] border border-[#c89652]/65 px-4 py-2.5 text-sm text-[#fff4de] placeholder:text-[#9c8264] focus:outline-none focus:border-[#ffe09e]"
                 />
                 <button
                   type="submit"
                   disabled={sending || !draft.trim()}
-                  className="gold-bevel-btn px-5 py-2.5 rounded-full inline-flex items-center gap-1.5 font-serif text-sm font-bold disabled:opacity-40"
+                  className="gold-bevel-btn px-5 py-2.5 rounded-[2px] inline-flex items-center gap-1.5 font-serif text-sm font-bold disabled:opacity-40"
                 >
                   Send
                   <Send className="h-3.5 w-3.5" />

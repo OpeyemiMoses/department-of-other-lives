@@ -151,7 +151,7 @@ export function OfficeView({
         {/* PLAYABLE MASTER GOAL BANNER: Gives immediate game hook & stakes! */}
         <div className="wood-panel rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="h-9 w-9 rounded-full bg-gradient-to-b from-[#f5cf82] to-[#9b6b28] border border-[#ffe8ad] flex items-center justify-center text-[#23140b] shadow">
+            <span className="h-9 w-9 rounded-[2px] bg-gradient-to-b from-[#f5cf82] to-[#9b6b28] border border-[#ffe8ad] flex items-center justify-center text-[#23140b] shadow">
               <KeyRound className="h-4 w-4" />
             </span>
             <div>
@@ -169,13 +169,13 @@ export function OfficeView({
             {[0, 1, 2, 3, 4].map((i) => (
               <span
                 key={i}
-                className={`h-6 w-6 rounded-full border flex items-center justify-center text-[11px] font-bold transition-all ${
+                className={`h-6 w-6 rounded-[2px] border flex items-center justify-center text-[11px] font-bold transition-all ${
                   i < shardCount || vaultOpen
-                    ? "bg-[#f4c668] border-[#fff0be] text-[#281508] shadow-[0_0_12px_rgba(244,198,104,0.75)]"
+                    ? "bg-[#f4c668] border-[#fff0be] text-[#281508] shadow-[0_0_10px_rgba(244,198,104,0.55)]"
                     : "bg-black/45 border-[#a87b42]/50 text-[#7d5e3a]"
                 }`}
               >
-                {i < shardCount || vaultOpen ? "🔑" : i + 1}
+                {i < shardCount || vaultOpen ? "K" : i + 1}
               </span>
             ))}
             <button

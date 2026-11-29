@@ -157,9 +157,9 @@ export function WatsonCompanion({
       transition={{ duration: 0.24 }}
       className="relative mt-3"
     >
-      {/* Floating Carved Wood "Watson" Nameplate Pill */}
+      {/* Carved Wood "Watson" Nameplate Plaque (Sharp Antique Frame, Zero Pills) */}
       <div className="flex items-center justify-between px-2 -mb-3 relative z-20">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gradient-to-b from-[#4a2e1b] to-[#2c1a0f] border-2 border-[#d4a259] shadow-md">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[2px] bg-gradient-to-b from-[#4a2e1b] to-[#2c1a0f] border border-[#d4a259] shadow-md">
           {isSpeakingAudio ? (
             <span className="inline-flex items-end gap-[2px] h-3">
               {[0, 0.15, 0.28].map((d, i) => (
@@ -181,7 +181,7 @@ export function WatsonCompanion({
           </span>
         </div>
 
-        <div className="flex items-center gap-1 bg-[#2b1a10]/95 border border-[#b58443]/65 rounded-full px-1.5 py-0.5 shadow">
+        <div className="flex items-center gap-1 bg-[#2b1a10]/95 border border-[#b58443]/65 rounded-[2px] px-1.5 py-0.5 shadow">
           {latestWatson && voiceEnabled && (
             <button
               type="button"
@@ -277,12 +277,12 @@ export function WatsonCompanion({
             placeholder={
               sending ? "Watson is thinking..." : "Ask Watson anything..."
             }
-            className="flex-1 rounded-full bg-white/85 border border-[#966838]/60 px-3.5 py-1.5 text-xs text-[#22160d] placeholder:text-[#7c5f43] focus:outline-none focus:border-dool-burgundy"
+            className="flex-1 rounded-[2px] bg-white/85 border border-[#966838]/60 px-3 py-1.5 text-xs text-[#22160d] placeholder:text-[#7c5f43] focus:outline-none focus:border-dool-burgundy"
           />
           <button
             type="submit"
             disabled={sending || !draft.trim()}
-            className="p-2 rounded-full bg-dool-burgundy hover:bg-[#5e1f1e] text-[#fff4de] disabled:opacity-40"
+            className="p-2 rounded-[2px] bg-dool-burgundy hover:bg-[#5e1f1e] text-[#fff4de] disabled:opacity-40"
             aria-label="Send message to Watson"
           >
             <Send className="h-3.5 w-3.5" />
@@ -343,9 +343,8 @@ export function WatsonCompanion({
               />
             </div>
 
-            {/* Live Mood Indicator Badge */}
-            <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 rounded-full bg-black/75 border border-[#e3b56c]/80 px-2.5 py-1 shadow-lg">
-              <span className="h-2 w-2 rounded-full bg-[#ffd685] animate-pulse" />
+            {/* Live Mood Indicator Stamp */}
+            <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 rounded-[2px] bg-black/75 border border-[#e3b56c]/70 px-2.5 py-1 shadow-lg">
               <div className="text-left leading-tight">
                 <div className="font-mono text-[8px] uppercase text-[#e6bc75]">
                   MOOD
@@ -371,9 +370,9 @@ export function WatsonCompanion({
     );
   }
 
-  // === DOCK MODE ON SUB-PAGES - Positioned bottom-left so it NEVER covers right-side chat boxes! ===
+  // === DOCK MODE ON SUB-PAGES - Clean bottom-left circle (no sidebar offset!) ===
   return (
-    <div className="fixed bottom-4 left-4 lg:left-[264px] z-40 flex flex-col items-start gap-2 max-w-[calc(100vw-2rem)]">
+    <div className="fixed bottom-5 left-5 z-40 flex flex-col items-start gap-2 max-w-[calc(100vw-2.5rem)]">
       <AnimatePresence>
         {bubbleOpen && (
           <div className="w-[330px] sm:w-[370px] max-w-full">{speechBubble}</div>

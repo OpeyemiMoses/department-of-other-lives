@@ -465,7 +465,12 @@ function DoolExperienceInner() {
     <>
       <DepartmentShell
         activeSection={activeSection}
+        activeSubTab={anomalySubTab}
         onSelectSection={navigateSection}
+        onOpenDinnerTable={() => {
+          setAnomalySubTab("convergence");
+          navigateSection("anomaly-lab", "Opening the Gathering Room...");
+        }}
         subjectCode={me.subject.subjectCode}
         subjectName={me.subject.displayName}
         unreadCount={notifications.filter((n) => !n.isRead).length}
@@ -491,9 +496,9 @@ function DoolExperienceInner() {
         bleedLevel={bleedLevel}
         reversePruneActive={reversePruneActive}
       >
-      {/* Celebratory Brass Key Shard / Vault Unlock Toast */}
+      {/* Celebratory Brass Key Shard / Vault Unlock Notice (Rectangular Brass Plaque) */}
       {shardToast && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[90] px-5 py-3 rounded-full bg-gradient-to-r from-[#5c2c12] via-[#8c4b1c] to-[#5c2c12] border-2 border-[#ffe59e] text-[#fff8e3] font-mono text-xs sm:text-sm font-bold shadow-[0_14px_38px_rgba(0,0,0,0.85)]">
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[90] px-5 py-2.5 rounded-[2px] bg-gradient-to-r from-[#3a1f10] via-[#5c3216] to-[#3a1f10] border-2 border-[#d8ad64] text-[#fff6e0] font-mono text-xs sm:text-sm font-bold shadow-[0_14px_38px_rgba(0,0,0,0.85)]">
           {shardToast}
         </div>
       )}
