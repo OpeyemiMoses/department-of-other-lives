@@ -208,7 +208,7 @@ Open **http://localhost:3000**.
 |---|---|---|---|
 | **Primary Web App** | Fly.io Sprite (`opeyemi-moses`) | https://dool-web-b64xe.sprites.app | Managed HTTP service (`port 8080`), Next.js `15.5.29` + persistent PGlite Postgres |
 | **AI Agent Runtime** | Fly.io Sprite (`opeyemi-moses`) | https://dool-agent-b64xe.sprites.app | Managed HTTP service (`port 8080`), compiled `dist/server.js` + `/home/sprite/annex-memory` |
-| **Model Connector** | Fly.io Sprites Connectors | `Lo5g0N2i4X-tTjw-0F9Agg` | Provisioned OpenRouter gateway with access policy `name_prefix: "dool-"` |
+| **Model Connector** | Fly.io Sprites Connectors | `openrouter` (`<connection_id>`) | Provisioned OpenRouter gateway with access policy `name_prefix: "dool-"` |
 | **Mirror + Managed DB** | Railway (`department-of-other-lives`) | https://dool-web-production.up.railway.app | Dockerized Next.js + private Railway Managed PostgreSQL 18 |
 
 ---
