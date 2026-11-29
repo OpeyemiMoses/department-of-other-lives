@@ -2,8 +2,9 @@
 
 > *"Every life you could have lived has a file."*
 
-- **Live Web App (Railway):** https://dool-web-production.up.railway.app
+- **Live Web App (Fly.io Sprite):** https://dool-web-b64xe.sprites.app
 - **Live Fly.io Sprite Agent:** https://dool-agent-b64xe.sprites.app/health
+- **Mirror Web App (Railway):** https://dool-web-production.up.railway.app
 - **Public Repository:** https://github.com/OpeyemiMoses/department-of-other-lives
 
 An interactive multiverse mystery and persistent shared-world detective experience built for **Fly.io Hacksgiving**, powered by a live **Fly.io Sprite** AI runtime, a **Fly.io Sprites OpenRouter Connector** (zero raw third-party API keys stored inside the Sprite), **Next.js 15**, **PostgreSQL (Prisma)**, and **Watson** — an expressive animated owl detective with studio neural voice.
