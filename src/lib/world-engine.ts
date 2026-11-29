@@ -43,6 +43,7 @@ export interface CharacterProposal {
   trustDelta?: number;
   secretRevealed?: boolean;
   contradictionCaught?: boolean;
+  retaliateGlitch?: boolean;
 }
 
 export interface ContinuityProposal {

@@ -9,6 +9,8 @@ export type PortraitVariant =
   | "alt-2"
   | "alt-3"
   | "alt-4"
+  | "chimera"
+  | "uncle-u99"
   | "witness-0"
   | "witness-1"
   | "witness-2"
@@ -30,7 +32,17 @@ interface PaletteConfig {
   hair: string;
   coat: string;
   accent: string;
-  prop: "goggles" | "laurel" | "collar" | "hood" | "frost" | "glasses" | "lantern" | "dossier";
+  prop:
+    | "goggles"
+    | "laurel"
+    | "collar"
+    | "hood"
+    | "frost"
+    | "glasses"
+    | "lantern"
+    | "dossier"
+    | "chimera"
+    | "monocle";
   hairStyle: "wavy" | "curly" | "short" | "sleek" | "hooded" | "bun";
 }
 
@@ -106,6 +118,30 @@ const CONFIGS: Record<PortraitVariant, PaletteConfig> = {
     accent: "#7cecff",
     prop: "frost",
     hairStyle: "sleek",
+  },
+  chimera: {
+    bgTop: "#2c0838",
+    bgBottom: "#093040",
+    halo: "#ff66e6",
+    skin: "#d8a4bd",
+    skinShadow: "#6d3b66",
+    hair: "#170b21",
+    coat: "#3b1445",
+    accent: "#59f7ff",
+    prop: "chimera",
+    hairStyle: "curly",
+  },
+  "uncle-u99": {
+    bgTop: "#13291b",
+    bgBottom: "#4a2e14",
+    halo: "#96ff7a",
+    skin: "#e0ab82",
+    skinShadow: "#a66d48",
+    hair: "#d9d4c7",
+    coat: "#425232",
+    accent: "#ffd15c",
+    prop: "monocle",
+    hairStyle: "short",
   },
   "witness-0": {
     bgTop: "#361e26",
@@ -354,6 +390,68 @@ export function IllustratedPortrait({
         {c.prop === "frost" && (
           <g opacity="0.55">
             <path d="M84,126 L156,126 L152,150 Q120,166 88,150 Z" fill="#0d2233" stroke="#7cecff" strokeWidth="1.5" />
+          </g>
+        )}
+
+        {c.prop === "chimera" && (
+          <g>
+            {/* Fractured RGB Split Seam Down the Center of the Chimera's Face */}
+            <path
+              d="M120,38 L116,96 L125,132 L114,174 L123,235 L118,300"
+              fill="none"
+              stroke="#59f7ff"
+              strokeWidth="2.6"
+              opacity="0.9"
+            />
+            <path
+              d="M123,38 L119,96 L128,132 L117,174 L126,235 L121,300"
+              fill="none"
+              stroke="#ff4ce2"
+              strokeWidth="2"
+              opacity="0.85"
+            />
+            {/* Horizontal Reality Glitch Scanlines */}
+            <rect x="0" y="74" width="240" height="3" fill="#59f7ff" opacity="0.28" />
+            <rect x="28" y="138" width="184" height="4" fill="#ff4ce2" opacity="0.32" />
+            <rect x="0" y="218" width="240" height="2.5" fill="#59f7ff" opacity="0.25" />
+            {/* Heterochromia glowing eyes */}
+            <circle cx="103" cy="116" r="4.8" fill="#59f7ff" opacity="0.92" />
+            <circle cx="137" cy="116" r="4.8" fill="#ff4ce2" opacity="0.92" />
+          </g>
+        )}
+
+        {c.prop === "monocle" && (
+          <g>
+            {/* Anomaly U-99 ("Uncle Barnaby") Wild Silver Side Tufts + Brass Monocle + Crooked Bow Tie */}
+            <path d="M68,94 Q54,84 64,74 Q58,64 74,76" fill="#dfd9cb" />
+            <path d="M172,94 Q186,84 176,74 Q182,64 166,76" fill="#dfd9cb" />
+            {/* Magnificent crooked mustache */}
+            <path
+              d="M95,142 Q108,134 120,141 Q132,134 146,143 Q132,151 120,145 Q108,151 95,142 Z"
+              fill="#e3ded2"
+            />
+            {/* Oversized Glowing Brass Monocle + Chain */}
+            <circle
+              cx="138"
+              cy="116"
+              r="16"
+              fill="rgba(150,255,122,0.16)"
+              stroke="#ffd15c"
+              strokeWidth="3.2"
+            />
+            <path
+              d="M154,119 Q168,148 162,196"
+              fill="none"
+              stroke="#ffd15c"
+              strokeWidth="1.8"
+              strokeDasharray="3 2"
+            />
+            {/* Crooked Burgundy Bow Tie */}
+            <g transform="translate(120, 198) rotate(-7)">
+              <polygon points="-24,-10 0,0 -24,10" fill="#a82626" stroke="#f7cf78" strokeWidth="1.2" />
+              <polygon points="24,-10 0,0 24,10" fill="#a82626" stroke="#f7cf78" strokeWidth="1.2" />
+              <circle cx="0" cy="0" r="4.5" fill="#d9973e" />
+            </g>
           </g>
         )}
 

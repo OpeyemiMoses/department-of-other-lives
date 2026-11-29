@@ -20,6 +20,7 @@ export type NavSection =
   | "office"
   | "my-file"
   | "other-lives"
+  | "anomaly-lab"
   | "realities"
   | "investigations"
   | "global-incidents"
@@ -187,6 +188,15 @@ export function OfficeView({
               className="gold-bevel-btn ml-1 px-3.5 py-1.5 rounded font-serif text-xs font-bold"
             >
               {vaultOpen || shardCount >= 5 ? "Open Vault →" : "Interrogate Selves →"}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onNavigate("anomaly-lab", "Entering Unsanctioned Wing (Anomaly U-99)...")
+              }
+              className="px-3 py-1.5 rounded bg-[#4a1852] hover:bg-[#642070] border border-[#e69cff]/80 font-mono text-[11px] font-bold text-[#fbe0ff] shadow-[0_0_14px_rgba(220,115,255,0.4)] cursor-pointer"
+            >
+              🕯️ Convergence &amp; Sprite Disk
             </button>
           </div>
         </div>

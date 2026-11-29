@@ -67,6 +67,7 @@ export const CharacterChatPayloadSchema = z.object({
     .optional()
     .nullable(),
   currentTrust: z.number().int().min(0).max(100).optional(),
+  threatenPrune: z.boolean().optional(),
 });
 
 export const EvidenceActionPayloadSchema = z.object({

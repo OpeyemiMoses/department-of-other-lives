@@ -27,7 +27,7 @@
 ### Project Summary
 - **What it does:** Turns an AI agent into a living fictional institution where **Watson** (your persistent personal owl detective) and five alternate versions of *you* remember your life choices, react to physical evidence you confront them with, and guide you through a shared-world mystery across 20 parallel realities.
 - **Problem it solves:** Most AI agent apps look and feel like sterile chat widgets with stateless prompts and hardcoded API keys. D.O.O.L. demonstrates how an isolated **Fly.io Sprite** + **Fly.io Sprites Connector** can power an authoritative, multi-persona, persistent world engine with zero raw third-party credentials inside the agent sandbox.
-- **Core innovation:** Strict server-side authority (`AI proposes Zod-validated JSON -> World Engine validates ownership & schema -> PostgreSQL commits -> UI renders`) combined with a multi-model non-reasoning LLM cascade, anti-repetition guard, and tactile detective mechanics (key drag-unlock, Present Evidence confrontations, cursor-radar Rift Scanner, UV Blacklight forensics, and 3-dial Brass Vault puzzle).
+- **Core innovation:** Strict server-side authority (`AI proposes Zod-validated JSON -> World Engine validates ownership & schema -> PostgreSQL commits -> UI renders`) combined with a **Haunted Fly.io Sprite Linux Filesystem** (`/home/sprite/annex-memory/`) where characters secretly leave deleted drafts, psych evals, and contraband files — and **catch you red-handed via real `atime` snoop traps** — plus a live multi-agent **Convergence Table** with unprunable **Anomaly U-99 (Uncle Barnaby)**, **144 Hz lo-fi neural voicemails**, **Timeline Splicing (cursed 6th Chimera `R-ERR`)**, and **Fourth-Wall Reality Bleed**.
 - **Why it matters:** Proves that personal agents living on Fly.io Sprites can safely orchestrate rich, persistent, multi-user experiences while enforcing hard private-data isolation (HTTP 403 across accounts) and zero-key connector security.
 
 ### Live Demo & Instant Verification
@@ -52,14 +52,19 @@
    - Click **Proceed to the Department** to see Watson fly in and perch on his red `CLASSIFIED` book. Listen to his calm neural voice (`en-US-AvaMultilingualNeural`), watch his expression update live, and ask him a question in his speech bubble.
 4. **Interrogate & Confront Your Other Lives (`Other Lives` tab):**
    - Open any of your 5 Alternate Selves (`R02`, `R09`, `R12`, `R14`, `R18`). Chat naturally — they respond in first person like real people via your live Fly Sprite OpenRouter Connector.
-   - Click **`⚡ Present Evidence!`** and slam a file (e.g., *Torn Form 000-Z*) on the table to catch them off-guard, crack their hidden secret, and earn a **Brass Key Shard (`🔑`)**.
-5. **Dive Into a Portal & Scan Hidden Rifts (`Realities` tab):**
+   - Click **`⚡ Present Evidence!`** to catch them off-guard, or click **`✂️ Threaten Prune`** to threaten a Fly.io Sprite checkpoint rollback and watch them **retaliate by flipping your browser viewport upside-down**!
+5. **Enter the Unsanctioned Wing (`Anomaly Lab` tab — Built for the Weird Uncle Award):**
+   - **🕯️ Convergence Table:** Seat all 5 versions of yourself + **Anomaly U-99 (Uncle Barnaby Vance — the unprunable relative hiding in `/tmp`)** around one candlelit table and throw a provocation (e.g. *"Fly.io says we're low on RAM — who gets pruned tonight?"*) to watch them argue live with each other!
+   - **🖥️ Sprite Linux Disk (`ls /annex`):** Inspect real files on the Fly.io Sprite's persistent Linux filesystem (`/home/sprite/annex-memory/<subjectCode>/`) with live `hostname`, `PID`, `inode`, and permissions. Open `watson_private_psych_eval.txt` or `alt_r02_deleted_drafts.md` to trigger a real **snoop trap** — then chat with Watson or your alternates to watch them catch you! You can also **plant your own file** onto the Sprite disk for them to read.
+   - **📼 144 Hz Voicemails:** Play eerie midnight voicemails from each Alternate Self and Uncle Barnaby using distinct neural voices routed through a live Web Audio API **vintage telephone bandpass + tape flutter + 144 Hz static DSP chain** with a real-time oscilloscope.
+   - **🧬 Splice & Bleed Lab:** Fuse any **2 Alternate Selves** into a persistent, dual-personality **6th Chimera Self (`Branch R-ERR`)** that argues with itself mid-sentence; stamp mandatory **Form 44-B Sprite RAM Conservation Ballots** onto the Sprite disk; and crank **Fourth-Wall Reality Bleed** (browser tab title hijacking + sidebar gaslighting + ghost typing toasts).
+6. **Dive Into a Portal & Scan Hidden Rifts (`Realities` tab):**
    - Pick any world on the glowing **20-Portal Brass Wheel** (e.g., `R09 — The Perfect Life`) and click the center portal to dive through the swirling archway.
    - Sweep your cursor across the world vista watching the hot/cold **Signal Lock radar** to find and decode all **3 hidden dimensional rifts** for another Brass Key Shard.
-6. **Run a Forensic Case (`Investigations` tab):**
+7. **Run a Forensic Case (`Investigations` tab):**
    - Open **CASE-001: The Man Who Didn't Die**. Click **UV Forensic Lab** on an exhibit and toggle the **🔦 UV Blacklight** to uncover glowing invisible ink with your cursor.
    - Pin two exhibits with red string, solve the **Crack the Contradiction** deduction puzzle, cross-examine a witness, and seal your ruling to see the **Multiverse Gazette** outcome.
-7. **Unlock the Brass Vault & R20 Finale (`Classified Archives` tab):**
+8. **Unlock the Brass Vault & R20 Finale (`Classified Archives` tab):**
    - Either collect **5 Brass Key Shards** *or* dial the hidden 3-Reality Anomaly Cipher directly on the Brass Vault Door: **`R08` • `R12` • `R19`** → click **Test Lock / Engage Cipher**.
    - Open **Unexplained Records** to inspect your personalized pre-dated **Form 000-Z** under UV blacklight, then click **Step Into R20 Finale →** to choose one of 3 permanent multiverse endings.
 

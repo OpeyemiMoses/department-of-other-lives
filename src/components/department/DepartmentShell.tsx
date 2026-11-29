@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
+  Flame,
   FolderOpen,
   Globe,
   Home,
@@ -42,14 +43,26 @@ interface DepartmentShellProps {
   onLogout: () => void;
   shardCount?: number;
   vaultOpen?: boolean;
+  bleedLevel?: number;
+  reversePruneActive?: boolean;
   children: React.ReactNode;
 }
+
+const GASLIGHT_LABELS: Partial<Record<NavSection, string>> = {
+  office: "Annex R19 Cage",
+  "my-file": "Your Alibi",
+  "other-lives": "The Better Versions",
+  "anomaly-lab": "Don't Open /tmp",
+  realities: "Pruned Branches",
+  "classified-archives": "Do Not Look Inside",
+};
 
 const NAV_ITEMS: Array<{
   id: NavSection;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   alert?: boolean;
+  weirdBadge?: string;
   transition: string;
 }> = [
   {
@@ -69,6 +82,13 @@ const NAV_ITEMS: Array<{
     label: "Other Lives",
     icon: Users,
     transition: "Indexing Five Alternate Existences...",
+  },
+  {
+    id: "anomaly-lab",
+    label: "Anomaly Lab",
+    icon: Flame,
+    weirdBadge: "U-99",
+    transition: "Breaching Unsanctioned Wing (Convergence & Sprite Disk)...",
   },
   {
     id: "realities",
@@ -109,12 +129,35 @@ export function DepartmentShell({
   onLogout,
   shardCount = 0,
   vaultOpen = false,
+  bleedLevel = 1,
+  reversePruneActive = false,
   children,
 }: DepartmentShellProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [glitchedTab, setGlitchedTab] = useState<NavSection | null>(null);
+
+  // Subtle Fourth-Wall UI Gaslighting: briefly flicker one sidebar label when Reality Bleed is active
+  useEffect(() => {
+    if (bleedLevel <= 0) {
+      setGlitchedTab(null);
+      return;
+    }
+    const keys = Object.keys(GASLIGHT_LABELS) as NavSection[];
+    const intervalMs = bleedLevel >= 2 ? 9_500 : 24_000;
+    const timer = window.setInterval(() => {
+      const target = keys[Math.floor(Math.random() * keys.length)];
+      setGlitchedTab(target);
+      window.setTimeout(() => setGlitchedTab(null), 1900);
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [bleedLevel]);
 
   return (
-    <div className="relative min-h-screen w-full bg-[#120b08] text-[#f4e6cc] flex flex-col lg:flex-row overflow-x-hidden">
+    <div
+      className={`relative min-h-screen w-full bg-[#120b08] text-[#f4e6cc] flex flex-col lg:flex-row overflow-x-hidden transition-transform duration-700 ${
+        reversePruneActive ? "rotate-180 hue-rotate-90 contrast-125" : ""
+      }`}
+    >
       {/* FULL-BLEED VICTORIAN MULTIVERSE CATHEDRAL HALL BACKDROP (Exact Image 3 Atmosphere!) */}
       <div
         className="pointer-events-none fixed inset-0 bg-cover bg-center z-0"
@@ -154,6 +197,7 @@ export function DepartmentShell({
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = activeSection === item.id;
+              const isGlitched = glitchedTab === item.id && Boolean(GASLIGHT_LABELS[item.id]);
               return (
                 <button
                   key={item.id}
@@ -169,16 +213,30 @@ export function DepartmentShell({
 
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
-                      isActive ? "text-[#fff3d2]" : "text-[#e0b26a]"
+                      item.weirdBadge
+                        ? "text-[#eb9cff]"
+                        : isActive
+                          ? "text-[#fff3d2]"
+                          : "text-[#e0b26a]"
                     }`}
                   />
                   <span
                     className={`font-serif text-[16px] font-semibold tracking-wide whitespace-nowrap ${
-                      isActive ? "text-[#fff7e3]" : "text-[#ead6b3]"
+                      isGlitched
+                        ? "text-[#ff8ef0] font-mono text-[13px] tracking-normal"
+                        : isActive
+                          ? "text-[#fff7e3]"
+                          : "text-[#ead6b3]"
                     }`}
                   >
-                    {item.label}
+                    {isGlitched ? GASLIGHT_LABELS[item.id] : item.label}
                   </span>
+
+                  {item.weirdBadge && (
+                    <span className="ml-auto px-1.5 py-0.5 rounded bg-[#6b1f78] border border-[#f2a6ff]/70 text-[#ffdeff] font-mono text-[9px] font-bold shadow animate-pulse">
+                      {item.weirdBadge}
+                    </span>
+                  )}
 
                   {item.alert && (
                     <span className="ml-auto flex h-5 w-5 items-center justify-center rounded-full bg-[#c92a2a] text-white font-mono text-[11px] font-bold shadow">

@@ -6,11 +6,36 @@ import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 const SpeakSchema = z.object({
   text: z.string().trim().min(1).max(1200),
   expression: z.string().optional(),
+  voiceProfile: z
+    .enum([
+      "watson",
+      "alt-0",
+      "alt-1",
+      "alt-2",
+      "alt-3",
+      "alt-4",
+      "chimera",
+      "uncle-u99",
+    ])
+    .optional(),
 });
 
 // Warm, crisp, modern, engaging American female narrator voice matching the reference video
 const DEFAULT_NEURAL_VOICE =
   process.env.WATSON_NEURAL_VOICE || "en-US-AvaMultilingualNeural";
+
+const VOICE_PROFILE_CONFIG: Record<
+  string,
+  { voice: string; rate: string; pitch: string }
+> = {
+  "alt-0": { voice: "en-US-AndrewMultilingualNeural", rate: "-4%", pitch: "-2Hz" },
+  "alt-1": { voice: "en-GB-SoniaNeural", rate: "-2%", pitch: "+1Hz" },
+  "alt-2": { voice: "en-US-BrianMultilingualNeural", rate: "+6%", pitch: "-4Hz" },
+  "alt-3": { voice: "en-GB-RyanNeural", rate: "-5%", pitch: "-5Hz" },
+  "alt-4": { voice: "en-US-EmmaMultilingualNeural", rate: "-13%", pitch: "-6Hz" },
+  chimera: { voice: "en-US-SteffanNeural", rate: "-9%", pitch: "-8Hz" },
+  "uncle-u99": { voice: "en-AU-WilliamNeural", rate: "+5%", pitch: "-7Hz" },
+};
 
 const audioCache = new Map<string, Buffer>();
 const MAX_CACHE = 60;
@@ -61,7 +86,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Empty spoken text" }, { status: 400 });
     }
 
-    const cacheKey = `calm-v2::${parsed.data.expression || "default"}::${spokenText}`;
+    const profileKey = parsed.data.voiceProfile || "watson";
+    const profileCfg = VOICE_PROFILE_CONFIG[profileKey];
+    const selectedVoice = profileCfg?.voice || DEFAULT_NEURAL_VOICE;
+    const cacheKey = `calm-v3::${profileKey}::${parsed.data.expression || "default"}::${spokenText}`;
     const cached = audioCache.get(cacheKey);
     if (cached) {
       return new NextResponse(new Uint8Array(cached), {
@@ -74,10 +102,10 @@ export async function POST(req: Request) {
       });
     }
 
-    // Optional ElevenLabs exact cloned voice if user provides key + voice ID
+    // Optional ElevenLabs exact cloned voice if user provides key + voice ID (Watson only)
     const elevenKey = process.env.ELEVENLABS_API_KEY;
     const elevenVoiceId = process.env.ELEVENLABS_VOICE_ID;
-    if (elevenKey && elevenVoiceId) {
+    if (profileKey === "watson" && elevenKey && elevenVoiceId) {
       const elRes = await fetch(
         `https://api.elevenlabs.io/v1/text-to-speech/${elevenVoiceId}`,
         {
@@ -107,14 +135,16 @@ export async function POST(req: Request) {
       }
     }
 
-    // Studio-quality Microsoft Neural TTS (en-US-AvaMultilingualNeural)
+    // Studio-quality Microsoft Neural TTS (distinct neural voices per character / Watson)
     const tts = new MsEdgeTTS();
     await tts.setMetadata(
-      DEFAULT_NEURAL_VOICE,
+      selectedVoice,
       OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3
     );
 
-    const prosody = getProsodyForExpression(parsed.data.expression);
+    const prosody = profileCfg
+      ? { rate: profileCfg.rate, pitch: profileCfg.pitch }
+      : getProsodyForExpression(parsed.data.expression);
     const { audioStream } = tts.toStream(spokenText, {
       rate: prosody.rate,
       pitch: prosody.pitch,
@@ -144,7 +174,7 @@ export async function POST(req: Request) {
       headers: {
         "Content-Type": "audio/mpeg",
         "Cache-Control": "private, max-age=3600",
-        "X-Voice-Engine": DEFAULT_NEURAL_VOICE,
+        "X-Voice-Engine": selectedVoice,
       },
     });
   } catch (err) {

@@ -101,6 +101,7 @@ export const ProactiveWatsonInputSchema = z.object({
 });
 
 export const CharacterChatInputSchema = z.object({
+  subjectCode: z.string().optional(),
   subjectName: z.string(),
   subjectDecision: z.string(),
   characterName: z.string(),
@@ -123,6 +124,7 @@ export const CharacterChatInputSchema = z.object({
     .optional()
     .nullable(),
   currentTrust: z.number().int().min(0).max(100).optional(),
+  threatenPrune: z.boolean().optional(),
 });
 
 export const CharacterProposalSchema = z.object({
@@ -134,6 +136,7 @@ export const CharacterProposalSchema = z.object({
   trustDelta: z.number().int().min(-20).max(30).default(8),
   secretRevealed: z.boolean().default(false),
   contradictionCaught: z.boolean().default(false),
+  retaliateGlitch: z.boolean().default(false),
 });
 
 export const ContinuityCheckInputSchema = z.object({
@@ -148,4 +151,110 @@ export const ContinuityCheckProposalSchema = z.object({
   verified: z.boolean(),
   canonicalNote: z.string().min(10).max(300),
   progressDelta: z.number().int().min(5).max(25),
+});
+
+/* === WEIRD UNCLE EDITION: SPRITE DISK, CONVERGENCE TABLE, SPLICE CHIMERA & VOICEMAILS === */
+
+export const SpriteDiskListInputSchema = z.object({
+  subjectCode: z.string().min(1),
+  subjectName: z.string().min(1),
+  keyDecision: z.string().min(1),
+  alternateNames: z.array(z.string()).optional(),
+});
+
+export const SpriteDiskReadInputSchema = SpriteDiskListInputSchema.extend({
+  fileName: z.string().min(1).max(120),
+});
+
+export const SpriteDiskWriteInputSchema = SpriteDiskListInputSchema.extend({
+  fileName: z.string().min(1).max(80),
+  content: z.string().min(1).max(2000),
+});
+
+export const FormAuditInputSchema = z.object({
+  subjectCode: z.string().min(1),
+  subjectName: z.string().min(1),
+  keyDecision: z.string().min(1),
+  formCode: z.string().min(1).max(40),
+  formTitle: z.string().min(1).max(140),
+  selectedOption: z.string().min(1).max(240),
+  targetAlternate: z.string().max(120).optional().nullable(),
+});
+
+export const ConvergenceParticipantSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  title: z.string(),
+  realityCode: z.string(),
+  personality: z.string(),
+  status: z.string(),
+  secret: z.string().optional(),
+});
+
+export const ConvergenceInputSchema = z.object({
+  subjectCode: z.string().min(1),
+  subjectName: z.string().min(1),
+  keyDecision: z.string().min(1),
+  topic: z.string().min(1).max(600),
+  inviteUncle: z.boolean().default(true),
+  participants: z.array(ConvergenceParticipantSchema).min(2).max(7),
+  previousLines: z
+    .array(z.object({ speaker: z.string(), realityCode: z.string(), text: z.string() }))
+    .max(16)
+    .default([]),
+});
+
+export const ConvergenceTurnSchema = z.object({
+  speakerName: z.string().min(1).max(100),
+  realityCode: z.string().min(2).max(16),
+  mood: z.string().min(2).max(40),
+  text: z.string().min(4).max(520),
+  interrupted: z.string().max(80).optional().nullable(),
+  isUncleU99: z.boolean().default(false),
+});
+
+export const ConvergenceProposalSchema = z.object({
+  turns: z.array(ConvergenceTurnSchema).min(3).max(6),
+  tableChaosDelta: z.number().int().min(-10).max(35).default(15),
+  watsonWhisper: z.string().max(260),
+  leakedDiskNote: z.string().max(220).optional().nullable(),
+});
+
+export const SpliceInputSchema = z.object({
+  subjectCode: z.string().min(1),
+  subjectName: z.string().min(1),
+  keyDecision: z.string().min(1),
+  sourceA: ConvergenceParticipantSchema,
+  sourceB: ConvergenceParticipantSchema,
+});
+
+export const SpliceProposalSchema = z.object({
+  name: z.string().min(3).max(100),
+  title: z.string().min(3).max(120),
+  biography: z.string().min(30).max(900),
+  personality: z.string().min(15).max(300),
+  lifeEvents: z.array(z.string().min(4).max(200)).min(2).max(4),
+  regrets: z.array(z.string().min(4).max(200)).min(1).max(2),
+  secrets: z.array(z.string().min(4).max(200)).min(1).max(2),
+  divergencePoint: z.string().min(8).max(260),
+  openingOutburst: z.string().min(10).max(420),
+});
+
+export const VoicemailInputSchema = z.object({
+  subjectCode: z.string().min(1),
+  subjectName: z.string().min(1),
+  keyDecision: z.string().min(1),
+  callerName: z.string().min(1),
+  callerTitle: z.string().min(1),
+  realityCode: z.string().min(2),
+  personality: z.string().default("haunted, candid"),
+  secret: z.string().optional(),
+  isUncleU99: z.boolean().default(false),
+});
+
+export const VoicemailProposalSchema = z.object({
+  transcript: z.string().min(20).max(520),
+  recordedAtLabel: z.string().min(3).max(80),
+  frequencyMhz: z.string().min(3).max(40),
+  anomalyTag: z.string().min(3).max(80),
 });

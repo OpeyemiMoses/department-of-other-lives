@@ -20,6 +20,11 @@ import { InvestigationsView } from "@/components/department/InvestigationsView";
 import { GlobalIncidentsView } from "@/components/department/GlobalIncidentsView";
 import { ClassifiedArchivesView } from "@/components/department/ClassifiedArchivesView";
 import {
+  AnomalyLabView,
+  AnomalySubTab,
+} from "@/components/department/AnomalyLabView";
+import { RealityBleedEngine } from "@/components/weird/RealityBleedEngine";
+import {
   WatsonCompanion,
   WatsonMessageItem,
 } from "@/components/watson/WatsonCompanion";
@@ -81,6 +86,22 @@ function DoolExperienceInner() {
   const [shardIds, setShardIds] = useState<string[]>([]);
   const [vaultOpen, setVaultOpen] = useState(false);
   const [shardToast, setShardToast] = useState<string | null>(null);
+
+  // Weird Uncle Edition: Fourth-Wall Reality Bleed, Anomaly Lab sub-tab, Form 44-B & Reverse-Prune Retaliation
+  const [bleedLevel, setBleedLevel] = useState<number>(1);
+  const [anomalySubTab, setAnomalySubTab] = useState<AnomalySubTab>("convergence");
+  const [forcedFormIdx, setForcedFormIdx] = useState<number | null>(null);
+  const [reversePruneActive, setReversePruneActive] = useState(false);
+  const [reversePruneCaller, setReversePruneCaller] = useState<string>("");
+
+  const triggerReversePrune = useCallback((callerName: string) => {
+    doolAudio.playPortalTransit();
+    setReversePruneCaller(callerName);
+    setReversePruneActive(true);
+    window.setTimeout(() => {
+      setReversePruneActive(false);
+    }, 4500);
+  }, []);
 
   useEffect(() => {
     try {
@@ -387,20 +408,23 @@ function DoolExperienceInner() {
   if (!me?.subject) return null;
 
   return (
-    <DepartmentShell
-      activeSection={activeSection}
-      onSelectSection={navigateSection}
-      subjectCode={me.subject.subjectCode}
-      subjectName={me.subject.displayName}
-      unreadCount={notifications.filter((n) => !n.isRead).length}
-      clock={me.clock}
-      sprite={me.sprite}
-      muted={muted}
-      onToggleMute={handleToggleMute}
-      onLogout={handleLogout}
-      shardCount={shardIds.length}
-      vaultOpen={vaultOpen}
-    >
+    <>
+      <DepartmentShell
+        activeSection={activeSection}
+        onSelectSection={navigateSection}
+        subjectCode={me.subject.subjectCode}
+        subjectName={me.subject.displayName}
+        unreadCount={notifications.filter((n) => !n.isRead).length}
+        clock={me.clock}
+        sprite={me.sprite}
+        muted={muted}
+        onToggleMute={handleToggleMute}
+        onLogout={handleLogout}
+        shardCount={shardIds.length}
+        vaultOpen={vaultOpen}
+        bleedLevel={bleedLevel}
+        reversePruneActive={reversePruneActive}
+      >
       {/* Celebratory Brass Key Shard / Vault Unlock Toast */}
       {shardToast && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[90] px-5 py-3 rounded-full bg-gradient-to-r from-[#5c2c12] via-[#8c4b1c] to-[#5c2c12] border-2 border-[#ffe59e] text-[#fff8e3] font-mono text-xs sm:text-sm font-bold shadow-[0_14px_38px_rgba(0,0,0,0.85)]">
@@ -447,6 +471,27 @@ function DoolExperienceInner() {
           onWatsonProactive={triggerProactiveWatson}
           onMinimizeWatson={() => setBubbleOpen(false)}
           onAwardShard={awardShard}
+          onTriggerReversePrune={triggerReversePrune}
+          onOpenAnomalyTab={(tab) => {
+            setAnomalySubTab(tab);
+            navigateSection("anomaly-lab", "Entering Unsanctioned Wing...");
+          }}
+        />
+      )}
+
+      {activeSection === "anomaly-lab" && (
+        <AnomalyLabView
+          subjectName={me.subject.displayName}
+          subjectCode={me.subject.subjectCode}
+          initialSubTab={anomalySubTab}
+          bleedLevel={bleedLevel}
+          onChangeBleedLevel={setBleedLevel}
+          onTriggerFormAudit={(idx) => setForcedFormIdx(idx)}
+          onTriggerReversePrune={triggerReversePrune}
+          onAwardShard={awardShard}
+          onJumpToOtherLives={() =>
+            navigateSection("other-lives", "Opening Alternate Lives Gallery...")
+          }
         />
       )}
 
@@ -503,7 +548,29 @@ function DoolExperienceInner() {
           onSendMessage={sendWatsonMessage}
         />
       )}
-    </DepartmentShell>
+      </DepartmentShell>
+
+      {/* Fourth-Wall Reality Bleed, Tab Hijacking, Ghost Typing Toasts & Mandatory Form 44-B */}
+      <RealityBleedEngine
+        subjectName={me.subject.displayName}
+        bleedLevel={bleedLevel}
+        forcedFormIdx={forcedFormIdx}
+        onClearForcedForm={() => setForcedFormIdx(null)}
+        reversePruneActive={reversePruneActive}
+        reversePruneCaller={reversePruneCaller}
+        onFormSealed={({ formCode, receiptStamp }) => {
+          setShardToast(
+            `📜 ${formCode} SEALED (${receiptStamp}) — CARBON COPY SENT TO ALL ALTERNATE SELVES!`
+          );
+          window.setTimeout(() => setShardToast(null), 5000);
+          awardShard(`audit-${formCode}`, `Sealed ${formCode} onto the Fly.io Sprite disk`);
+        }}
+        onJumpToSpriteDisk={() => {
+          setAnomalySubTab("disk");
+          navigateSection("anomaly-lab", "Inspecting Fly.io Sprite Filesystem...");
+        }}
+      />
+    </>
   );
 }
 

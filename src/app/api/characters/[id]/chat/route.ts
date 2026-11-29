@@ -147,6 +147,7 @@ export async function POST(
     const { proposal, meta } = await callSpriteAgent<CharacterProposal>(
       "/v1/character/respond",
       {
+        subjectCode: auth.subject.subjectCode,
         subjectName: auth.subject.displayName,
         subjectDecision: auth.subject.keyDecision,
         characterName: character.name,
@@ -162,6 +163,7 @@ export async function POST(
         userMessage: parsed.data.message,
         presentedEvidence: parsed.data.presentedEvidence ?? null,
         currentTrust: parsed.data.currentTrust ?? 30,
+        threatenPrune: Boolean(parsed.data.threatenPrune),
       }
     );
 

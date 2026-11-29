@@ -1,17 +1,34 @@
 import http from "node:http";
 import { getConnectorStatus } from "./connector.js";
 import {
+  getSpriteHostTelemetry,
+  listSubjectDiskFiles,
+  readSubjectDiskFile,
+  recordFormAuditOnDisk,
+  writeSubjectDiskFile,
+} from "./disk-memory.js";
+import {
   runCharacterRespond,
   runContinuityCheck,
+  runConvergenceRound,
   runRegistrar,
+  runSpliceChimera,
+  runVoicemailScript,
   runWatsonProactive,
   runWatsonRespond,
 } from "./orchestrator.js";
 import {
   CharacterChatInputSchema,
   ContinuityCheckInputSchema,
+  ConvergenceInputSchema,
+  FormAuditInputSchema,
   ProactiveWatsonInputSchema,
   RegistrarInputSchema,
+  SpliceInputSchema,
+  SpriteDiskListInputSchema,
+  SpriteDiskReadInputSchema,
+  SpriteDiskWriteInputSchema,
+  VoicemailInputSchema,
   WatsonInputSchema,
 } from "./schemas.js";
 
@@ -71,7 +88,12 @@ const server = http.createServer(async (req, res) => {
         "CHARACTER_ENGINE",
         "REGISTRAR",
         "CONTINUITY_CHECKER",
+        "HAUNTED_SPRITE_DISK",
+        "CONVERGENCE_TABLE",
+        "TIMELINE_SPLICER",
+        "VOICEMAIL_INTERCEPT",
       ],
+      hostTelemetry: getSpriteHostTelemetry(),
       timestamp: new Date().toISOString(),
     });
   }
@@ -116,6 +138,84 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/v1/continuity/validate-contribution") {
       const parsed = ContinuityCheckInputSchema.parse(body);
       const result = await runContinuityCheck(parsed);
+      return sendJson(res, 200, { ok: true, ...result });
+    }
+
+    if (url.pathname === "/v1/disk/list") {
+      const parsed = SpriteDiskListInputSchema.parse(body);
+      const listing = listSubjectDiskFiles(parsed);
+      return sendJson(res, 200, {
+        ok: true,
+        proposal: listing,
+        meta: {
+          module: "HAUNTED_SPRITE_DISK",
+          usedConnector: false,
+          provider: "fly-sprite-linux-fs",
+          model: listing.telemetry.hostname,
+        },
+      });
+    }
+
+    if (url.pathname === "/v1/disk/read") {
+      const parsed = SpriteDiskReadInputSchema.parse(body);
+      const result = readSubjectDiskFile(parsed);
+      return sendJson(res, 200, {
+        ok: true,
+        proposal: result,
+        meta: {
+          module: "HAUNTED_SPRITE_DISK",
+          usedConnector: false,
+          provider: "fly-sprite-linux-fs",
+          model: "cat-audit-trap",
+        },
+      });
+    }
+
+    if (url.pathname === "/v1/disk/write") {
+      const parsed = SpriteDiskWriteInputSchema.parse(body);
+      const result = writeSubjectDiskFile(parsed);
+      return sendJson(res, 200, {
+        ok: true,
+        proposal: result,
+        meta: {
+          module: "HAUNTED_SPRITE_DISK",
+          usedConnector: false,
+          provider: "fly-sprite-linux-fs",
+          model: "prime-disk-write",
+        },
+      });
+    }
+
+    if (url.pathname === "/v1/disk/form-audit") {
+      const parsed = FormAuditInputSchema.parse(body);
+      const result = recordFormAuditOnDisk(parsed);
+      return sendJson(res, 200, {
+        ok: true,
+        proposal: result,
+        meta: {
+          module: "COMPLIANCE_AUDIT",
+          usedConnector: false,
+          provider: "fly-sprite-linux-fs",
+          model: "form-44b-seal",
+        },
+      });
+    }
+
+    if (url.pathname === "/v1/convergence/round") {
+      const parsed = ConvergenceInputSchema.parse(body);
+      const result = await runConvergenceRound(parsed);
+      return sendJson(res, 200, { ok: true, ...result });
+    }
+
+    if (url.pathname === "/v1/splice/create") {
+      const parsed = SpliceInputSchema.parse(body);
+      const result = await runSpliceChimera(parsed);
+      return sendJson(res, 200, { ok: true, ...result });
+    }
+
+    if (url.pathname === "/v1/voicemail/generate") {
+      const parsed = VoicemailInputSchema.parse(body);
+      const result = await runVoicemailScript(parsed);
       return sendJson(res, 200, { ok: true, ...result });
     }
 
