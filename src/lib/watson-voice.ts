@@ -11,7 +11,7 @@ class WatsonVoiceController {
   private activeAudio: HTMLAudioElement | null = null;
   private activeObjectUrl: string | null = null;
   private lastSpokenId: string | null = null;
-  private enabled = true;
+  private enabled = false;
   private speaking = false;
   private listeners = new Set<(state: { speaking: boolean; enabled: boolean }) => void>();
 
@@ -97,7 +97,12 @@ class WatsonVoiceController {
   }
 
   public async speak(text: string, expression?: string | null) {
-    const clean = text.replace(/\*[^*]+\*/g, "").replace(/\s+/g, " ").trim();
+    if (!this.enabled) return;
+    const clean = text
+      .replace(/\*[^*]+\*/g, "")
+      .replace(/\s*[\u2014\u2013]\s*/g, ", ")
+      .replace(/\s+/g, " ")
+      .trim();
     if (!clean) return;
 
     // Immediately stop any active or pending speech before starting the new one

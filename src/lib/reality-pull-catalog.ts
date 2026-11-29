@@ -11,7 +11,7 @@ export interface RealityPullArchetype {
 }
 
 /**
- * Every canonical reality (R02–R20) maps to a deeply weird, distinct alternate version
+ * Every canonical reality (R02 - R20) maps to a deeply weird, distinct alternate version
  * of the player that can be pulled out and seated at the Thanksgiving table.
  */
 export const REALITY_PULL_CATALOG: RealityPullArchetype[] = [
@@ -118,7 +118,7 @@ export const REALITY_PULL_CATALOG: RealityPullArchetype[] = [
   {
     realityCode: "R03",
     shortLabel: "The Uninvited You",
-    blurb: "Nobody remembers inviting them — yet they have been sitting quietly at your table since Tuesday.",
+    blurb: "Nobody remembers inviting them, yet they have been sitting quietly at your table since Tuesday.",
     archetypeHint:
       "An eerie, soft-spoken version of the subject from the Forgotten reality whom nobody remembers inviting, yet they know every lie told in the room and politely remind everyone which memories they erased.",
     species: "human",

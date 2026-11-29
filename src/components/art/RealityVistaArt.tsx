@@ -48,7 +48,7 @@ export function RealityVistaArt({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/art/reality-perfect.jpg"
-          alt="R09 — The Perfect Life"
+          alt="R09: The Perfect Life"
           className="h-full w-full object-cover"
         />
         {children}

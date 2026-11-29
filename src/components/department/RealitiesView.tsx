@@ -134,7 +134,7 @@ function getHotspotsForReality(r: RealityItem): RiftHotspot[] {
       x: 34 + ((num * 23) % 38),
       y: 62 + ((num * 7) % 20),
       label: `Fractured Brass Key Signature`,
-      finding: `A glowing brass keyhole harmonic pulses at the boundary of ${r.name} — matching the 5 locks on the Annex R19 Vault Door!`,
+      finding: `A glowing brass keyhole harmonic pulses at the boundary of ${r.name} - matching the 5 locks on the Annex R19 Vault Door!`,
       freq: `${192 + num * 2}.8 Hz`,
     },
   ];
@@ -172,7 +172,7 @@ export function RealitiesView({
       doolAudio.playPageTurn();
       onWatsonProactive({
         eventType: "ENTER_REALITY",
-        eventDetail: `Attempted to open sealed portal ${r.code} (${r.name}) — ${r.restrictionReason || "unlock the Brass Vault in Classified Archives first!"}`,
+        eventDetail: `Attempted to open sealed portal ${r.code} (${r.name}), ${r.restrictionReason || "unlock the Brass Vault in Classified Archives first!"}`,
         realityCode: r.code,
       });
       return;
@@ -182,7 +182,7 @@ export function RealitiesView({
       {
         kind: "portal-travel",
         code: r.code,
-        title: `Entering ${r.code} — ${r.name}`,
+        title: `Entering ${r.code}: ${r.name}`,
         subtitle: "Stepping through the Dimensional Archway...",
         accent: r.paletteAccent,
       },
@@ -205,7 +205,7 @@ export function RealitiesView({
           );
           onWatsonProactive({
             eventType: "ENTER_REALITY",
-            eventDetail: `Stepped into ${r.code} (${r.name}) — 3 hidden dimensional rifts detected on the scanner!`,
+            eventDetail: `Stepped into ${r.code} (${r.name}), 3 hidden dimensional rifts detected on the scanner!`,
             realityCode: r.code,
           });
         }
@@ -288,7 +288,7 @@ export function RealitiesView({
     );
   }
 
-  /* === INSIDE REALITY — INTERACTIVE RIFT SCANNER + TABBED ARCHIVAL DOSSIER === */
+  /* === INSIDE REALITY - INTERACTIVE RIFT SCANNER + TABBED ARCHIVAL DOSSIER === */
   if (insideReality) {
     const hotspots = getHotspotsForReality(insideReality);
     const decodedIds = foundRifts[insideReality.code] || [];
@@ -410,7 +410,7 @@ export function RealitiesView({
                     <div className="space-y-2">
                       {anomalies.length === 0 ? (
                         <p className="text-xs italic text-[#5e4128]">
-                          No pre-logged anomalies — sweep the Rift Scanner on the right to uncover 3 live anomalies!
+                          No pre-logged anomalies, sweep the Rift Scanner on the right to uncover 3 live anomalies!
                         </p>
                       ) : (
                         anomalies.map((a, idx) => (
@@ -431,7 +431,7 @@ export function RealitiesView({
                     <div className="space-y-2">
                       {connections.length === 0 ? (
                         <p className="text-xs italic text-[#5e4128]">
-                          No direct wormhole links registered — return to the Brass Portal Wheel.
+                          No direct wormhole links registered, return to the Brass Portal Wheel.
                         </p>
                       ) : (
                         connections.map((conn, idx) => {
@@ -445,7 +445,7 @@ export function RealitiesView({
                             >
                               <div>
                                 <div className="font-mono text-xs font-bold text-dool-burgundy">
-                                  {conn.code} — {conn.name}
+                                  {conn.code}: {conn.name}
                                 </div>
                                 <div className="text-[10px] text-[#5e4128]">
                                   {conn.connectionType || conn.linkType || "Meridian"} •{" "}
@@ -492,7 +492,7 @@ export function RealitiesView({
             <div className="px-4 py-2.5 bg-black/55 border-b border-[#b58443]/40 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-mono text-xs text-[#fce4b4]">
                 <Compass className="h-4 w-4 text-[#7fe8ff]" />
-                <span>AETHERIC RIFT SCANNER — MOVE CURSOR TO DETECT ANOMALIES</span>
+                <span>AETHERIC RIFT SCANNER: MOVE CURSOR TO DETECT ANOMALIES</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="font-mono text-[10px] text-[#e6c387]">SIGNAL LOCK:</span>
@@ -592,7 +592,7 @@ export function RealitiesView({
                     <KeyRound className="h-5 w-5 text-[#ffd980]" />
                     <div className="text-xs text-[#fff4de]">
                       <strong className="font-serif text-sm block text-[#ffe59e]">
-                        {insideReality.code} Fully Decoded — Brass Key Shard Secured!
+                        {insideReality.code} Fully Decoded, Brass Key Shard Secured!
                       </strong>
                       Jump to another connected reality or take your findings to the Brass Vault.
                     </div>
@@ -644,7 +644,7 @@ export function RealitiesView({
                       ? "border-emerald-400 z-20"
                       : "border-[#c89347]/85 hover:border-[#ffe29e] z-20"
                 }`}
-                title={`${r.code} — ${r.name}`}
+                title={`${r.code}: ${r.name}`}
               >
                 <RealityVistaArt realityCode={r.code} className="h-full w-full" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent flex items-end justify-center pb-1">
@@ -691,7 +691,7 @@ export function RealitiesView({
         </p>
       </div>
 
-      {/* RIGHT: REALITIES — 20 DIMENSIONAL WORLDS PARCHMENT INDEX */}
+      {/* RIGHT: REALITIES, 20 DIMENSIONAL WORLDS PARCHMENT INDEX */}
       <div className="wood-panel rounded-xl p-4 flex flex-col max-h-[580px]">
         <div className="text-center border-b border-[#c89652]/40 pb-2.5 mb-2.5">
           <h1 className="font-serif text-2xl font-bold tracking-[0.14em] text-[#fce4b4] uppercase">
@@ -720,7 +720,7 @@ export function RealitiesView({
                 }`}
               >
                 <span className="truncate font-serif text-sm">
-                  <strong className="font-mono text-xs mr-1.5">{r.code}</strong>— {r.name}
+                  <strong className="font-mono text-xs mr-1.5">{r.code}</strong>- {r.name}
                 </span>
                 {locked ? (
                   <Lock className="h-3.5 w-3.5 shrink-0 opacity-70" />

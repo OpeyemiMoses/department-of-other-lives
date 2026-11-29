@@ -10,7 +10,7 @@ interface DoolEmblemProps {
 
 /**
  * Original D.O.O.L. Meridian & Archival Eye insignia.
- * 20 outer degree ticks represent the 20 canonical realities (R01–R20).
+ * 20 outer degree ticks represent the 20 canonical realities (R01 - R20).
  */
 export function DoolEmblem({
   className = "",

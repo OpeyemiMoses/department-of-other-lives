@@ -67,7 +67,7 @@ export function SubjectDossierReveal({
           {/* Header */}
           <div className="border-b-2 border-[#6b4728]/35 pb-4">
             <div className="font-serif text-2xl font-bold text-[#22160d] tracking-wider">
-              D.O.O.L. — SUBJECT DOSSIER
+              D.O.O.L., SUBJECT DOSSIER
             </div>
             <p className="font-typewriter text-xs text-dool-burgundy mt-0.5">
               CLASSIFICATION: CONFIDENTIAL • RECORD ESTABLISHED
@@ -113,7 +113,7 @@ export function SubjectDossierReveal({
                     Original Reality
                   </span>
                   <span className="font-serif text-base font-bold text-[#22160d]">
-                    {subject.originRealityCode} — The Original
+                    {subject.originRealityCode}: The Original
                   </span>
                 </div>
                 <div className="flex items-center gap-3">
@@ -163,7 +163,7 @@ export function SubjectDossierReveal({
                 <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#5c4028]">
                   <span>PRIOR OPENING SIGNATURE:</span>
                   <RedactedText
-                    text="E. KESTREL // ANNEX R19 — 19 NOV 1974"
+                    text="E. KESTREL // ANNEX R19-19 NOV 1974"
                     revealable
                     onPaper
                   />

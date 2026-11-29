@@ -197,7 +197,7 @@ export function EvidenceBookScene({ onBookEntered }: EvidenceBookSceneProps) {
         ))}
       </div>
 
-      {/* TOP HEADER — Exact Image 4 Branding Top-Left + Brass Gear Top-Right */}
+      {/* TOP HEADER: Exact Image 4 Branding Top-Left + Brass Gear Top-Right */}
       <header className="relative z-20 flex items-center justify-between px-6 pt-5">
         <div className="flex items-center gap-3 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
           <DoolEmblem size={42} glow />
@@ -289,7 +289,7 @@ export function EvidenceBookScene({ onBookEntered }: EvidenceBookSceneProps) {
               <div className="absolute inset-y-2.5 left-4 right-[-11px] rounded-r-md paper-edges shadow-lg border-r border-t border-b border-[#8c734e]/80" />
               <div className="absolute inset-x-4 bottom-[-10px] h-3.5 rounded-b-sm paper-edges-bottom border-b border-[#7a6342]/80" />
 
-              {/* INTERIOR FIRST PAGE — ONLY mounted when cover physically swings open (prevents Safari/Chrome 3D bleed-through!) */}
+              {/* INTERIOR FIRST PAGE: ONLY mounted when cover physically swings open (prevents Safari/Chrome 3D bleed-through!) */}
               {isCoverOpen && (
                 <div className="absolute inset-0 rounded-r-lg rounded-l-[4px] archival-paper shadow-paper overflow-hidden border border-[#a88e64] p-7 flex flex-col justify-between">
                   <div className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-[#2c1b10]/35 via-[#3f2919]/10 to-transparent" />
@@ -316,7 +316,7 @@ export function EvidenceBookScene({ onBookEntered }: EvidenceBookSceneProps) {
                 </div>
               )}
 
-              {/* WEATHERED LEATHER FRONT COVER — Hinges open around left spine */}
+              {/* WEATHERED LEATHER FRONT COVER: Hinges open around left spine */}
               <motion.div
                 animate={{ rotateY: isCoverOpen ? -162 : 0 }}
                 transition={{ duration: 1.05, ease: [0.28, 0.05, 0.22, 1] }}
@@ -441,7 +441,7 @@ export function EvidenceBookScene({ onBookEntered }: EvidenceBookSceneProps) {
                   </div>
                 </div>
 
-                {/* Back inside cover — ONLY rendered while cover is opening so mirrored text NEVER bleeds through! */}
+                {/* Back inside cover, ONLY rendered while cover is opening so mirrored text NEVER bleeds through! */}
                 {isCoverOpen && (
                   <div
                     className="absolute inset-0 rounded-l-xl bg-[#24160e] border border-[#b28a55]/30 p-7 flex flex-col justify-between"
@@ -572,7 +572,7 @@ export function EvidenceBookScene({ onBookEntered }: EvidenceBookSceneProps) {
               A NEW FILE AWAITS.
             </p>
             <p className="mt-1 font-serif italic text-xs sm:text-sm text-[#e8c996]/90 drop-shadow">
-              Drag the gold key onto the keyhole — or click below to unlock.
+              Drag the gold key onto the keyhole, or click below to unlock.
             </p>
 
             <button

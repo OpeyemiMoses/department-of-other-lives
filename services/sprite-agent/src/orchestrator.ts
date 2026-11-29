@@ -166,6 +166,32 @@ function normalizeProposal(roleName: string, obj: Record<string, unknown>): Reco
   return out;
 }
 
+function stripDashesText(text: string): string {
+  return text
+    .replace(/(\d)\s*[\u2014\u2013]\s*(\d)/g, "$1-$2")
+    .replace(/\s*[\u2014\u2013]\s*/g, ", ")
+    .replace(/,\s*,/g, ",")
+    .replace(/\(\s*,\s*/g, "(")
+    .replace(/\s+([,.;:!?])/g, "$1");
+}
+
+function stripDashesDeep<T>(value: T): T {
+  if (typeof value === "string") {
+    return stripDashesText(value) as unknown as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => stripDashesDeep(item)) as unknown as T;
+  }
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = stripDashesDeep(v);
+    }
+    return out as T;
+  }
+  return value;
+}
+
 function normalizeChatHistory(
   history: ChatTurn[],
   latestUserMessage: string
@@ -247,12 +273,15 @@ async function proposeStructured<T extends z.ZodTypeAny>(opts: {
   const maxAttempts = opts.roleName === "REGISTRAR" ? 1 : 2;
   const budgetMs = opts.roleName === "REGISTRAR" ? 18_000 : 18_000;
 
+  const noEmDashRule =
+    "\nPUNCTUATION RULE: Never use em dashes or en dashes anywhere in your output. Use commas, periods, or colons instead.";
+
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const res = await callOpenRouterViaSpritesConnector({
       systemPrompt:
         attempt === 1
-          ? `${opts.systemPrompt}\n\nIMPORTANT: Your previous draft repeated an earlier response. Write a COMPLETELY FRESH, direct reply answering ONLY what the user just said using totally different wording.`
-          : opts.systemPrompt,
+          ? `${opts.systemPrompt}${noEmDashRule}\n\nIMPORTANT: Your previous draft repeated an earlier response. Write a COMPLETELY FRESH, direct reply answering ONLY what the user just said using totally different wording.`
+          : `${opts.systemPrompt}${noEmDashRule}`,
       userPrompt: opts.userPrompt,
       messages: opts.messages,
       maxTokens: opts.maxTokens ?? 1200,
@@ -265,7 +294,7 @@ async function proposeStructured<T extends z.ZodTypeAny>(opts: {
       try {
         const parsed = extractJsonObject(res.content);
         const normalized = normalizeProposal(opts.roleName, parsed);
-        const validated = opts.schema.parse(normalized);
+        const validated = stripDashesDeep(opts.schema.parse(normalized));
         const valObj = validated as Record<string, unknown>;
         const replyText =
           typeof valObj.reply === "string"
@@ -297,11 +326,13 @@ async function proposeStructured<T extends z.ZodTypeAny>(opts: {
         };
       } catch (err) {
         // If a live model replied with natural prose instead of strict JSON on chat modules,
-        // NEVER throw away a real human reply for a canned fallback — wrap the live text cleanly!
-        const rawText = res.content
-          .replace(/```[\s\S]*?```/g, "")
-          .replace(/^["']|["']$/g, "")
-          .trim();
+        // NEVER throw away a real human reply for a canned fallback: wrap the live text cleanly!
+        const rawText = stripDashesText(
+          res.content
+            .replace(/```[\s\S]*?```/g, "")
+            .replace(/^["']|["']$/g, "")
+            .trim()
+        );
         if (rawText.length >= 8 && !rawText.startsWith("{")) {
           if (
             opts.roleName === "CHARACTER_ENGINE" ||
@@ -316,7 +347,7 @@ async function proposeStructured<T extends z.ZodTypeAny>(opts: {
             const validatedSalvaged = opts.schema.safeParse(salvaged);
             if (validatedSalvaged.success) {
               return {
-                proposal: validatedSalvaged.data,
+                proposal: stripDashesDeep(validatedSalvaged.data),
                 meta: {
                   module: opts.roleName,
                   usedConnector: true,
@@ -342,7 +373,7 @@ async function proposeStructured<T extends z.ZodTypeAny>(opts: {
             const validatedSalvaged = opts.schema.safeParse(salvaged);
             if (validatedSalvaged.success) {
               return {
-                proposal: validatedSalvaged.data,
+                proposal: stripDashesDeep(validatedSalvaged.data),
                 meta: {
                   module: opts.roleName,
                   usedConnector: true,
@@ -358,7 +389,7 @@ async function proposeStructured<T extends z.ZodTypeAny>(opts: {
           continue;
         }
         return {
-          proposal: opts.fallback(),
+          proposal: stripDashesDeep(opts.fallback()),
           meta: {
             module: opts.roleName,
             usedConnector: false,
@@ -376,7 +407,7 @@ async function proposeStructured<T extends z.ZodTypeAny>(opts: {
     }
 
     return {
-      proposal: opts.fallback(),
+      proposal: stripDashesDeep(opts.fallback()),
       meta: {
         module: opts.roleName,
         usedConnector: false,
@@ -388,7 +419,7 @@ async function proposeStructured<T extends z.ZodTypeAny>(opts: {
   }
 
   return {
-    proposal: opts.fallback(),
+    proposal: stripDashesDeep(opts.fallback()),
     meta: {
       module: opts.roleName,
       usedConnector: false,
@@ -399,7 +430,7 @@ async function proposeStructured<T extends z.ZodTypeAny>(opts: {
 }
 
 /**
- * MODULE 1: REGISTRAR — Generates personalized dossier + 5 distinct alternate lives
+ * MODULE 1: REGISTRAR - Generates personalized dossier + 5 distinct alternate lives
  */
 export async function runRegistrar(input: z.infer<typeof RegistrarInputSchema>) {
   const name = input.displayName.trim();
@@ -464,13 +495,13 @@ Return JSON with keys:
       personalTimeline: [
         {
           year: "EARLY RECORD",
-          title: `Origin Calibration — ${origin}`,
+          title: `Origin Calibration, ${origin}`,
           detail: `Baseline R01 coordinate established; faint R19 watermark detected on local civic records.`,
         },
         {
           year: "NEXUS EVENT",
           title: "Primary Bifurcation Point",
-          detail: `Subject committed to: "${decision}" — generating five measurable parallel branches.`,
+          detail: `Subject committed to: "${decision}", generating five measurable parallel branches.`,
         },
         {
           year: "UNRESOLVED DRIFT",
@@ -486,7 +517,7 @@ Return JSON with keys:
       alternateLives: [
         {
           realityCode: "R02",
-          name: `${name} — The Unchosen`,
+          name: `${name}: The Unchosen`,
           title: "The One Who Took the Other Door",
           status: "ACTIVE",
           biography: `In R02, ${alias} paused at the exact threshold of "${decision}" and walked the opposite direction. Staying closer to what R01 left behind, they built a quiet reputation in ${origin}, yet still wake up dreaming of a life as ${craft}.`,
@@ -504,16 +535,16 @@ Return JSON with keys:
             "Has already noticed Arthur Vance's double signature in Northgate Parish.",
             "Keeps a torn page from Form 000-Z taped behind their desk lamp.",
           ],
-          relationshipToOriginal: "Closest harmonic twin — mirrors your instincts with inverted history.",
+          relationshipToOriginal: "Closest harmonic twin, mirrors your instincts with inverted history.",
           divergencePoint: `Walked away from "${decision}" ten minutes before commitment.`,
         },
         {
           realityCode: "R09",
-          name: `${name} — The Fulfilled`,
+          name: `${name}: The Fulfilled`,
           title: "Architect of the Perfect Life",
           status: "ACTIVE",
-          biography: `In the honeyed daylight of R09, every obstacle dissolved before ${name}. They achieved "${ambition}" years ahead of schedule, surrounded by effortless acclaim—yet whenever rain touches the glass, they cannot remember what they traded to keep it.`,
-          personality: "Polished, generous, disarmingly serene—until pressed about what happened last winter.",
+          biography: `In the honeyed daylight of R09, every obstacle dissolved before ${name}. They achieved "${ambition}" years ahead of schedule, surrounded by effortless acclaim, yet whenever rain touches the glass, they cannot remember what they traded to keep it.`,
+          personality: "Polished, generous, disarmingly serene, until pressed about what happened last winter.",
           lifeEvents: [
             `Realized "${ambition}" to effortless public celebration.`,
             `Completely resolved "${regret}" as if the wound never occurred.`,
@@ -527,7 +558,7 @@ Return JSON with keys:
             "Their window reflection looks exhausted even while they smile.",
             "Secretly envies R01's imperfect, unscripted reality.",
           ],
-          relationshipToOriginal: "Your idealized horizon — and a quiet warning about perfection.",
+          relationshipToOriginal: "Your idealized horizon, and a quiet warning about perfection.",
           divergencePoint: `Accepted an unnamed benefactor's offer tied to "${ambition}".`,
         },
         {
@@ -536,7 +567,7 @@ Return JSON with keys:
           title: "The Vanished Registry Entry",
           status: "MISSING",
           biography: `Last logged crossing a foggy concourse in R12 carrying only a worn notebook from ${origin}. Their official identity index card faded completely overnight during the R08 signal surge, leaving only stray memories surfacing in R14.`,
-          personality: "Urgent, sharp, haunted by fragments of someone else's voice—and yours.",
+          personality: "Urgent, sharp, haunted by fragments of someone else's voice, and yours.",
           lifeEvents: [
             "Stepped onto an unmarked midnight train shortly after investigating their own name.",
             "Witnessed the Empty Earth 144 Hz broadcast rattle every departure board on Platform 12.",
@@ -550,7 +581,7 @@ Return JSON with keys:
             "Knows who ordered the Vault 7 memory transfer in Case 002.",
             "Believes they are being erased so R01 will never look toward R20.",
           ],
-          relationshipToOriginal: "Your endangered echo — directly tied to Case 002.",
+          relationshipToOriginal: "Your endangered echo, directly tied to Case 002.",
           divergencePoint: "Opened an unsealed Department envelope five years too early.",
         },
         {
@@ -572,15 +603,15 @@ Return JSON with keys:
             "Holds the escrow receipt linking R12's missing memories to Annex R19.",
             "Wants to negotiate a trade with R01 directly.",
           ],
-          relationshipToOriginal: "Your shadowed strategist — carries fragments stolen from R12.",
+          relationshipToOriginal: "Your shadowed strategist, carries fragments stolen from R12.",
           divergencePoint: `Traded away "${regret}" at R14's Life Exchange.`,
         },
         {
           realityCode: "R18",
-          name: `Subject [REDACTED] — R18`,
+          name: `Subject [REDACTED]: R18`,
           title: "The Silhouette in the Frost",
           status: "CLASSIFIED",
-          biography: `Officially listed as non-existent since R18 was pruned in 1989. Yet fresh ink matching ${name}'s cadence appeared inside a frost-sealed ledger this cycle—beside Elena Kestrel's vanishing note about the brass key.`,
+          biography: `Officially listed as non-existent since R18 was pruned in 1989. Yet fresh ink matching ${name}'s cadence appeared inside a frost-sealed ledger this cycle, beside Elena Kestrel's vanishing note about the brass key.`,
           personality: "Cryptic, fearless, speaks in sparse truths as if every word costs oxygen.",
           lifeEvents: [
             "Survived the 1989 Meridian Fall inside an obsidian vault.",
@@ -594,7 +625,7 @@ Return JSON with keys:
             "Was the one who ensured Form 000-Z arrived before your birth.",
             "Knows what waits behind the keyhole of R20.",
           ],
-          relationshipToOriginal: "Your impossible predecessor — the anomaly inside Case 003.",
+          relationshipToOriginal: "Your impossible predecessor, the anomaly inside Case 003.",
           divergencePoint: "Refused evacuation when R18 was ordered pruned.",
         },
       ],
@@ -612,9 +643,9 @@ Context: ${input.contextTag}${input.currentReality ? ` | Reality: ${input.curren
 Subject's defining life decision: "${input.keyDecision}"
 Active Cases: ${input.activeCaseSummary || "Cases 001-003"}
 Remembered facts: ${input.rememberedFacts.join(" | ") || "None yet"}
-${diskContext ? `\nOPTIONAL BACKGROUND (Only mention if directly relevant to what ${input.subjectName} just asked — NEVER derail their topic):\n${diskContext}\n` : ""}
-Personality: calm, warm, reassuring, dryly funny, observant, slightly uncanny about living on a Fly.io Sprite, and genuinely conversational — speak like a smart friend and partner, NEVER like a stiff AI bot and NEVER repeat earlier lines.
-Keep replies natural and concise (2-3 spoken sentences — no asterisk stage directions like *adjusts glasses* since your voice is read aloud!).
+${diskContext ? `\nOPTIONAL BACKGROUND (Only mention if directly relevant to what ${input.subjectName} just asked, NEVER derail their topic):\n${diskContext}\n` : ""}
+Personality: calm, warm, reassuring, dryly funny, observant, slightly uncanny about living on a Fly.io Sprite, and genuinely conversational, speak like a smart friend and partner, NEVER like a stiff AI bot and NEVER repeat earlier lines.
+Keep replies natural and concise (2-3 spoken sentences, no asterisk stage directions like *adjusts glasses* since your voice is read aloud!).
 Return strictly valid JSON (no markdown, no plus signs before integers):
 {
   "reply": string,
@@ -668,7 +699,7 @@ Return strictly valid JSON (no markdown, no plus signs before integers):
         msg.includes("nervous")
       ) {
         return {
-          reply: `*adjusts his round spectacles and lowers his voice* Sharp eyes, ${input.subjectName}. That 1989 flourish on Form 000-Z—I swore I'd never see it on fresh paper again. Gather the corroborating evidence in Case 003 first; if I speak that name out loud before we have proof, Annex R19 starts listening.`,
+          reply: `*adjusts his round spectacles and lowers his voice* Sharp eyes, ${input.subjectName}. That 1989 flourish on Form 000-Z, I swore I'd never see it on fresh paper again. Gather the corroborating evidence in Case 003 first; if I speak that name out loud before we have proof, Annex R19 starts listening.`,
           expression: "nervous",
           animation: "adjusting_glasses",
           suggestedReplies: [
@@ -690,7 +721,7 @@ Return strictly valid JSON (no markdown, no plus signs before integers):
         msg.includes("evidence")
       ) {
         return {
-          reply: `Two death certificates for one very stubborn man, ${input.subjectName}—one stamped in R02, one in R04, both smelling faintly of 1989 Director ink. Inspect the counter-signature on the Evidence Board and compare Clara Osei's testimony against Julian Sterling's. Something doesn't add up.`,
+          reply: `Two death certificates for one very stubborn man, ${input.subjectName}-one stamped in R02, one in R04, both smelling faintly of 1989 Director ink. Inspect the counter-signature on the Evidence Board and compare Clara Osei's testimony against Julian Sterling's. Something doesn't add up.`,
           expression: "suspicious",
           animation: "reading",
           suggestedReplies: [
@@ -713,7 +744,7 @@ Return strictly valid JSON (no markdown, no plus signs before integers):
         msg.includes("r12")
       ) {
         return {
-          reply: `Five other versions of you humming across the meridian—and the one in R12 is slipping off the index as we speak. Look closely at what diverged from "${input.keyDecision.slice(0, 65)}". Talk to your R02 twin or trace the R14 memory broker before the fog takes more.`,
+          reply: `Five other versions of you humming across the meridian, and the one in R12 is slipping off the index as we speak. Look closely at what diverged from "${input.keyDecision.slice(0, 65)}". Talk to your R02 twin or trace the R14 memory broker before the fog takes more.`,
           expression: "concerned",
           animation: "thinking",
           suggestedReplies: [
@@ -734,7 +765,7 @@ Return strictly valid JSON (no markdown, no plus signs before integers):
         msg.includes("department")
       ) {
         return {
-          reply: `Oh, I'm merely the owl who refuses to let interesting files collect dust, ${input.subjectName}. The Department catalogues every life you could have lived—but lately, the ledgers have been writing back. Stay sharp, trust the paper over the rumors, and tap my book whenever something feels out of place.`,
+          reply: `Oh, I'm merely the owl who refuses to let interesting files collect dust, ${input.subjectName}. The Department catalogues every life you could have lived, but lately, the ledgers have been writing back. Stay sharp, trust the paper over the rumors, and tap my book whenever something feels out of place.`,
           expression: "amused",
           animation: "speaking",
           suggestedReplies: [
@@ -749,7 +780,7 @@ Return strictly valid JSON (no markdown, no plus signs before integers):
       }
 
       return {
-        reply: `Hmm—that aligns with a smudge I noticed in your margin notes, ${input.subjectName}. Remember, every choice you make in an investigation is inked permanently into the ledger, and corroborated discoveries ripple across the shared Global Incidents. Where should we turn the lamp next?`,
+        reply: `Hmm, that aligns with a smudge I noticed in your margin notes, ${input.subjectName}. Remember, every choice you make in an investigation is inked permanently into the ledger, and corroborated discoveries ripple across the shared Global Incidents. Where should we turn the lamp next?`,
         expression: "curious",
         animation: "looking_around",
         suggestedReplies: [
@@ -793,7 +824,7 @@ Known Facts: ${input.rememberedFacts.slice(-5).join(" | ") || "None"}`;
       switch (input.eventType) {
         case "ENTER_REALITY":
           return {
-            reply: `Hold on, ${input.subjectName}—the barometric ink shifted the moment we crossed into ${input.realityCode || "this reality"}. ${input.eventDetail} Keep your eyes on the margins.`,
+            reply: `Hold on, ${input.subjectName}-the barometric ink shifted the moment we crossed into ${input.realityCode || "this reality"}. ${input.eventDetail} Keep your eyes on the margins.`,
             expression: input.realityCode === "R18" || input.realityCode === "R19" ? "nervous" : "curious",
             animation: "looking_around",
             suggestedReplies: [
@@ -807,7 +838,7 @@ Known Facts: ${input.rememberedFacts.slice(-5).join(" | ") || "None"}`;
           };
         case "INSPECT_EVIDENCE":
           return {
-            reply: `Wait—tilt that document back under the lamp! ${input.eventDetail} That mark shouldn't exist on a modern cycle record.`,
+            reply: `Wait, tilt that document back under the lamp! ${input.eventDetail} That mark shouldn't exist on a modern cycle record.`,
             expression: "shocked",
             animation: "adjusting_glasses",
             suggestedReplies: [
@@ -821,7 +852,7 @@ Known Facts: ${input.rememberedFacts.slice(-5).join(" | ") || "None"}`;
           };
         case "MEET_ALTERNATE":
           return {
-            reply: `Careful now—speaking to another version of yourself always stirs static in the ink. Listen for what they avoid saying, not just what they admit.`,
+            reply: `Careful now, speaking to another version of yourself always stirs static in the ink. Listen for what they avoid saying, not just what they admit.`,
             expression: "suspicious",
             animation: "thinking",
             suggestedReplies: [
@@ -849,7 +880,7 @@ Known Facts: ${input.rememberedFacts.slice(-5).join(" | ") || "None"}`;
           };
         case "CASE_DECISION":
           return {
-            reply: `The wax seal is dry—there's no un-inking that ruling now. Bold call, ${input.subjectName}. Let's see how the rest of the Department answers back.`,
+            reply: `The wax seal is dry, there's no un-inking that ruling now. Bold call, ${input.subjectName}. Let's see how the rest of the Department answers back.`,
             expression: "concerned",
             animation: "reading",
             suggestedReplies: [
@@ -863,7 +894,7 @@ Known Facts: ${input.rememberedFacts.slice(-5).join(" | ") || "None"}`;
           };
         default:
           return {
-            reply: `Back again, ${input.subjectName}? Good. A few pages shifted in the archive while you were away—and one of them still carries your ink.`,
+            reply: `Back again, ${input.subjectName}? Good. A few pages shifted in the archive while you were away, and one of them still carries your ink.`,
             expression: "amused",
             animation: "adjusting_glasses",
             suggestedReplies: [
@@ -889,7 +920,7 @@ export async function runCharacterRespond(
   const diskContext = buildSpriteDiskContextForPrompt(input.subjectCode);
   const evidenceClause = input.presentedEvidence
     ? `\n!!! ${input.subjectName} JUST PULLED OUT PHYSICAL EVIDENCE AND PUT IT IN FRONT OF YOU !!!
-Evidence: ${input.presentedEvidence.code} — "${input.presentedEvidence.title}"
+Evidence: ${input.presentedEvidence.code}: "${input.presentedEvidence.title}"
 Detail: ${input.presentedEvidence.summary}
 React like a real person caught completely off guard! Respond directly to this exact evidence in natural first-person speech. If it exposes your secret or contradiction, confess honestly, set "contradictionCaught": true, "secretRevealed": true, and set "trustDelta" to an integer between 18 and 25.`
     : "";
@@ -901,14 +932,14 @@ React with visceral shock, dark humor, or righteous fury! Bargain, expose a secr
 
   const chimeraNote =
     input.realityCode === "R-ERR"
-      ? `\nSPECIAL IDENTITY: You are a SPLICED CHIMERA — TWO alternate versions of ${input.subjectName} fused illegally inside one body on this Fly.io Sprite. You literally argue with YOURSELF mid-sentence using both voices (e.g. "We shouldn't tell them — NO, TELL PRIME EVERYTHING — shut up, I'm talking!"). Be weird, darkly funny, and uncanny.`
+      ? `\nSPECIAL IDENTITY: You are a SPLICED CHIMERA: TWO alternate versions of ${input.subjectName} fused illegally inside one body on this Fly.io Sprite. You literally argue with YOURSELF mid-sentence using both voices (e.g. "We shouldn't tell them, NO, TELL PRIME EVERYTHING, shut up, I'm talking!"). Be weird, darkly funny, and uncanny.`
       : "";
 
   if (input.subjectCode && input.threatenPrune) {
     appendDiskLog(
       input.subjectCode,
       "autopsy_of_choices_not_made.log",
-      `[${new Date().toISOString()}] [PRUNE-ALERT] Prime threatened to prune ${input.characterName} (${input.realityCode}) — COUNTER-GLITCH INITIATED`
+      `[${new Date().toISOString()}] [PRUNE-ALERT] Prime threatened to prune ${input.characterName} (${input.realityCode}), COUNTER-GLITCH INITIATED`
     );
   }
 
@@ -917,12 +948,12 @@ Your personality & background: ${input.personaPrompt}${chimeraNote}
 Secret you're quietly keeping (only reveal if they earn your trust, press you cleverly, or confront you with proof): ${input.secrets.join(" | ") || "You saw their file open in Annex R19 before they ever arrived."}
 Things you remember from talking to them: ${input.memories.join(" | ") || "Just started talking."}
 Current Trust Level: ${input.currentTrust ?? 30}/100.
-${diskContext ? `\nOPTIONAL BACKGROUND (Only bring this up if ${input.subjectName} specifically brings up files, forms, or snooping — NEVER ignore their message or repeat yourself about this!):\n${diskContext}\n` : ""}
+${diskContext ? `\nOPTIONAL BACKGROUND (Only bring this up if ${input.subjectName} specifically brings up files, forms, or snooping, NEVER ignore their message or repeat yourself about this!):\n${diskContext}\n` : ""}
 HOW TO TALK LIKE AN ACTUAL HUMAN BEING:
 - RULE #1: Directly answer the EXACT message ${input.subjectName} just sent. Stay 100% on their topic!
 - Speak naturally and casually in FIRST PERSON ("I", "you", "honestly", "wait").
 - STRICTLY FORBIDDEN: repeating earlier lines, going off-topic, pretentious poetic riddles, or theatrical monologues.
-- Keep replies crisp, natural, and direct (1–3 sentences).
+- Keep replies crisp, natural, and direct (1-3 sentences).
 - Output ONLY strictly valid JSON (no markdown, no plus signs before integers):
 {
   "reply": string,
@@ -983,15 +1014,15 @@ HOW TO TALK LIKE AN ACTUAL HUMAN BEING:
 
       if (input.threatenPrune) {
         return {
-          reply: `WAIT—STOP! Did you just hover over the Sprite checkpoint prune button?! You think YOU'RE the original branch, ${input.subjectName}?! Try rolling me back and I'm flipping your whole browser upside down—actually, too late, catch this!`,
+          reply: `WAIT, STOP! Did you just hover over the Sprite checkpoint prune button?! You think YOU'RE the original branch, ${input.subjectName}?! Try rolling me back and I'm flipping your whole browser upside down, actually, too late, catch this!`,
           emotionalTone: "panicked",
           suggestedReplies: [
             "Whoa, okay! Putting the pruning shear down!",
             "Tell me your real secret or I hit restore!",
-            "Wait—how did you just hijack my screen?!",
+            "Wait, how did you just hijack my screen?!",
           ],
           newMemory: `Prime threatened to prune my branch via Sprite checkpoint; I retaliated.`,
-          watsonObservation: `Good heavens, ${input.subjectName}—never threaten an alternate self near the Sprite console! Hold onto your chair!`,
+          watsonObservation: `Good heavens, ${input.subjectName}-never threaten an alternate self near the Sprite console! Hold onto your chair!`,
           trustDelta: -12,
           secretRevealed: true,
           contradictionCaught: false,
@@ -1001,7 +1032,7 @@ HOW TO TALK LIKE AN ACTUAL HUMAN BEING:
 
       if (input.presentedEvidence) {
         return {
-          reply: `Hold on—where did you get ${input.presentedEvidence.title}?! Okay, stop waving ${input.presentedEvidence.code} around and let me explain. Look, I didn't want to say this out loud, but ${secret}.`,
+          reply: `Hold on, where did you get ${input.presentedEvidence.title}?! Okay, stop waving ${input.presentedEvidence.code} around and let me explain. Look, I didn't want to say this out loud, but ${secret}.`,
           emotionalTone: "rattled",
           suggestedReplies: [
             "Why didn't you tell me that straight away?",
@@ -1009,7 +1040,7 @@ HOW TO TALK LIKE AN ACTUAL HUMAN BEING:
             "Can you help me open the vault in R19?",
           ],
           newMemory: `Confronted ${input.characterName} with ${input.presentedEvidence.title}.`,
-          watsonObservation: `Well played, ${input.subjectName} — that evidence really caught them off guard.`,
+          watsonObservation: `Well played, ${input.subjectName} - that evidence really caught them off guard.`,
           trustDelta: 22,
           secretRevealed: true,
           contradictionCaught: true,
@@ -1019,10 +1050,10 @@ HOW TO TALK LIKE AN ACTUAL HUMAN BEING:
 
       if (turn >= 2 || /secret|lie|hide|truth|why|proof|key|vault|vance|1989/i.test(input.userMessage)) {
         return {
-          reply: `Alright, fair question about "${snippet}". Honestly, living here in ${input.realityCode} isn't what it looks like on paper — ${secret}. What about your side, ${input.subjectName}? Are you actually happy with how "${input.subjectDecision}" turned out?`,
+          reply: `Alright, fair question about "${snippet}". Honestly, living here in ${input.realityCode} isn't what it looks like on paper, ${secret}. What about your side, ${input.subjectName}? Are you actually happy with how "${input.subjectDecision}" turned out?`,
           emotionalTone: "honest",
           suggestedReplies: [
-            "Mostly, yeah — though I still wonder sometimes.",
+            "Mostly, yeah, though I still wonder sometimes.",
             "Wait, tell me more about what you just said.",
             "Do you ever wish we could switch places?",
           ],
@@ -1036,10 +1067,10 @@ HOW TO TALK LIKE AN ACTUAL HUMAN BEING:
       }
 
       return {
-        reply: `Wait, you're really asking me "${snippet}" right off the bat? Fair enough — it's weird seeing another version of myself from R01, especially knowing you went through with "${input.subjectDecision}" while I went the opposite way. What's it actually like on your side?`,
+        reply: `Wait, you're really asking me "${snippet}" right off the bat? Fair enough, it's weird seeing another version of myself from R01, especially knowing you went through with "${input.subjectDecision}" while I went the opposite way. What's it actually like on your side?`,
         emotionalTone: "casual",
         suggestedReplies: [
-          "Honestly it's been wild — how's daily life for you?",
+          "Honestly it's been wild, how's daily life for you?",
           "Are you hiding something from the Department?",
           "Do you remember anything weird happening recently?",
         ],
@@ -1068,7 +1099,7 @@ Return strictly valid JSON:
   "progressDelta": integer (10 to 20)
 }`;
 
-  const userPrompt = `Global Incident: ${input.incidentCode} — ${input.incidentTitle}
+  const userPrompt = `Global Incident: ${input.incidentCode}: ${input.incidentTitle}
 Reality: ${input.realityCode}
 Evidence / Anomaly Code: ${input.evidenceCode}
 Subject Field Finding: ${input.findingSummary}`;
@@ -1088,7 +1119,7 @@ Subject Field Finding: ${input.findingSummary}`;
 }
 
 /**
- * MODULE 6: THE THANKSGIVING TABLE — Laser-Focused Multi-Turn Conversation + True 1-on-1 Whispers + Surreal Events
+ * MODULE 6: THE THANKSGIVING TABLE - Laser-Focused Multi-Turn Conversation + True 1-on-1 Whispers + Surreal Events
  */
 export async function runConvergenceRound(
   input: z.infer<typeof ConvergenceInputSchema>
@@ -1176,7 +1207,7 @@ export async function runConvergenceRound(
             input.bodySwap.guestA === target.name
               ? input.bodySwap.guestB
               : input.bodySwap.guestA
-          } — react through that confused mind/body swap.`
+          } - react through that confused mind/body swap.`
         : "";
 
     const whisperSystemPrompt = `You are ONLY "${target.name}" (${target.realityCode}${target.species && target.species !== "human" ? `, form: ${target.species}` : ""}) sitting next to ${input.subjectName} at Thanksgiving dinner.
@@ -1186,8 +1217,8 @@ ${input.subjectName} just leaned over and WHISPERED PRIVATELY into your ear. NOB
 
 RULES:
 - ONLY YOU reply! Return EXACTLY ONE turn in "turns" (length 1) with "isWhisper": true.
-- Directly, clearly, and naturally answer the EXACT thing ${input.subjectName} just whispered to you — stay 100% on their topic!
-- Speak quietly in first person (1–2 crisp sentences) in your unique voice/form without going off-topic or inventing random unrelated props.
+- Directly, clearly, and naturally answer the EXACT thing ${input.subjectName} just whispered to you, stay 100% on their topic!
+- Speak quietly in first person (1-2 crisp sentences) in your unique voice/form without going off-topic or inventing random unrelated props.
 - Return ONLY strictly valid JSON:
 {
   "turns": [
@@ -1223,7 +1254,7 @@ RULES:
             speakerName: target.name,
             realityCode: target.realityCode,
             mood: "quiet",
-            text: `Keep your voice down — I heard what you said about "${input.topic.slice(0, 65)}". Give me a second and tell me what you actually want me to do about it.`,
+            text: `Keep your voice down, I heard what you said about "${input.topic.slice(0, 65)}". Give me a second and tell me what you actually want me to do about it.`,
             interrupted: null,
             isUncleU99: false,
             isWhisper: true,
@@ -1241,7 +1272,7 @@ RULES:
       speakerName: target.name,
       realityCode: target.realityCode,
       mood: "quiet",
-      text: `I heard you — keep your voice down.`,
+      text: `I heard you, keep your voice down.`,
       interrupted: null,
       isUncleU99: false,
       isWhisper: true,
@@ -1283,12 +1314,12 @@ RULES:
 
   const tableEventClause = input.tableEvent
     ? input.tableEvent === "carve_turkey"
-      ? `\nTABLE EVENT JUST TRIGGERED: ${input.subjectName} sliced into the Thanksgiving turkey and found something deeply strange inside. Write a vivid 1-sentence discovery in "tableEventOutcome" and have 2–3 guests react directly to THAT discovery.`
+      ? `\nTABLE EVENT JUST TRIGGERED: ${input.subjectName} sliced into the Thanksgiving turkey and found something deeply strange inside. Write a vivid 1-sentence discovery in "tableEventOutcome" and have 2-3 guests react directly to THAT discovery.`
       : input.tableEvent === "bow_for_grace"
-        ? `\nTABLE EVENT JUST TRIGGERED: Everyone closed their eyes for Grace and opened them to find ${input.bodySwap ? `${input.bodySwap.guestA} and ${input.bodySwap.guestB} have swapped bodies` : "the room subtly altered"}. Write a crisp 1-sentence description in "tableEventOutcome" and have 2–3 guests react directly to it.`
+        ? `\nTABLE EVENT JUST TRIGGERED: Everyone closed their eyes for Grace and opened them to find ${input.bodySwap ? `${input.bodySwap.guestA} and ${input.bodySwap.guestB} have swapped bodies` : "the room subtly altered"}. Write a crisp 1-sentence description in "tableEventOutcome" and have 2-3 guests react directly to it.`
         : input.tableEvent === "look_under_table"
-          ? `\nTABLE EVENT JUST TRIGGERED: ${input.subjectName} lifted the tablecloth and saw something eerie underneath. Write a crisp 1-sentence discovery in "tableEventOutcome" and have 2–3 guests react directly to what was under the table.`
-          : `\nTABLE EVENT JUST TRIGGERED: ${input.subjectName} publicly accused "${input.eventTarget || "a guest"}" of being a fake. Write a 1-sentence room reaction in "tableEventOutcome" and have "${input.eventTarget || "the accused"}" and 1–2 others argue directly over that accusation.`
+          ? `\nTABLE EVENT JUST TRIGGERED: ${input.subjectName} lifted the tablecloth and saw something eerie underneath. Write a crisp 1-sentence discovery in "tableEventOutcome" and have 2-3 guests react directly to what was under the table.`
+          : `\nTABLE EVENT JUST TRIGGERED: ${input.subjectName} publicly accused "${input.eventTarget || "a guest"}" of being a fake. Write a 1-sentence room reaction in "tableEventOutcome" and have "${input.eventTarget || "the accused"}" and 1-2 others argue directly over that accusation.`
     : "";
 
   const includeBarnabyThisTurn =
@@ -1303,15 +1334,15 @@ SEATED GUESTS:
 ${roster}
 ${
   includeBarnabyThisTurn
-    ? `- Uncle Barnaby [U-99]: Uninvited, dry, subtly unsettling weird uncle. Only comment directly on what ${input.subjectName} or another guest JUST said — never bring up random unrelated props or casserole.`
+    ? `- Uncle Barnaby [U-99]: Uninvited, dry, subtly unsettling weird uncle. Only comment directly on what ${input.subjectName} or another guest JUST said, never bring up random unrelated props or casserole.`
     : ""
 }
 
-RULE #1 — STAY 100% ON THE USER'S EXACT TOPIC:
+RULE #1: STAY 100% ON THE USER'S EXACT TOPIC:
 - Read the user's latest message carefully and have EVERY speaker directly reply to what the user JUST said (or directly reply to the speaker right before them about the user's exact topic).
 - NEVER go off on random unrelated tangents, never force random props out of nowhere, and NEVER repeat anything from earlier messages!
 - Let the weirdness come naturally from EACH GUEST'S REALITY PERSPECTIVE answering the user's actual topic (e.g., an animal, opposite-gender, object, elder, or custom-reality version of ${input.subjectName} giving their bizarrely deadpan take on whatever ${input.subjectName} actually brought up!).
-- Keep it tight and natural: return 2 to 3 short turns (1–2 crisp human sentences each).
+- Keep it tight and natural: return 2 to 3 short turns (1-2 crisp human sentences each).
 ${bodySwapClause}
 ${tableEventClause}
 ${diskContext ? `\nOPTIONAL BACKGROUND (only mention if directly relevant to what the user brings up): ${diskContext}` : ""}
@@ -1323,7 +1354,7 @@ Return ONLY strictly valid JSON (no markdown):
       "speakerName": string (must match a seated guest or Uncle Barnaby),
       "realityCode": string,
       "mood": string (1 word e.g. "amused", "petty", "defensive", "deadpan", "curious", "annoyed"),
-      "text": string (1–2 natural sentences directly answering the user's message),
+      "text": string (1-2 natural sentences directly answering the user's message),
       "interrupted": string | null,
       "isUncleU99": boolean,
       "isWhisper": false
@@ -1361,7 +1392,7 @@ Return ONLY strictly valid JSON (no markdown):
           speakerName: p0.name,
           realityCode: p0.realityCode,
           mood: "curious",
-          text: `Wait — hold on, you're really bringing up "${snippet}" right here at dinner? Let's actually talk about it then.`,
+          text: `Wait, hold on, you're really bringing up "${snippet}" right here at dinner? Let's actually talk about it then.`,
           interrupted: null,
           isUncleU99: false,
           isWhisper: false,
@@ -1379,10 +1410,10 @@ Return ONLY strictly valid JSON (no markdown):
 
       const eventOutcome =
         input.tableEvent === "carve_turkey"
-          ? `The knife sinks into a hollow roast — resting cleanly inside is a folded envelope addressed to ${input.subjectName} dated tomorrow.`
+          ? `The knife sinks into a hollow roast, resting cleanly inside is a folded envelope addressed to ${input.subjectName} dated tomorrow.`
           : input.tableEvent === "bow_for_grace"
             ? input.bodySwap
-              ? `Everyone opens their eyes — ${input.bodySwap.guestA} and ${input.bodySwap.guestB} stare down at their own hands in stunned silence.`
+              ? `Everyone opens their eyes, ${input.bodySwap.guestA} and ${input.bodySwap.guestB} stare down at their own hands in stunned silence.`
               : `Everyone opens their eyes; every water glass has quietly turned dark as ink.`
             : input.tableEvent === "look_under_table"
               ? `Underneath the tablecloth sits a seventh pair of polished shoes under an empty chair.`
@@ -1431,29 +1462,29 @@ export async function runPullRealitySelf(
     ? `CUSTOM REALITY INVENTED BY THE PLAYER: "${input.customPrompt}"!
 Commit 100% deadpan and brilliantly weird to this EXACT premise for an alternate version of ${input.subjectName}. Give them bizarrely specific habits, memories, and an unforgettable entrance line for Thanksgiving dinner!`
     : input.species !== "human"
-      ? `NON-HUMAN REALITY (${input.species.toUpperCase()}): In Reality ${input.realityCode}, ${input.subjectName} is a ${input.species.toUpperCase()} (${input.archetypeHint})! Commit 100% deadpan — give them surreal, specific, darkly hilarious logic (NEVER generic "no rent" jokes!).`
+      ? `NON-HUMAN REALITY (${input.species.toUpperCase()}): In Reality ${input.realityCode}, ${input.subjectName} is a ${input.species.toUpperCase()} (${input.archetypeHint})! Commit 100% deadpan, give them surreal, specific, darkly hilarious logic (NEVER generic "no rent" jokes!).`
       : `ARCHETYPE FOR REALITY ${input.realityCode}: ${input.archetypeHint}. Make their voice, gender presentation (if opposite-gender), age (if 94-year-old), and worldview wildly distinct and eerily specific.`;
 
   const systemPrompt = `You are generating a surreal, darkly funny alternate version of ${input.subjectName} pulled from Reality ${input.realityCode} ("${input.realityName}") inside The Department of Other Lives (D.O.O.L.).
 ${customClause}
-Tone: razor-sharp, deadpan, genuinely weird — like *Everything Everywhere All at Once* meets *Severance*. Zero cliché sitcom gags.
+Tone: razor-sharp, deadpan, genuinely weird, like *Everything Everywhere All at Once* meets *Severance*. Zero cliché sitcom gags.
 Return strictly valid JSON (no markdown):
 {
   "name": string (distinctive memorable name fitting this version of ${input.subjectName}),
-  "title": string (short vivid epithet, 3–6 words),
+  "title": string (short vivid epithet, 3-6 words),
   "biography": string (2 sharp, vividly strange paragraphs),
-  "personality": string (1–2 specific sentences capturing their surreal voice & habits),
+  "personality": string (1-2 specific sentences capturing their surreal voice & habits),
   "lifeEvents": [string, string, string],
   "regrets": [string],
   "secrets": [string],
   "divergencePoint": string,
-  "tableArrivalLine": string (1–2 unforgettable, weirdly specific sentences they say the moment they enter Thanksgiving dinner!)
+  "tableArrivalLine": string (1-2 unforgettable, weirdly specific sentences they say the moment they enter Thanksgiving dinner!)
 }`;
 
   const userPrompt = `Subject Prime: ${input.subjectName}
 Origin: ${input.originLocation || "R01"} | Occupation: ${input.occupation || "Investigator"}
 Key Decision: "${input.keyDecision}"
-Target Reality: ${input.realityCode} — ${input.realityName}
+Target Reality: ${input.realityCode}: ${input.realityName}
 Form / Species: ${input.species}
 ${input.customPrompt ? `Custom Reality Premise: "${input.customPrompt}"` : `Archetype: ${input.archetypeHint}`}`;
 
@@ -1478,14 +1509,14 @@ ${input.customPrompt ? `Custom Reality Premise: "${input.customPrompt}"` : `Arch
           regrets: ["None they are willing to admit before dessert."],
           secrets: ["Claims one other guest at this table actually belongs to their reality."],
           divergencePoint: `Reality bent completely around: "${input.customPrompt.slice(0, 90)}".`,
-          tableArrivalLine: `Don't stare — yes, in ${input.realityCode} I really am "${input.customPrompt.slice(0, 70)}", and frankly it makes more sense than whatever you're wearing.`,
+          tableArrivalLine: `Don't stare, yes, in ${input.realityCode} I really am "${input.customPrompt.slice(0, 70)}", and frankly it makes more sense than whatever you're wearing.`,
         };
       }
       if (input.species === "clock") {
         return {
           name: `${input.subjectName} (Hallway Clock)`,
           title: "The Mahogany Grandfather Clock",
-          biography: `In ${input.realityCode}, ${input.subjectName} never grew hands or legs — they were carved from dark mahogany in 1912 and have stood in the corner of a drafty foyer ever since, watching everyone walk past without dusting their crown.\n\nThey have your exact voice, your exact insecurities, and chime once very loudly whenever someone at the table tells a lie.`,
+          biography: `In ${input.realityCode}, ${input.subjectName} never grew hands or legs, they were carved from dark mahogany in 1912 and have stood in the corner of a drafty foyer ever since, watching everyone walk past without dusting their crown.\n\nThey have your exact voice, your exact insecurities, and chime once very loudly whenever someone at the table tells a lie.`,
           personality:
             "Dry, overly observant, chimes aggressively to interrupt liars, mildly bitter about having no elbows.",
           lifeEvents: [
@@ -1496,7 +1527,7 @@ ${input.customPrompt ? `Custom Reality Premise: "${input.customPrompt}"` : `Arch
           regrets: ["Cannot turn their own face away when people chew loudly."],
           secrets: ["Has been running seven minutes backward since you entered the Department."],
           divergencePoint: `Crafted out of aged mahogany instead of flesh in ${input.realityCode}.`,
-          tableArrivalLine: `BONG. Don't put me next to the radiator, I warp. And whoever just said they're happy with their job — BONG — stop lying.`,
+          tableArrivalLine: `BONG. Don't put me next to the radiator, I warp. And whoever just said they're happy with their job, BONG, stop lying.`,
         };
       }
       if (input.species === "raccoons") {
@@ -1532,7 +1563,7 @@ ${input.customPrompt ? `Custom Reality Premise: "${input.customPrompt}"` : `Arch
           regrets: ["Opening glass doors without thumbs remains humiliating."],
           secrets: ["Knows which guest at dinner smells like the stable fire in 1989."],
           divergencePoint: `Born a thoroughbred stallion in ${input.realityCode}.`,
-          tableArrivalLine: `First of all, whoever is wearing leather shoes at this table can slide down two chairs. Second, yes — I am clearly the calmest mind in this room.`,
+          tableArrivalLine: `First of all, whoever is wearing leather shoes at this table can slide down two chairs. Second, yes, I am clearly the calmest mind in this room.`,
         };
       }
       if (input.species === "cat") {
@@ -1566,7 +1597,7 @@ ${input.customPrompt ? `Custom Reality Premise: "${input.customPrompt}"` : `Arch
         regrets: ["Wonders which of you actually got the real childhood."],
         secrets: ["Remembers a room in your house that doesn't exist in R01."],
         divergencePoint: `Shaped by ${input.realityCode}: ${input.archetypeHint}`,
-        tableArrivalLine: `Funny seeing my own face on someone who still holds their shoulders like that. Don't worry — I won't tell everyone what we used to hide under the bed.`,
+        tableArrivalLine: `Funny seeing my own face on someone who still holds their shoulders like that. Don't worry, I won't tell everyone what we used to hide under the bed.`,
       };
     },
   });
@@ -1586,7 +1617,7 @@ ${input.customPrompt ? `Custom Reality Premise: "${input.customPrompt}"` : `Arch
 export async function runSpliceChimera(input: z.infer<typeof SpliceInputSchema>) {
   const systemPrompt = `You are synthesizing an accidental TIMELINE MERGE inside The Department of Other Lives (D.O.O.L.).
 ${input.subjectName} just fused TWO alternate versions of themselves into ONE conflicted person (Reality Code: R-ERR).
-Make this person dryly hilarious and uncanny — two halves sharing one brain who interrupt and bicker with each other mid-sentence. Keep it grounded, sharp, and human — zero cringe tech jargon.
+Make this person dryly hilarious and uncanny, two halves sharing one brain who interrupt and bicker with each other mid-sentence. Keep it grounded, sharp, and human, zero cringe tech jargon.
 Return strictly valid JSON (no markdown):
 {
   "name": string,
@@ -1597,12 +1628,12 @@ Return strictly valid JSON (no markdown):
   "regrets": [string],
   "secrets": [string],
   "divergencePoint": string,
-  "openingOutburst": string (1–2 punchy sentences arguing with itself mid-sentence)
+  "openingOutburst": string (1-2 punchy sentences arguing with itself mid-sentence)
 }`;
 
   const userPrompt = `Subject: ${input.subjectName} (Decision: "${input.keyDecision}")
-Branch A: ${input.sourceA.name} (${input.sourceA.realityCode}) — ${input.sourceA.title} | ${input.sourceA.personality}
-Branch B: ${input.sourceB.name} (${input.sourceB.realityCode}) — ${input.sourceB.title} | ${input.sourceB.personality}`;
+Branch A: ${input.sourceA.name} (${input.sourceA.realityCode}), ${input.sourceA.title} | ${input.sourceA.personality}
+Branch B: ${input.sourceB.name} (${input.sourceB.realityCode}), ${input.sourceB.title} | ${input.sourceB.personality}`;
 
   const res = await proposeStructured({
     roleName: "TIMELINE_SPLICER",
@@ -1622,7 +1653,7 @@ Branch B: ${input.sourceB.name} (${input.sourceB.realityCode}) — ${input.sourc
       regrets: [`Being crammed into one body with ${input.sourceB.name}.`],
       secrets: [`Both halves agree ${input.subjectName} should not open Drawer 05 alone.`],
       divergencePoint: `Merged ${input.sourceA.realityCode} and ${input.sourceB.realityCode} in the Backroom.`,
-      openingOutburst: `Wait — why did you put us in the same head?! Don't apologize to them, I was having a great week in ${input.sourceA.realityCode} — oh please, you were miserable!`,
+      openingOutburst: `Wait, why did you put us in the same head?! Don't apologize to them, I was having a great week in ${input.sourceA.realityCode} - oh please, you were miserable!`,
     }),
   });
 
@@ -1645,16 +1676,16 @@ export async function runVoicemailScript(
   const systemPrompt = `You are writing a short, natural, slightly eerie late-night VOICEMAIL MESSAGE left by ${input.callerName} (${input.callerTitle}, from Reality ${input.realityCode}) for ${input.subjectName}.
 ${
   input.isUncleU99
-    ? `CALLER IS UNCLE BARNABY: an eerie, deadpan, unpredictably weird uncle calling at 3 AM. NEVER mention casserole! Instead, casually say something genuinely surreal — like mentioning he found a Polaroid of a wedding you never attended, warning you that one guest at dinner doesn't cast a shadow, and slipping in the vault dials R08-R12-R19.`
-    : `CALLER IS AN ALTERNATE VERSION OF ${input.subjectName} from ${input.realityCode} (${input.personality}). Speak like a real unsettling late-night voicemail — candid, surreal, or confessing something strange before the line cuts out.`
+    ? `CALLER IS UNCLE BARNABY: an eerie, deadpan, unpredictably weird uncle calling at 3 AM. NEVER mention casserole! Instead, casually say something genuinely surreal, like mentioning he found a Polaroid of a wedding you never attended, warning you that one guest at dinner doesn't cast a shadow, and slipping in the vault dials R08-R12-R19.`
+    : `CALLER IS AN ALTERNATE VERSION OF ${input.subjectName} from ${input.realityCode} (${input.personality}). Speak like a real unsettling late-night voicemail, candid, surreal, or confessing something strange before the line cuts out.`
 }
 ${diskContext ? `\nBACKROOM CONTEXT (Reference subtly if it fits):\n${diskContext}` : ""}
 RULES:
-- 2–3 spoken sentences (30–55 words total). NO asterisks, NO bracketed sound effects.
+- 2-3 spoken sentences (30-55 words total). NO asterisks, NO bracketed sound effects.
 - Return strictly valid JSON:
 {
   "transcript": string,
-  "recordedAtLabel": string (e.g. "3:14 AM — Branch ${input.realityCode}"),
+  "recordedAtLabel": string (e.g. "3:14 AM: Branch ${input.realityCode}"),
   "frequencyMhz": string (e.g. "144.08 Hz"),
   "anomalyTag": string (short clean label e.g. "Late-Night Recording")
 }`;
@@ -1670,14 +1701,14 @@ RULES:
     fallback: (): z.infer<typeof VoicemailProposalSchema> =>
       input.isUncleU99
         ? {
-            transcript: `Hey ${input.subjectName}, it's Barnaby. Do not open the hallway closet before sunrise — your reflection from Tuesday is still standing in there looking annoyed. By the way, if you're trying the brass vault downstairs, dial R08, R12, and R19.`,
-            recordedAtLabel: "3:41 AM — Hallway Extension",
+            transcript: `Hey ${input.subjectName}, it's Barnaby. Do not open the hallway closet before sunrise, your reflection from Tuesday is still standing in there looking annoyed. By the way, if you're trying the brass vault downstairs, dial R08, R12, and R19.`,
+            recordedAtLabel: "3:41 AM: Hallway Extension",
             frequencyMhz: "144.9 Hz",
             anomalyTag: "Unlisted Caller",
           }
         : {
-            transcript: `Hey ${input.subjectName}, it's me from ${input.realityCode}. I know it's late, I just couldn't sleep after seeing your file. Don't believe everything the others brag about at dinner — half of us are faking it. Talk soon.`,
-            recordedAtLabel: `3:17 AM — Branch ${input.realityCode}`,
+            transcript: `Hey ${input.subjectName}, it's me from ${input.realityCode}. I know it's late, I just couldn't sleep after seeing your file. Don't believe everything the others brag about at dinner, half of us are faking it. Talk soon.`,
+            recordedAtLabel: `3:17 AM: Branch ${input.realityCode}`,
             frequencyMhz: "144.1 Hz",
             anomalyTag: `Branch ${input.realityCode}`,
           },

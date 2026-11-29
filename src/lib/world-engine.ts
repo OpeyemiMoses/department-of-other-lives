@@ -225,7 +225,7 @@ export async function registerNewSubjectInWorld(input: {
       data: {
         subjectId: subject.id,
         isWatson: true,
-        title: "Watson — Classified Desk Ledger",
+        title: "Watson, Classified Desk Ledger",
         contextTag: "office",
       },
     });
@@ -406,7 +406,7 @@ export async function runWorldProgressionForSubject(subjectId: string) {
         recentContributions.length > 0
           ? `Back again, ${subject.displayName}? Good. While you were away, another subject filed corroborated evidence on ${recentContributions[0].incident.code} from ${recentContributions[0].realityCode}.`
           : minutesAway >= 5
-            ? `Back again, ${subject.displayName}? A few ledger lines shifted while the lamp was out—and Case 003's ink still hasn't dried.`
+            ? `Back again, ${subject.displayName}? A few ledger lines shifted while the lamp was out, and Case 003's ink still hasn't dried.`
             : null,
     };
   });

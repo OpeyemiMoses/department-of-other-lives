@@ -113,7 +113,7 @@ export async function POST(req: Request) {
           lifeEvents: proposal.lifeEvents,
           regrets: proposal.regrets,
           secrets: proposal.secrets,
-          relationshipToOriginal: `Illegal Sprite Memory Splice (${sourceA.realityCode} × ${sourceB.realityCode}) — argues with itself inside one mind.`,
+          relationshipToOriginal: `Illegal Sprite Memory Splice (${sourceA.realityCode} × ${sourceB.realityCode}), argues with itself inside one mind.`,
           divergencePoint: proposal.divergencePoint,
           portraitConfig: {
             accent: "#e855c5",

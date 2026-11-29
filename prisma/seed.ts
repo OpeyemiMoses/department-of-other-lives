@@ -17,7 +17,7 @@ export async function seedCanonicalWorld(client: PrismaClient = prisma) {
     create: {
       singletonKey: "CANONICAL",
       cycleNumber: 418,
-      eraLabel: "EPOCH IV — MERIDIAN DRIFT",
+      eraLabel: "EPOCH IV: MERIDIAN DRIFT",
       anomalyIndex: 37,
     },
   });

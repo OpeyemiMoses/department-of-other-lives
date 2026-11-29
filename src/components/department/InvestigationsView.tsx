@@ -126,25 +126,25 @@ const CASE_DEDUCTIONS: Record<string, CaseDeductionPuzzle> = {
         text: "Two unrelated twins happened to die six months apart in neighboring worlds.",
         correct: false,
         feedback:
-          "Watson: 'Look closer at the UV ink analysis — the same fountain pen nib scratch appears on BOTH certificates. That's no coincidence!'",
+          "Watson: 'Look closer at the UV ink analysis, the same fountain pen nib scratch appears on BOTH certificates. That's no coincidence!'",
       },
       {
         id: "b",
         text: "One Department clerk crossed realities to stage two deaths so Vance could slip into R09 alive.",
         correct: true,
         feedback:
-          "DEDUCTION CONFIRMED! Same pen nib + 1989 burgundy ink proves an inside cross-reality forgery — Arthur Vance is still alive in R09!",
+          "DEDUCTION CONFIRMED! Same pen nib + 1989 burgundy ink proves an inside cross-reality forgery, Arthur Vance is still alive in R09!",
       },
       {
         id: "c",
         text: "A printing press jammed and duplicated the May R01 document.",
         correct: false,
         feedback:
-          "Watson: 'A jammed press can't change the date from May 14 to November 02 — nor move the signature into R02!'",
+          "Watson: 'A jammed press can't change the date from May 14 to November 02, nor move the signature into R02!'",
       },
     ],
     killerQuestion:
-      "I cracked the ink forgery — both certificates came from the same pen nib. Where is Arthur Vance hiding in R09?",
+      "I cracked the ink forgery, both certificates came from the same pen nib. Where is Arthur Vance hiding in R09?",
   },
   "CASE-002": {
     question:
@@ -169,7 +169,7 @@ const CASE_DEDUCTIONS: Record<string, CaseDeductionPuzzle> = {
         text: "They retired voluntarily and deleted their own file from the registry.",
         correct: false,
         feedback:
-          "Watson: 'Check the graphite rubbing left on Seat 7B — nobody leaves an urgent keyhole warning if they retired peacefully!'",
+          "Watson: 'Check the graphite rubbing left on Seat 7B, nobody leaves an urgent keyhole warning if they retired peacefully!'",
       },
     ],
     killerQuestion:
@@ -177,21 +177,21 @@ const CASE_DEDUCTIONS: Record<string, CaseDeductionPuzzle> = {
   },
   "CASE-003": {
     question:
-      "FORENSIC CONTRADICTION: Form 000-Z carries YOUR subject file stamped in 1989 — decades before you unlocked the Evidence Book. Who placed it there?",
+      "FORENSIC CONTRADICTION: Form 000-Z carries YOUR subject file stamped in 1989, decades before you unlocked the Evidence Book. Who placed it there?",
     options: [
       {
         id: "a",
         text: "A clerical calendar typo accidentally printed 1989 instead of this year.",
         correct: false,
         feedback:
-          "Watson: 'Iron-gall ink ages chemically — UV spectrometry proved that paper genuinely sat in Annex R19 for 37 years!'",
+          "Watson: 'Iron-gall ink ages chemically, UV spectrometry proved that paper genuinely sat in Annex R19 for 37 years!'",
       },
       {
         id: "b",
         text: "Elena Kestrel smuggled your pre-dated file and brass key out of pruned Reality R18 to lead you to R20.",
         correct: true,
         feedback:
-          "DEDUCTION CONFIRMED! Elena Kestrel's 1989 burgundy flourish matches R18's final night — the Evidence Book was sent directly to YOU!",
+          "DEDUCTION CONFIRMED! Elena Kestrel's 1989 burgundy flourish matches R18's final night, the Evidence Book was sent directly to YOU!",
       },
       {
         id: "c",
@@ -206,28 +206,28 @@ const CASE_DEDUCTIONS: Record<string, CaseDeductionPuzzle> = {
   },
   "CASE-004": {
     question:
-      "PERSONAL HOMICIDE CONTRADICTION: Your fingerprints and phone number are at the R06 scene — yet UV audio analysis proves you were asleep in R01. Who actually ordered the dinner for six?",
+      "PERSONAL HOMICIDE CONTRADICTION: Your fingerprints and phone number are at the R06 scene, yet UV audio analysis proves you were asleep in R01. Who actually ordered the dinner for six?",
     options: [
       {
         id: "a",
         text: "You sleepwalked across dimensions and forgot you committed murder.",
         correct: false,
         feedback:
-          "Watson: 'Two separate heartbeats were captured on the 2:41 AM wiretap — someone cloned your voice.'",
+          "Watson: 'Two separate heartbeats were captured on the 2:41 AM wiretap, someone cloned your voice.'",
       },
       {
         id: "b",
         text: "Your smug R09 self stamped the back of the check to cut down memory leaks into their perfect life.",
         correct: true,
         feedback:
-          "DEDUCTION CONFIRMED! R09's hidden UV seal on the dinner check matches the ash on the autopsy margin — now confront your own alternate selves!",
+          "DEDUCTION CONFIRMED! R09's hidden UV seal on the dinner check matches the ash on the autopsy margin, now confront your own alternate selves!",
       },
       {
         id: "c",
         text: "Uncle Barnaby ate the sixth meal by mistake.",
         correct: false,
         feedback:
-          "Watson: 'Barnaby left the silver coin tip, yes — but look under UV light on the back of SELF-4C.'",
+          "Watson: 'Barnaby left the silver coin tip, yes, but look under UV light on the back of SELF-4C.'",
       },
     ],
     killerQuestion:
@@ -256,7 +256,7 @@ const CASE_DEDUCTIONS: Record<string, CaseDeductionPuzzle> = {
         text: "A Department clerk pasted someone else's childhood into your folder by accident.",
         correct: false,
         feedback:
-          "Watson: 'Check the second coffee receipt under UV light — someone signed YOUR cursive nine miles away four minutes later.'",
+          "Watson: 'Check the second coffee receipt under UV light, someone signed YOUR cursive nine miles away four minutes later.'",
       },
     ],
     killerQuestion:
@@ -264,7 +264,7 @@ const CASE_DEDUCTIONS: Record<string, CaseDeductionPuzzle> = {
   },
   "CASE-006": {
     question:
-      "TEMPORAL DINING LOOP: Six Polaroids of tonight's exact Thanksgiving exist from 1994 through tomorrow, with one fewer version of you each time — and Barnaby never ages. Who is Uncle Barnaby?",
+      "TEMPORAL DINING LOOP: Six Polaroids of tonight's exact Thanksgiving exist from 1994 through tomorrow, with one fewer version of you each time, and Barnaby never ages. Who is Uncle Barnaby?",
     options: [
       {
         id: "a",
@@ -275,17 +275,17 @@ const CASE_DEDUCTIONS: Record<string, CaseDeductionPuzzle> = {
       },
       {
         id: "b",
-        text: "He isn't your uncle — he is the sole survivor of Dinner #1 in 1994, still holding onto his chair.",
+        text: "He isn't your uncle, he is the sole survivor of Dinner #1 in 1994, still holding onto his chair.",
         correct: true,
         feedback:
-          "DEDUCTION CONFIRMED! The UV engraving inside Barnaby's stopped 8:47 PM watch reveals the truth — now decide whether to break the loop tonight!",
+          "DEDUCTION CONFIRMED! The UV engraving inside Barnaby's stopped 8:47 PM watch reveals the truth, now decide whether to break the loop tonight!",
       },
       {
         id: "c",
         text: "A hired actor the Department rents every November.",
         correct: false,
         feedback:
-          "Watson: 'Shine the UV lamp inside the stopped wristwatch (SELF-6B) — the answer is engraved inside the lid.'",
+          "Watson: 'Shine the UV lamp inside the stopped wristwatch (SELF-6B), the answer is engraved inside the lid.'",
       },
     ],
     killerQuestion:
@@ -560,7 +560,7 @@ export function InvestigationsView({
           <div className="wood-panel rounded-2xl flex flex-col min-h-[540px] overflow-hidden">
             <div className="px-5 py-3.5 border-b border-[#b58443]/40 bg-[#2b1a10]">
               <div className="font-mono text-[10px] text-[#f2c472] uppercase">
-                {activeCase.code} — {activeCase.title}
+                {activeCase.code}: {activeCase.title}
               </div>
               <div className="font-serif text-xl font-bold text-[#fff4de]">
                 Witness Cross-Examination: {activeWitness.name}
@@ -622,7 +622,7 @@ export function InvestigationsView({
                     : []),
                   "Where did you actually see him last?",
                   "Who else was in the room when that document was signed?",
-                  "Be straight with me — what are you afraid of in Annex R19?",
+                  "Be straight with me, what are you afraid of in Annex R19?",
                 ].map((q) => (
                   <button
                     key={q}
@@ -781,7 +781,7 @@ export function InvestigationsView({
           {linkSource && (
             <div className="relative z-10 mb-4 text-center">
               <span className="px-4 py-1.5 rounded-full bg-dool-burgundy text-white font-mono text-xs shadow-lg">
-                RED THREAD PINNED TO {linkSource} — CLICK A SECOND EVIDENCE CARD TO CONNECT
+                RED THREAD PINNED TO {linkSource}: CLICK A SECOND EVIDENCE CARD TO CONNECT
               </span>
             </div>
           )}
@@ -888,14 +888,14 @@ export function InvestigationsView({
           </div>
         </div>
 
-        {/* PLAYABLE DETECTIVE DEDUCTION PUZZLE — CRACK THE CASE CONTRADICTION! */}
+        {/* PLAYABLE DETECTIVE DEDUCTION PUZZLE: CRACK THE CASE CONTRADICTION! */}
         {puzzle && (
           <div className="wood-panel rounded-2xl p-6 space-y-4 border-2 border-[#d4a259]/75">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Lightbulb className="h-5 w-5 text-[#ffd97d]" />
                 <h2 className="font-serif text-2xl font-bold text-[#fce4b4]">
-                  Detective Deduction — Crack the Contradiction
+                  Detective Deduction, Crack the Contradiction
                 </h2>
               </div>
               {deductionCracked && (
@@ -1176,7 +1176,7 @@ export function InvestigationsView({
     );
   }
 
-  /* === PERSONAL SELF-CASES (004–006) + DEPARTMENT PRIORITY CASES (001–003) === */
+  /* === PERSONAL SELF-CASES (004-006) + DEPARTMENT PRIORITY CASES (001-003) === */
   const personalCases = cases.filter((c) => c.isPersonal);
   const departmentCases = cases.filter((c) => !c.isPersonal);
 
@@ -1217,7 +1217,7 @@ export function InvestigationsView({
           />
         </div>
         <span className="font-mono text-xs font-bold text-dool-burgundy">
-          {c.subjectCase?.progress ?? 10}% — OPEN FILE →
+          {c.subjectCase?.progress ?? 10}%, OPEN FILE →
         </span>
       </div>
     </motion.button>
@@ -1233,7 +1233,7 @@ export function InvestigationsView({
           Investigations
         </h1>
         <p className="mt-1.5 text-sm text-[#c7b398] max-w-2xl leading-relaxed">
-          Three personal files directly implicating you — plus three interconnected Department investigations. Inspect exhibits under UV light, interrogate your own alternate selves, and seal rulings that follow you back to dinner.
+          Three personal files directly implicating you, plus three interconnected Department investigations. Inspect exhibits under UV light, interrogate your own alternate selves, and seal rulings that follow you back to dinner.
         </p>
       </div>
 
@@ -1244,7 +1244,7 @@ export function InvestigationsView({
               Personal Files About You
             </h2>
             <span className="font-mono text-[11px] text-[#b89c78] uppercase">
-              Cases 004 – 006 · Suspects: Your Other Selves
+              Cases 004-006 · Suspects: Your Other Selves
             </span>
           </div>
           <div className="grid grid-cols-1 gap-5">
@@ -1260,7 +1260,7 @@ export function InvestigationsView({
               Department Priority Archives
             </h2>
             <span className="font-mono text-[11px] text-[#b89c78] uppercase">
-              Cases 001 – 003
+              Cases 001-003
             </span>
           </div>
           <div className="grid grid-cols-1 gap-5">

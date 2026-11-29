@@ -239,7 +239,7 @@ export function MyFileView() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono text-xs font-bold text-dool-burgundy">
-                      {dec.case.code} — {dec.case.title}
+                      {dec.case.code}: {dec.case.title}
                     </span>
                     <StatusBadge status={dec.worldImpactTag} />
                   </div>
@@ -267,7 +267,7 @@ export function MyFileView() {
               <div className="text-xs font-mono text-dool-inkFaded">
                 ORIGINAL FILING CLERK:{" "}
                 <RedactedText
-                  text="ELENA KESTREL — ARCHIVE SEAL #009 (1974)"
+                  text="ELENA KESTREL: ARCHIVE SEAL #009 (1974)"
                   revealable
                   onPaper
                 />

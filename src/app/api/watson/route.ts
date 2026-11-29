@@ -21,7 +21,7 @@ async function getOrCreateWatsonConversation(subjectId: string) {
     data: {
       subjectId,
       isWatson: true,
-      title: "Watson — Classified Desk Ledger",
+      title: "Watson, Classified Desk Ledger",
       contextTag: "office",
     },
     include: { messages: true },
@@ -98,7 +98,7 @@ export async function POST(req: Request) {
         contextTag: parsed.data.contextTag,
         currentReality: parsed.data.currentReality,
         activeCaseSummary: activeCase
-          ? `${activeCase.code}: ${activeCase.title} — ${activeCase.summary}`
+          ? `${activeCase.code}: ${activeCase.title}: ${activeCase.summary}`
           : undefined,
         recentMessages: conversation.messages.slice(-10).map((m) => ({
           sender: m.sender,

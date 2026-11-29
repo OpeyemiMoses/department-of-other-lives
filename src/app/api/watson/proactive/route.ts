@@ -57,7 +57,7 @@ export async function POST(req: Request) {
         data: {
           subjectId: auth.subject.id,
           isWatson: true,
-          title: "Watson — Classified Desk Ledger",
+          title: "Watson, Classified Desk Ledger",
           contextTag: parsed.data.realityCode || "office",
         },
       });

@@ -24,7 +24,7 @@ export const CANONICAL_REALITIES: SeedReality[] = [
     code: "R01",
     orderIndex: 1,
     name: "The Original",
-    tagline: "Your anchor reality. Familiar—except at the margins.",
+    tagline: "Your anchor reality. Familiar, except at the margins.",
     atmosphereTheme: "amber-dusk",
     paletteAccent: "#D6A568",
     lightingMood: "Warm tungsten dusk over wet cobblestones",
@@ -53,7 +53,7 @@ export const CANONICAL_REALITIES: SeedReality[] = [
       },
     ],
     accessStatus: "ACCESSIBLE",
-    globalState: "STABLE — MINOR DRIFT",
+    globalState: "STABLE: MINOR DRIFT",
     depthTier: 1,
   },
   {
@@ -71,7 +71,7 @@ export const CANONICAL_REALITIES: SeedReality[] = [
     rules: [
       "Subjects experience involuntary recall of conversations they never actually had.",
       "Letters written in R02 occasionally arrive in R01 pockets with blurred postmarks.",
-      "No one in R02 admits to regretting the alternate path—until questioned directly.",
+      "No one in R02 admits to regretting the alternate path, until questioned directly.",
     ],
     population: "7.92 Billion",
     history:
@@ -99,7 +99,7 @@ export const CANONICAL_REALITIES: SeedReality[] = [
     architectureStyle: "Half-erased libraries, sunken amphitheaters, unmarked facades",
     soundProfile: "hollow-wind-chimes",
     description:
-      "A hushed metropolis of faded signage and unnamed streets. Anything forgotten by three consecutive generations in R01 drifts here intact—including people.",
+      "A hushed metropolis of faded signage and unnamed streets. Anything forgotten by three consecutive generations in R01 drifts here intact, including people.",
     rules: [
       "Unwritten facts fade from visitor memory within six hours unless inked in archival ledger stock.",
       "Mirrors reflect how you looked five years ago.",
@@ -159,7 +159,7 @@ export const CANONICAL_REALITIES: SeedReality[] = [
     tagline: "Consequence arrives first; the choice comes later.",
     atmosphereTheme: "copper-teal",
     paletteAccent: "#5FA3A0",
-    lightingMood: "Inverted twilight—shadows lean toward the lamps",
+    lightingMood: "Inverted twilight, shadows lean toward the lamps",
     architectureStyle: "Symmetrical brass observatories and mirrored canals",
     soundProfile: "reversed-piano-pulse",
     description:
@@ -171,7 +171,7 @@ export const CANONICAL_REALITIES: SeedReality[] = [
     ],
     population: "6.3 Billion",
     history:
-      "Charted by Inspector H. Mirella in 1984—though her final report arrived at headquarters three weeks before she departed.",
+      "Charted by Inspector H. Mirella in 1984, though her final report arrived at headquarters three weeks before she departed.",
     knownAnomalies: [
       {
         id: "ANOM-R05-A",
@@ -258,13 +258,13 @@ export const CANONICAL_REALITIES: SeedReality[] = [
     description:
       "A hauntingly preserved Earth emptied in a single undocumented afternoon. Streetlights still cycle on automated grids, and coffee cups still sit warm inside one downtown archive.",
     rules: [
-      "Footsteps echo twice—once yours, once half a beat delayed.",
+      "Footsteps echo twice, once yours, once half a beat delayed.",
       "Automated transit runs on schedule for zero passengers.",
       "Anything moved in R08 is mysteriously returned to its original spot by dawn.",
     ],
     population: "0 (Verified)",
     history:
-      "Evacuation Event Zero remains sealed at Director level. Field agents use R08 as a dead-drop corridor—until signals began broadcasting from its central tower.",
+      "Evacuation Event Zero remains sealed at Director level. Field agents use R08 as a dead-drop corridor, until signals began broadcasting from its central tower.",
     knownAnomalies: [
       {
         id: "ANOM-R08-A",
@@ -281,14 +281,14 @@ export const CANONICAL_REALITIES: SeedReality[] = [
     code: "R09",
     orderIndex: 9,
     name: "The Perfect Life",
-    tagline: "Everything you ever wished for—and the quiet price behind the glass.",
+    tagline: "Everything you ever wished for, and the quiet price behind the glass.",
     atmosphereTheme: "champagne-rose",
     paletteAccent: "#DFB27C",
     lightingMood: "Soft honeyed daylight with suspiciously cloudless skies",
     architectureStyle: "Sunlit terraces, spotless avenues, warm wood-and-glass pavilions",
     soundProfile: "warm-vinyl-hum",
     description:
-      "A disarmingly idyllic reality engineered around personal fulfillment. Every alternate self here appears thriving, calm, and beloved—yet none can remember what happened last winter.",
+      "A disarmingly idyllic reality engineered around personal fulfillment. Every alternate self here appears thriving, calm, and beloved, yet none can remember what happened last winter.",
     rules: [
       "Minor inconveniences self-correct before anyone notices.",
       "Asking an inhabitant about loss causes them to change the subject with identical phrasing.",
@@ -353,7 +353,7 @@ export const CANONICAL_REALITIES: SeedReality[] = [
       "A reality where bifurcation occurred internally: two instances of each person coexist, splitting work, homes, and loyalties under strict municipal pairing laws.",
     rules: [
       "Pairs must never occupy the same courtroom or ballot booth.",
-      "Identity fraud is the highest felony—and the most common secret.",
+      "Identity fraud is the highest felony, and the most common secret.",
       "Visitors are routinely mistaken for an unregistered second half.",
     ],
     population: "15.2 Billion",
@@ -400,7 +400,7 @@ export const CANONICAL_REALITIES: SeedReality[] = [
       },
     ],
     accessStatus: "ACCESSIBLE",
-    globalState: "CRITICAL — ACTIVE INCIDENT",
+    globalState: "CRITICAL: ACTIVE INCIDENT",
     depthTier: 2,
   },
   {
@@ -417,7 +417,7 @@ export const CANONICAL_REALITIES: SeedReality[] = [
       "A semi-lucid reality woven from recurring human dream geography. Streets re-route behind your back, yet the people you meet here speak with startling honesty.",
     rules: [
       "Never look at a clock twice in the same minute.",
-      "Doors open onto the room you expect least—unless you hold an anchor token.",
+      "Doors open onto the room you expect least, unless you hold an anchor token.",
       "Secrets spoken in R13 persist as vivid dreams in R01 the following night.",
     ],
     population: "Fluid",
@@ -470,7 +470,7 @@ export const CANONICAL_REALITIES: SeedReality[] = [
     code: "R15",
     orderIndex: 15,
     name: "The Forgotten Future",
-    tagline: "The 2050 that 1968 promised—rusted, luminous, and abandoned mid-flight.",
+    tagline: "The 2050 that 1968 promised, rusted, luminous, and abandoned mid-flight.",
     atmosphereTheme: "cobalt-amber",
     paletteAccent: "#5F8BB8",
     lightingMood: "Sodium-gold skyways above deep cobalt fog",
@@ -501,7 +501,7 @@ export const CANONICAL_REALITIES: SeedReality[] = [
     code: "R16",
     orderIndex: 16,
     name: "The Infinite City",
-    tagline: "There is no countryside, no ocean—only wards stacked into the clouds.",
+    tagline: "There is no countryside, no ocean, only wards stacked into the clouds.",
     atmosphereTheme: "bronze-nocturne",
     paletteAccent: "#B87C4C",
     lightingMood: "Endless tiers of amber windows fading into nocturnal mist",
@@ -543,7 +543,7 @@ export const CANONICAL_REALITIES: SeedReality[] = [
     rules: [
       "Only one visitor may enter the beacon gallery at a time.",
       "The Keeper recognizes every subject by their cadence before seeing their name.",
-      "No recording may be removed—only listened to and remembered.",
+      "No recording may be removed, only listened to and remembered.",
     ],
     population: "1",
     history:
@@ -564,7 +564,7 @@ export const CANONICAL_REALITIES: SeedReality[] = [
     code: "R18",
     orderIndex: 18,
     name: "The Dead Timeline",
-    tagline: "A branch officially pruned in 1989—yet footprints still appear in the frost.",
+    tagline: "A branch officially pruned in 1989, yet footprints still appear in the frost.",
     atmosphereTheme: "ash-crimson",
     paletteAccent: "#8F3937",
     lightingMood: "Dim red eclipse glow over frozen glass plains",
@@ -589,7 +589,7 @@ export const CANONICAL_REALITIES: SeedReality[] = [
       },
     ],
     accessStatus: "RESTRICTED",
-    restrictionReason: "Quarantine Protocol Active — Clearance granted after resolving or advancing Case 002.",
+    restrictionReason: "Quarantine Protocol Active, Clearance granted after resolving or advancing Case 002.",
     globalState: "QUARANTINED",
     depthTier: 3,
   },
@@ -597,16 +597,16 @@ export const CANONICAL_REALITIES: SeedReality[] = [
     code: "R19",
     orderIndex: 19,
     name: "The Observation",
-    tagline: "The panopticon floor where every other reality is watched—and indexed.",
+    tagline: "The panopticon floor where every other reality is watched, and indexed.",
     atmosphereTheme: "obsidian-crimson",
     paletteAccent: "#9E2A2B",
     lightingMood: "Cathedral shafts of warm light piercing towering black filing stacks",
     architectureStyle: "Infinite archival balconies, brass lenses, pneumatic tube cathedrals",
     soundProfile: "deep-archive-tick",
     description:
-      "The liminal administrative plane from which the Department of Other Lives operates—or perhaps where something older than the Department watches us all.",
+      "The liminal administrative plane from which the Department of Other Lives operates, or perhaps where something older than the Department watches us all.",
     rules: [
-      "Every subject has a drawer here—even those who never opened the Evidence Book.",
+      "Every subject has a drawer here, even those who never opened the Evidence Book.",
       "Never read the last page of your own drawer without Watson present.",
       "Staff badges older than 1947 have no names printed on them.",
     ],
@@ -622,7 +622,7 @@ export const CANONICAL_REALITIES: SeedReality[] = [
       },
     ],
     accessStatus: "RESTRICTED",
-    restrictionReason: "Director-Level Annex — Accessible via Case 003 evidence calibration.",
+    restrictionReason: "Director-Level Annex, Accessible via Case 003 evidence calibration.",
     globalState: "WATCHING",
     depthTier: 3,
   },
@@ -634,7 +634,7 @@ export const CANONICAL_REALITIES: SeedReality[] = [
     atmosphereTheme: "void-burgundy",
     paletteAccent: "#792B29",
     lightingMood: "Near-total blackness interrupted only by pulsing burgundy seal fractures",
-    architectureStyle: "[REDACTED — STRUCTURAL RECORDS EXPUNGED]",
+    architectureStyle: "[REDACTED: STRUCTURAL RECORDS EXPUNGED]",
     soundProfile: "void-heartbeat",
     description:
       "The twentieth coordinate exists in every Department ledger, yet all survey notes have been blacked out. Only shared cross-subject convergence can fracture its seal.",
@@ -655,8 +655,8 @@ export const CANONICAL_REALITIES: SeedReality[] = [
       },
     ],
     accessStatus: "LOCKED",
-    restrictionReason: "SEALED BY FIRST DIRECTOR — Requires Multiverse Convergence (Global Incident progress + Case 003).",
-    globalState: "SEALED — FRACTURING",
+    restrictionReason: "SEALED BY FIRST DIRECTOR: Requires Multiverse Convergence (Global Incident progress + Case 003).",
+    globalState: "SEALED: FRACTURING",
     depthTier: 4,
   },
 ];
@@ -697,7 +697,7 @@ export const CANONICAL_CASES = [
     classification: "CONFIDENTIAL",
     priority: "URGENT",
     summary:
-      "Archivist Arthur Vance appears in certified death ledgers in both R02 (The Unchosen) and R04 (The Immortal) — yet eyewitnesses in both realities swear he spoke to them this week.",
+      "Archivist Arthur Vance appears in certified death ledgers in both R02 (The Unchosen) and R04 (The Immortal), yet eyewitnesses in both realities swear he spoke to them this week.",
     openingBrief:
       "Four conflicting documents landed on the Priority Desk at 03:14. Both death certificates carry legitimate municipal seals, yet one bears the personal counter-signature of a former Department clerk who vanished in 1989. Examine the records, question the witnesses, and decide how the Department should rule on Vance's continuity.",
     connectedRealities: ["R01", "R02", "R04", "R11"],
@@ -715,7 +715,7 @@ export const CANONICAL_CASES = [
         label: "Quietly Shelve the Certificates & Protect Vance's Split Life",
         summary: "Seal both death records under Humanitarian Drift so Vance can survive in R02.",
         consequence:
-          "Vance secretly sends you a brass transit note referencing R12's missing registry, warming Watson's trust—though the Continuity Checker logs a warning on your Subject File.",
+          "Vance secretly sends you a brass transit note referencing R12's missing registry, warming Watson's trust, though the Continuity Checker logs a warning on your Subject File.",
         worldImpactTag: "MERCY_PROTOCOL",
       },
       {
@@ -723,7 +723,7 @@ export const CANONICAL_CASES = [
         label: "Order a Mandatory Continuity Collapse on R04",
         summary: "Declare the R04 death authoritative and revoke Vance's cross-reality transit rights.",
         consequence:
-          "R04's Probate Tribunal applauds the enforcement, stabilizing the R02–R04 seam, but R02's witness cuts all contact and warns you not to trust the Director.",
+          "R04's Probate Tribunal applauds the enforcement, stabilizing the R02, R04 seam, but R02's witness cuts all contact and warns you not to trust the Director.",
         worldImpactTag: "LEDGER_ENFORCED",
       },
     ],
@@ -735,16 +735,16 @@ export const CANONICAL_CASES = [
         realityCode: "R02",
         summary: "Certifies Arthur Vance deceased on October 14 in Northgate Parish, R02.",
         inspectableDetails: {
-          issuer: "Northgate Civic Registrar — R02",
-          dateStamped: "14 OCT — CYCLE 418",
+          issuer: "Northgate Civic Registrar, R02",
+          dateStamped: "14 OCT: CYCLE 418",
           inkAnalysis: "Standard iron-gall civic ink, except the bottom margin carries R04 gold dust.",
           annotations: [
             "Cause of death line overwritten twice: 'Cardiac failure' over 'Transit Exhaustion'.",
-            "Witness box signed by Clara Osei — who insists she attended his lecture two days later.",
+            "Witness box signed by Clara Osei, who insists she attended his lecture two days later.",
           ],
         },
         hiddenClue: "Under oblique light, an embossed R11 Symmetry Seal sits beneath the civic wax.",
-        redactionText: "NEXT OF KIN NOTIFIED VIA [REDACTED — ANNEX R19]",
+        redactionText: "NEXT OF KIN NOTIFIED VIA [REDACTED: ANNEX R19]",
         isClassified: false,
       },
       {
@@ -754,16 +754,16 @@ export const CANONICAL_CASES = [
         realityCode: "R04",
         summary: "A rare fatality docket in R04 declaring the exact same Arthur Vance deceased 36 hours earlier.",
         inspectableDetails: {
-          issuer: "High Probate Court of Geneva — R04",
-          dateStamped: "12 OCT — CYCLE 418",
+          issuer: "High Probate Court of Geneva, R04",
+          dateStamped: "12 OCT: CYCLE 418",
           inkAnalysis: "Archival gilded vellum. Authentic tribunal watermark.",
           annotations: [
-            "Body never presented to the tribunal — 'dissolved during Meridian crossing'.",
+            "Body never presented to the tribunal, 'dissolved during Meridian crossing'.",
             "Estate transferred to an unindexed holding box in R14.",
           ],
         },
         hiddenClue: "The probate docket number matches the locker number of a missing R12 train passenger.",
-        redactionText: "ESTATE EXECUTOR: [REDACTED — FORMER STAFF #009]",
+        redactionText: "ESTATE EXECUTOR: [REDACTED: FORMER STAFF #009]",
         isClassified: false,
       },
       {
@@ -774,15 +774,15 @@ export const CANONICAL_CASES = [
         summary: "An old departmental clearance slip validating both certificates with the same fountain pen.",
         inspectableDetails: {
           issuer: "D.O.O.L. Internal Registry (Archived 1989)",
-          dateStamped: "03 NOV 1989 — RE-STAMPED CYCLE 418",
+          dateStamped: "03 NOV 1989: RE-STAMPED CYCLE 418",
           inkAnalysis: "Burgundy Director-grade ink unavailable since 1989.",
           annotations: [
-            "Signature reads 'E. K. — Records'.",
+            "Signature reads 'E. K., Records'.",
             "Watson's pulse spikes whenever this slip is placed on the board.",
           ],
         },
         hiddenClue: "The exact same flourish on the capital 'E' appears on the sealed pre-birth file in Case 003.",
-        redactionText: "AUTHORIZED BY [E. KESTREL — PRUNED R18]",
+        redactionText: "AUTHORIZED BY [E. KESTREL: PRUNED R18]",
         isClassified: true,
       },
       {
@@ -792,8 +792,8 @@ export const CANONICAL_CASES = [
         realityCode: "R11",
         summary: "Sworn statements from two witnesses placing Arthur Vance alive in two separate cafes simultaneously.",
         inspectableDetails: {
-          issuer: "Field Interview Desk — D.O.O.L.",
-          dateStamped: "16 OCT — CYCLE 418",
+          issuer: "Field Interview Desk, D.O.O.L.",
+          dateStamped: "16 OCT: CYCLE 418",
           inkAnalysis: "Typewritten transcript with red marginalia.",
           annotations: [
             "Clara Osei (R02): 'He left his brass pocket watch on my table. It was running backward.'",
@@ -809,13 +809,13 @@ export const CANONICAL_CASES = [
   {
     code: "CASE-002",
     title: "The Missing Version",
-    subtitle: "An alternate self vanished from the registry—and someone else carries their memories.",
+    subtitle: "An alternate self vanished from the registry, and someone else carries their memories.",
     classification: "CLASSIFIED",
     priority: "HIGH",
     summary:
       "An entry in the Identity Registry dissolved overnight in R12 (The Missing), while a surviving version in R14 (The Borrowed) began recalling private childhood memories that were never theirs.",
     openingBrief:
-      "Identity erasure is supposed to be impossible without Director sign-off. Yet an entire alternate-life index card turned blank while R08's Empty Earth tower broadcast a rhythmic carrier code straight into R12. Trace the memory bleed, interrogate the brokerage witness, and determine who—or what—is harvesting alternate selves.",
+      "Identity erasure is supposed to be impossible without Director sign-off. Yet an entire alternate-life index card turned blank while R08's Empty Earth tower broadcast a rhythmic carrier code straight into R12. Trace the memory bleed, interrogate the brokerage witness, and determine who, or what, is harvesting alternate selves.",
     connectedRealities: ["R08", "R12", "R14", "R18"],
     decisionOptions: [
       {
@@ -831,7 +831,7 @@ export const CANONICAL_CASES = [
         label: "Keep the Signal Open & Trace the R14 Vault Buyer",
         summary: "Risk temporary memory drift to uncover who commissioned the identity extraction.",
         consequence:
-          "You intercept the Vault 7 transfer order—it was signed inside R19 (The Observation) using an automated Director key. Unlocks deeper clearance on Case 003.",
+          "You intercept the Vault 7 transfer order, it was signed inside R19 (The Observation) using an automated Director key. Unlocks deeper clearance on Case 003.",
         worldImpactTag: "BUYER_EXPOSED",
       },
       {
@@ -839,7 +839,7 @@ export const CANONICAL_CASES = [
         label: "Perform a Dual-Recall Sync Between Both Versions",
         summary: "Allow the surviving alternate to carry both memories intentionally as a living archive.",
         consequence:
-          "A new hybrid memory record is preserved permanently in your My File archive. Watson calls it reckless—and quietly brilliant.",
+          "A new hybrid memory record is preserved permanently in your My File archive. Watson calls it reckless, and quietly brilliant.",
         worldImpactTag: "MEMORY_PRESERVED",
       },
     ],
@@ -851,8 +851,8 @@ export const CANONICAL_CASES = [
         realityCode: "R12",
         summary: "An archival identity card whose typed name faded to pale ghost impressions overnight.",
         inspectableDetails: {
-          issuer: "Central Identity Registry — Platform 12",
-          dateStamped: "CYCLE 418 — ERASURE EVENT",
+          issuer: "Central Identity Registry, Platform 12",
+          dateStamped: "CYCLE 418: ERASURE EVENT",
           inkAnalysis: "Thermal fade pattern consistent with high-energy R08 broadcast interference.",
           annotations: [
             "Only the reality anchor code and three partial vowels remain readable.",
@@ -871,7 +871,7 @@ export const CANONICAL_CASES = [
         summary: "Magnetic reel captured from Tower 4 transmitting active subject codes across an empty planet.",
         inspectableDetails: {
           issuer: "Automated Field Probe #08",
-          dateStamped: "CYCLE 418 — 02:00 UTC",
+          dateStamped: "CYCLE 418-02:00 UTC",
           inkAnalysis: "Quarter-inch oxide tape; 144 Hz sub-carrier pulse.",
           annotations: [
             "Transmits every 47 minutes straight toward R12's railway concourse.",
@@ -889,16 +889,16 @@ export const CANONICAL_CASES = [
         realityCode: "R14",
         summary: "A gold-trimmed brokerage slip documenting an unauthorized deposit of personal memories.",
         inspectableDetails: {
-          issuer: "Meridian Life Exchange — Vault 7, R14",
+          issuer: "Meridian Life Exchange, Vault 7, R14",
           dateStamped: "CYCLE 418",
           inkAnalysis: "Embossed metallic gold foil over obsidian stock.",
           annotations: [
-            "Depositor listed simply as 'THE COLLECTOR — R19'.",
+            "Depositor listed simply as 'THE COLLECTOR: R19'.",
             "Contents: 'Seven formative years + one unmade promise'.",
           ],
         },
         hiddenClue: "The receipt serial number ends in your own subject registration prefix.",
-        redactionText: "BENEFICIARY ACCOUNT: [REDACTED — R20 ESCROW]",
+        redactionText: "BENEFICIARY ACCOUNT: [REDACTED: R20 ESCROW]",
         isClassified: true,
       },
     ],
@@ -912,7 +912,7 @@ export const CANONICAL_CASES = [
     summary:
       "Deep in the restricted stacks of R19 sits Form 000-Z: an aged dossier describing your exact turning point, signed decades before you ever picked up the brass key.",
     openingBrief:
-      "When Watson saw this folder, he closed his spectacles and went unusually silent. He recognizes the signature at the bottom—an archivist from the pruned timeline R18—but refuses to speak their name unless you assemble the corroborating proof yourself. Every choice here reshapes your standing inside the Department.",
+      "When Watson saw this folder, he closed his spectacles and went unusually silent. He recognizes the signature at the bottom, an archivist from the pruned timeline R18, but refuses to speak their name unless you assemble the corroborating proof yourself. Every choice here reshapes your standing inside the Department.",
     connectedRealities: ["R01", "R03", "R18", "R19", "R20"],
     decisionOptions: [
       {
@@ -920,7 +920,7 @@ export const CANONICAL_CASES = [
         label: "Confront Watson With the R18 Signature & Demand the Truth",
         summary: "Present the matched handwriting from Case 001 and insist Watson unlock his personal ledger.",
         consequence:
-          "Watson admits the signature belongs to Elena Kestrel—the archivist who built the Evidence Book to rescue subjects before R20 sealed. Your trust bond deepens permanently.",
+          "Watson admits the signature belongs to Elena Kestrel, the archivist who built the Evidence Book to rescue subjects before R20 sealed. Your trust bond deepens permanently.",
         worldImpactTag: "WATSON_CONFESSION",
       },
       {
@@ -936,19 +936,19 @@ export const CANONICAL_CASES = [
         label: "Enter Form 000-Z Into the Global R20 Convergence Ledger",
         summary: "Share the redacted coordinates with all Department subjects to crack R20's seal.",
         consequence:
-          "Only sanitized coordinates are published—your private dossier stays completely sealed—while Global Incident INC-003 surges toward unlocking The Restricted.",
+          "Only sanitized coordinates are published, your private dossier stays completely sealed, while Global Incident INC-003 surges toward unlocking The Restricted.",
         worldImpactTag: "R20_CONVERGENCE",
       },
     ],
     evidence: [
       {
         code: "EV-003-A",
-        title: "Form 000-Z — Pre-Birth Intake Folio",
+        title: "Form 000-Z: Pre-Birth Intake Folio",
         evidenceType: "DOCUMENT",
         realityCode: "R19",
         summary: "A yellowed departmental intake form dated 1974 describing your arrival at the Evidence Book.",
         inspectableDetails: {
-          issuer: "Department of Other Lives — Annex R19",
+          issuer: "Department of Other Lives, Annex R19",
           dateStamped: "19 NOV 1974",
           inkAnalysis: "Authentic 1970s ribbon ink; paper fiber verified 50+ years old.",
           annotations: [
@@ -968,14 +968,14 @@ export const CANONICAL_CASES = [
         summary: "A miniature cream page torn from an owl-sized leather notebook, spotted with frost.",
         inspectableDetails: {
           issuer: "Field Companion Personal Ledger",
-          dateStamped: "UNDATED — R18 EVACUATION",
+          dateStamped: "UNDATED: R18 EVACUATION",
           inkAnalysis: "Tiny precise fountain-pen script in warm sepia.",
           annotations: [
             "'Do not let the Director close this subject's file. They are the key to opening 20.'",
             "Signed with a small inked feather mark.",
           ],
         },
-        hiddenClue: "Watson didn't accidentally land on your desk—he waited specifically for your file to unlock.",
+        hiddenClue: "Watson didn't accidentally land on your desk, he waited specifically for your file to unlock.",
         redactionText: null,
         isClassified: true,
       },
@@ -987,14 +987,14 @@ export const CANONICAL_CASES = [
         summary: "A silver-gelatin darkroom strip showing a glowing burgundy fracture around a brass keyhole.",
         inspectableDetails: {
           issuer: "R19 Meridian Lens Array",
-          dateStamped: "CYCLE 418 — LIVE CAPTURE",
+          dateStamped: "CYCLE 418: LIVE CAPTURE",
           inkAnalysis: "Silver halide print; warm to the touch.",
           annotations: [
             "The keyhole silhouette is identical to the lock on the Evidence Book.",
             "Every time a subject registers, the fracture widens by 0.4 millimeters.",
           ],
         },
-        hiddenClue: "The Evidence Book is not just a record—it is the physical lock to R20.",
+        hiddenClue: "The Evidence Book is not just a record, it is the physical lock to R20.",
         redactionText: "PROTOCOL OMEGA: [AWAITING MULTI-SUBJECT CORROBORATION]",
         isClassified: true,
       },
@@ -1006,20 +1006,20 @@ export const CANONICAL_WITNESSES = [
   {
     code: "WIT-OSEI",
     name: "Clara Osei",
-    role: "Archival Lecturer (Witness — Case 001)",
+    role: "Archival Lecturer (Witness, Case 001)",
     realityCode: "R02",
     caseCode: "CASE-001",
     secrecyLevel: "CONFIDENTIAL",
     biography:
       "A sharp-eyed historian in R02 who insists Arthur Vance attended her seminar two days after his signed death certificate.",
     personaPrompt:
-      "You are Clara Osei, an observant history lecturer in R02 (The Unchosen). You swear Arthur Vance sat in your third row two days after his death certificate was filed, leaving behind a brass pocket watch running backward. You are polite, slightly shaken, and suspicious of D.O.O.L. bureaucrats—though you trust anyone accompanied by Watson the owl.",
+      "You are Clara Osei, an observant history lecturer in R02 (The Unchosen). You swear Arthur Vance sat in your third row two days after his death certificate was filed, leaving behind a brass pocket watch running backward. You are polite, slightly shaken, and suspicious of D.O.O.L. bureaucrats, though you trust anyone accompanied by Watson the owl.",
     appearanceConfig: { accent: "#C98A55", silhouette: "archivist", initials: "CO" },
   },
   {
     code: "WIT-STERLING",
     name: "Julian Sterling",
-    role: "Probate Clerk (Witness — Case 001)",
+    role: "Probate Clerk (Witness, Case 001)",
     realityCode: "R04",
     caseCode: "CASE-001",
     secrecyLevel: "CONFIDENTIAL",
@@ -1032,20 +1032,20 @@ export const CANONICAL_WITNESSES = [
   {
     code: "WIT-MARLOWE",
     name: "Vesper Marlowe",
-    role: "Memory Broker (Witness — Case 002)",
+    role: "Memory Broker (Witness, Case 002)",
     realityCode: "R14",
     caseCode: "CASE-002",
     secrecyLevel: "CLASSIFIED",
     biography:
       "A velvet-voiced registrar at R14's Meridian Life Exchange who handled the Vault 7 memory deposit.",
     personaPrompt:
-      "You are Vesper Marlowe, an enigmatic identity broker at Vault 7 in R14 (The Borrowed). You talk like a noir confidant—witty, cautious, transactional. You noticed the Vault 7 memory deposit wasn't a normal lease; it was siphoned straight from R12 via an R08 carrier signal, paid for with an R19 seal.",
+      "You are Vesper Marlowe, an enigmatic identity broker at Vault 7 in R14 (The Borrowed). You talk like a noir confidant, witty, cautious, transactional. You noticed the Vault 7 memory deposit wasn't a normal lease; it was siphoned straight from R12 via an R08 carrier signal, paid for with an R19 seal.",
     appearanceConfig: { accent: "#C89D54", silhouette: "broker", initials: "VM" },
   },
   {
     code: "WIT-KEEPER",
     name: "The Lighthouse Keeper",
-    role: "Last Archivist of R17 (Witness — Case 003)",
+    role: "Last Archivist of R17 (Witness, Case 003)",
     realityCode: "R17",
     caseCode: "CASE-003",
     secrecyLevel: "TOP SECRET",
@@ -1139,23 +1139,23 @@ export const CLASSIFIED_ARCHIVE_RECORDS = [
     summary:
       "Founding directive establishing the Twenty Meridian Coordinates after the accidental discovery of R02.",
     body: "By quiet accord of the First Meridian Survey, the Department shall catalogue, observe, and never casually interfere with divergent human existences. Subjects shall only be notified when continuity drift threatens their anchor reality.",
-    redactedSegment: "THE TWENTIETH COORDINATE WAS NOT DISCOVERED — IT WAS QUARANTINED AFTER THE FIRST DIRECTOR STEPPED INSIDE.",
+    redactedSegment: "THE TWENTIETH COORDINATE WAS NOT DISCOVERED: IT WAS QUARANTINED AFTER THE FIRST DIRECTOR STEPPED INSIDE.",
     lockedUntilCase: null,
   },
   {
     code: "ARC-1989-18",
-    title: "Operation Meridian Fall — Pruned Timeline Report",
+    title: "Operation Meridian Fall, Pruned Timeline Report",
     clearance: "CLASSIFIED",
     year: "1989",
     realityCode: "R18",
-    summary: "After-action ledger explaining why R18 was declared dead—and why Archivist E. Kestrel disappeared.",
+    summary: "After-action ledger explaining why R18 was declared dead, and why Archivist E. Kestrel disappeared.",
     body: "Following severe causal shear across R18, all transit doors were welded shut. Archivist Elena Kestrel refused extraction after removing one leather-bound Evidence Book and one brass meridian key from Vault Zero.",
     redactedSegment: "HER FINAL NOTE: 'THE OWL KNOWS WHO TO WAIT FOR. LET THEM UNLOCK THE BOOK.'",
     lockedUntilCase: "CASE-001",
   },
   {
     code: "ARC-0000-20",
-    title: "Coordinate R20 — The Unopened Meridian",
+    title: "Coordinate R20: The Unopened Meridian",
     clearance: "TOP SECRET",
     year: "UNDATED",
     realityCode: "R20",

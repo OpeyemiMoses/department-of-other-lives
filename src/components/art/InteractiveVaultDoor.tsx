@@ -50,15 +50,15 @@ export function InteractiveVaultDoor({
       setWheelAngle((a) => a + 360);
       setFeedback(
         comboMatches
-          ? "CIPHER ACCEPTED (R08 • R12 • R19) — SEAL BROKEN!"
-          : "5/5 BRASS KEY SHARDS ENGAGED — VAULT UNSEALED!"
+          ? "CIPHER ACCEPTED (R08 • R12 • R19), SEAL BROKEN!"
+          : "5/5 BRASS KEY SHARDS ENGAGED: VAULT UNSEALED!"
       );
       onUnlockVault();
     } else {
       doolAudio.playPageTurn();
       setWheelAngle((a) => a - 28);
       setFeedback(
-        `Bolts locked! Collect ${requiredShards - unlockedShards} more Brass Key Shards (from Rift Scans, Alternate Self Confessions, or Case Verdicts) — OR crack the 3-Reality Anomaly Cipher!`
+        `Bolts locked! Collect ${requiredShards - unlockedShards} more Brass Key Shards (from Rift Scans, Alternate Self Confessions, or Case Verdicts), OR crack the 3-Reality Anomaly Cipher!`
       );
     }
   };
@@ -230,7 +230,7 @@ export function InteractiveVaultDoor({
         {vaultOpen && (
           <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-400/50 text-center space-y-1">
             <div className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-emerald-300">
-              <Sparkles className="h-4 w-4" /> R20 — THE UNOPENED DOOR REVEALED
+              <Sparkles className="h-4 w-4" /> R20: THE UNOPENED DOOR REVEALED
             </div>
             <p className="font-serif italic text-xs text-[#efe0c4]">
               All five sealed annex drawers on the right are now unlocked for your inspection.

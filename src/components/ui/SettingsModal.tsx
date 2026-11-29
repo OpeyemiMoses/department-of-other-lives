@@ -43,7 +43,7 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const { reducedMotion, setReducedMotion } = useSceneTransition();
   const [localMuted, setLocalMuted] = useState(false);
-  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [health, setHealth] = useState<HealthSnapshot | null>(null);
   const [checkingHealth, setCheckingHealth] = useState(false);
   const [resetNote, setResetNote] = useState<string | null>(null);
@@ -94,7 +94,7 @@ export function SettingsModal({
       localStorage.removeItem("dool_shards");
       localStorage.removeItem("dool_vault_open");
       localStorage.removeItem("dool_r20_ending");
-      setResetNote("Local Brass Key Shards & Vault cipher lock cleared — refresh page to replay the Vault puzzle.");
+      setResetNote("Local Brass Key Shards & Vault cipher lock cleared, refresh page to replay the Vault puzzle.");
       doolAudio.playPageTurn();
     } catch {
       setResetNote("Could not access browser storage.");

@@ -144,7 +144,7 @@ async function discoverOpenRouterGateways(): Promise<DiscoveredGateway[]> {
   return results;
 }
 
-// Fast, ultra-cheap paid models ($0.075–$0.15 / 1M tokens) when the OpenRouter
+// Fast, ultra-cheap paid models ($0.075 to $0.15 / 1M tokens) when the OpenRouter
 // connector has credits. Automatically skipped (cached 60s) on HTTP 402/403 ($0 balance).
 const PAID_FAST_MODELS = [
   "google/gemini-2.5-flash-lite",
@@ -410,7 +410,7 @@ export async function callOpenRouterViaSpritesConnector(opts: {
           requestPayload.response_format = { type: "json_object" };
         }
 
-        // IMPORTANT: Never send Authorization header — Fly Sprites Gateway authenticates
+        // IMPORTANT: Never send Authorization header - Fly Sprites Gateway authenticates
         // the Sprite via Fly.io request signature and injects the org credential upstream.
         const res = await fetch(chatPath, {
           method: "POST",

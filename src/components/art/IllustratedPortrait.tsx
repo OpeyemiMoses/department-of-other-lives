@@ -691,7 +691,7 @@ export function IllustratedPortrait({
 
         {c.prop === "chimera" && (
           <g>
-            {/* Antique torn daguerreotype splice seam — warm sepia & brass, zero neon */}
+            {/* Antique torn daguerreotype splice seam, warm sepia & brass, zero neon */}
             <path
               d="M120,38 L116,96 L124,132 L115,174 L123,235 L118,300"
               fill="none"
@@ -713,7 +713,7 @@ export function IllustratedPortrait({
 
         {c.prop === "monocle" && (
           <g>
-            {/* Uncle Barnaby — silver side tufts, mustache, antique brass monocle, crooked bow tie */}
+            {/* Uncle Barnaby, silver side tufts, mustache, antique brass monocle, crooked bow tie */}
             <path d="M68,94 Q54,84 64,74 Q58,64 74,76" fill="#dfd9cb" />
             <path d="M172,94 Q186,84 176,74 Q182,64 166,76" fill="#dfd9cb" />
             <path

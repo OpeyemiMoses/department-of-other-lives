@@ -148,7 +148,7 @@ export function OfficeView({
 
       {/* RIGHT COLUMN: EXACT IMAGE 3 CLIPBOARD GRID + LIVE QUEST TRACKER */}
       <div className="space-y-5">
-        {/* PLAYABLE MASTER GOAL BANNER — Gives immediate game hook & stakes! */}
+        {/* PLAYABLE MASTER GOAL BANNER: Gives immediate game hook & stakes! */}
         <div className="wood-panel rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="h-9 w-9 rounded-full bg-gradient-to-b from-[#f5cf82] to-[#9b6b28] border border-[#ffe8ad] flex items-center justify-center text-[#23140b] shadow">
@@ -157,7 +157,7 @@ export function OfficeView({
             <div>
               <div className="font-mono text-[10px] tracking-[0.2em] text-[#f5cf87] uppercase">
                 {vaultOpen
-                  ? "ANNEX R19 VAULT UNSEALED — R20 ACCESS GRANTED"
+                  ? "ANNEX R19 VAULT UNSEALED: R20 ACCESS GRANTED"
                   : `ACTIVE MISSION • COLLECT ${Math.max(0, 5 - shardCount)} MORE KEY SHARDS TO OPEN THE BRASS VAULT`}
               </div>
               <div className="font-serif text-sm text-[#fff3da]">
@@ -241,7 +241,7 @@ export function OfficeView({
                 </div>
                 <div className="text-xs text-[#2e1e12]">
                   <span className="text-[#694a2d]">Origin: </span>
-                  <strong>{subject.originRealityCode} — The Original</strong>
+                  <strong>{subject.originRealityCode}: The Original</strong>
                 </div>
                 <div className="flex items-center gap-2 pt-0.5">
                   <span className="text-xs text-[#694a2d]">Status:</span>
@@ -420,7 +420,7 @@ export function OfficeView({
               </div>
               <div className="mt-2.5">
                 <div className="font-serif text-base font-bold text-[#22160d]">
-                  Reality Drift — R08 &amp; R12
+                  Reality Drift, R08 &amp; R12
                 </div>
                 <p className="text-xs text-[#543a24] leading-snug mt-0.5">
                   Increased instability detected across {stats.globalIncidents} shared incidents. Multiple timelines showing overlap.

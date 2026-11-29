@@ -22,9 +22,9 @@ export const UNHINGED_FORMS: BureaucraticFormDef[] = [
     preamble:
       "The dining room is over capacity. Before dessert is served, the Department requires you to nominate one version of yourself to lose their chair at next year's Thanksgiving:",
     options: [
-      "Remove my R09 self — if they mention their ocean view one more time, I'm leaving.",
+      "Remove my R09 self, if they mention their ocean view one more time, I'm leaving.",
       "Remove my R14 self before they try to buy someone's childhood memories over pie.",
-      "Remove me (R01) — honestly, the horse version of me deserves the seat more.",
+      "Remove me (R01), honestly, the horse version of me deserves the seat more.",
       "Keep everyone; squeeze in another folding chair for Uncle Barnaby.",
     ],
     stampWord: "BALLOT FILED",
@@ -37,7 +37,7 @@ export const UNHINGED_FORMS: BureaucraticFormDef[] = [
       "In at least one parallel reality, a version of you sleeps eight hours a night, owns better coats, and never regrets what they said in 2021. For the permanent record, how do you feel about them?",
     options: [
       "Happy for them (I am lying under oath).",
-      "Deeply petty — I hope their turkey comes out dry.",
+      "Deeply petty, I hope their turkey comes out dry.",
       "Suspicious. Nobody is that well-rested without hiding something.",
       "Honestly relieved that at least one of us figured it out.",
     ],
@@ -61,7 +61,7 @@ export const UNHINGED_FORMS: BureaucraticFormDef[] = [
 
 const HIJACKED_TAB_TITLES = [
   "(1) Come back to the table",
-  "D.O.O.L. — You looked away",
+  "D.O.O.L., You looked away",
   "Are you sure you're the original?",
   "A file was opened in the backroom",
   "Uncle Barnaby left a voicemail",
@@ -112,7 +112,7 @@ export function RealityBleedEngine({
   // 1. Quiet Browser Tab Title Shift when user switches away
   useEffect(() => {
     if (typeof document === "undefined") return;
-    const baseTitle = "D.O.O.L. — The Department of Other Lives";
+    const baseTitle = "D.O.O.L., The Department of Other Lives";
     if (bleedLevel <= 0) {
       document.title = baseTitle;
       return;
@@ -243,7 +243,7 @@ export function RealityBleedEngine({
                 {reversePruneCaller || "Your alternate self"} refused to be pruned.
               </div>
               <p className="mt-2 text-sm text-[#ccb89c] leading-relaxed">
-                &ldquo;Not so fast, {subjectName}. You don&apos;t get to decide which one of us stays.&rdquo; — Watson is steadying the room...
+                &ldquo;Not so fast, {subjectName}. You don&apos;t get to decide which one of us stays.&rdquo;, Watson is steadying the room...
               </p>
             </div>
           </motion.div>
@@ -368,7 +368,7 @@ export function RealityBleedEngine({
 
               <div className="mt-6 pt-4 border-t border-[#8f6c43]/30 flex flex-wrap items-center justify-between gap-4">
                 <span className="text-xs text-[#694d32]">
-                  Saved to Backroom Files — your other selves will see what you chose.
+                  Saved to Backroom Files, your other selves will see what you chose.
                 </span>
 
                 <button

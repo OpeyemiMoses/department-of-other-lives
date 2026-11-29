@@ -135,7 +135,7 @@ function DoolExperienceInner() {
     } catch {
       // ignore
     }
-    setShardToast("🔓 ANNEX R19 BRASS VAULT UNSEALED — R20 SECRETS REVEALED!");
+    setShardToast("🔓 ANNEX R19 BRASS VAULT UNSEALED: R20 SECRETS REVEALED!");
     window.setTimeout(() => setShardToast(null), 5200);
   }, []);
 
@@ -559,7 +559,7 @@ function DoolExperienceInner() {
         reversePruneActive={reversePruneActive}
         reversePruneCaller={reversePruneCaller}
         onFormSealed={({ formCode, receiptStamp }) => {
-          setShardToast(`${formCode} filed (${receiptStamp}) — saved to Backroom Files.`);
+          setShardToast(`${formCode} filed (${receiptStamp}), saved to Backroom Files.`);
           window.setTimeout(() => setShardToast(null), 4500);
           awardShard(`audit-${formCode}`, `Filed ${formCode} in the Backroom`);
         }}

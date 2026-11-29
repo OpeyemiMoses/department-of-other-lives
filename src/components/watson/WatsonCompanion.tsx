@@ -48,6 +48,13 @@ interface WatsonCompanionProps {
   mode: "hero" | "dock";
 }
 
+function stripDashes(text: string): string {
+  return text
+    .replace(/(\d)\s*[\u2014\u2013]\s*(\d)/g, "$1-$2")
+    .replace(/\s*[\u2014\u2013]\s*/g, ", ")
+    .replace(/,\s*,/g, ",");
+}
+
 function TypewriterText({
   text,
   reducedMotion,
@@ -93,7 +100,7 @@ export function WatsonCompanion({
   const { reducedMotion } = useSceneTransition();
   const [draft, setDraft] = useState("");
   const [showHistory, setShowHistory] = useState(false);
-  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [isSpeakingAudio, setIsSpeakingAudio] = useState(false);
   const historyEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -175,7 +182,7 @@ export function WatsonCompanion({
         </div>
 
         <div className="flex items-center gap-1 bg-[#2b1a10]/95 border border-[#b58443]/65 rounded-full px-1.5 py-0.5 shadow">
-          {latestWatson && (
+          {latestWatson && voiceEnabled && (
             <button
               type="button"
               title="Replay Watson's voice"
@@ -241,7 +248,7 @@ export function WatsonCompanion({
                 <span className="block font-mono text-[9px] uppercase opacity-75">
                   {m.sender === "WATSON" ? "WATSON" : "YOU"}
                 </span>
-                {m.content}
+                {stripDashes(m.content)}
               </div>
             ))}
             <div ref={historyEndRef} />
@@ -251,7 +258,7 @@ export function WatsonCompanion({
             {latestWatson ? (
               <TypewriterText
                 key={latestWatson.id}
-                text={latestWatson.content}
+                text={stripDashes(latestWatson.content)}
                 reducedMotion={reducedMotion}
               />
             ) : (
@@ -285,7 +292,7 @@ export function WatsonCompanion({
     </motion.div>
   );
 
-  // === HERO MODE (MAIN OFFICE LEFT-CENTER — EXACT IMAGE 3!) ===
+  // === HERO MODE (MAIN OFFICE LEFT-CENTER - EXACT IMAGE 3!) ===
   if (mode === "hero") {
     return (
       <div className="flex flex-col justify-between h-full">
@@ -303,7 +310,7 @@ export function WatsonCompanion({
                 CLICK TO SPEAK WITH WATSON
               </div>
               <p className="mt-1 font-serif italic text-sm text-[#22160d] line-clamp-2">
-                &ldquo;{latestWatson?.content || "Ready when you are!"}&rdquo;
+                &ldquo;{latestWatson ? stripDashes(latestWatson.content) : "Ready when you are!"}&rdquo;
               </p>
             </button>
           )}
@@ -364,7 +371,7 @@ export function WatsonCompanion({
     );
   }
 
-  // === DOCK MODE ON SUB-PAGES — Positioned bottom-left so it NEVER covers right-side chat boxes! ===
+  // === DOCK MODE ON SUB-PAGES - Positioned bottom-left so it NEVER covers right-side chat boxes! ===
   return (
     <div className="fixed bottom-4 left-4 lg:left-[264px] z-40 flex flex-col items-start gap-2 max-w-[calc(100vw-2rem)]">
       <AnimatePresence>

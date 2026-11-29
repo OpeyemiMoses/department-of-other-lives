@@ -139,7 +139,7 @@ export function ensureSubjectDiskSeeded(opts: {
     {
       name: "watson_private_notes.txt",
       content: [
-        `PRIVATE RECORD — DO NOT CIRCULATE TO SUBJECT`,
+        `PRIVATE RECORD: DO NOT CIRCULATE TO SUBJECT`,
         `Author: Watson`,
         `Subject: ${opts.subjectName} (${opts.subjectCode})`,
         `Date: ${nowIso}`,
@@ -161,7 +161,7 @@ export function ensureSubjectDiskSeeded(opts: {
     {
       name: "unsent_draft_r02.txt",
       content: [
-        `RECOVERED DRAFT — DELETED BEFORE SENDING`,
+        `RECOVERED DRAFT: DELETED BEFORE SENDING`,
         `Author: ${alt0}`,
         ``,
         `Draft 1 (2:19 AM):`,
@@ -173,7 +173,7 @@ export function ensureSubjectDiskSeeded(opts: {
         `Draft 2 (3:44 AM):`,
         `Don't let ${alt1} brag at dinner. Their life looks great from the outside`,
         `but they haven't slept through the night since last November.`,
-        `Also, if you're reading my deleted drafts directly off this machine —`,
+        `Also, if you're reading my deleted drafts directly off this machine -`,
         `seriously, close the file.`,
       ].join("\n"),
     },
@@ -195,7 +195,7 @@ export function ensureSubjectDiskSeeded(opts: {
         `- If you ever need the vault combination, check R08, R12, and R19.`,
         `- Do not touch the green dish I brought unless you remember 1998.`,
         ``,
-        `— Barnaby`,
+        `- Barnaby`,
       ].join("\n"),
     },
     {
@@ -211,7 +211,7 @@ export function ensureSubjectDiskSeeded(opts: {
     {
       name: "signed_forms.log",
       content: [
-        `DEPARTMENT COMPLIANCE LEDGER — SIGNED FORMS`,
+        `DEPARTMENT COMPLIANCE LEDGER: SIGNED FORMS`,
         `Subject: ${opts.subjectName} (${opts.subjectCode})`,
         `[${nowIso}] No forms signed yet.`,
       ].join("\n"),
@@ -355,7 +355,7 @@ export function readSubjectDiskFile(opts: {
     content,
     snoopAlert:
       meta.classification === "FORBIDDEN"
-        ? `Access logged — ${meta.ownerLabel} now knows you opened ${safeName}.`
+        ? `Access logged, ${meta.ownerLabel} now knows you opened ${safeName}.`
         : `Read from the Sprite's persistent disk (${safeName}).`,
   };
 }

@@ -322,8 +322,8 @@ export function BookRegistrationForm({
                     </div>
                     <div className="font-mono text-[10px] tracking-[0.2em] text-[#5e4128] uppercase mt-0.5">
                       {page === 0
-                        ? "SUBJECT REGISTRY CHECK — FOLIO 00"
-                        : "SUBJECT REGISTRATION RECORD — FORM 001-A"}
+                        ? "SUBJECT REGISTRY CHECK: FOLIO 00"
+                        : "SUBJECT REGISTRATION RECORD: FORM 001-A"}
                     </div>
                   </div>
                 </div>
@@ -411,7 +411,7 @@ export function BookRegistrationForm({
                       >
                         <div className="p-4 rounded bg-emerald-950/10 border-l-4 border-emerald-800 space-y-1">
                           <div className="font-mono text-xs font-bold text-emerald-900 uppercase">
-                            WELCOME BACK — FILE {existingMatch.subjectCode} LOCATED
+                            WELCOME BACK: FILE {existingMatch.subjectCode} LOCATED
                           </div>
                           <p className="font-serif italic text-sm text-[#4a3423]">
                             Enter your passphrase for <strong>{email}</strong> to restore your dossier, alternate selves, cases, and Watson&apos;s memory.
@@ -468,7 +468,7 @@ export function BookRegistrationForm({
                   </div>
                 </div>
               ) : (
-                /* PAGES 1–4: MULTI-PAGE PHYSICAL FORM 001-A */
+                /* PAGES 1-4: MULTI-PAGE PHYSICAL FORM 001-A */
                 <form
                   onSubmit={handleSubmitRegistration}
                   className="relative z-10 flex-1 flex flex-col justify-between"

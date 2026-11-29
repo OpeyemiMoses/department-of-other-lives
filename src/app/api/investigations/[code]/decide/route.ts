@@ -102,7 +102,7 @@ export async function POST(
           personalTimeline: [
             ...timeline,
             {
-              year: `RULING — ${upperCode}`,
+              year: `RULING: ${upperCode}`,
               title: chosen.label,
               detail: chosen.consequence,
             },
@@ -113,7 +113,7 @@ export async function POST(
         data: {
           subjectId: auth.subject.id,
           category: "CASE",
-          title: `Personal Ruling Sealed: ${upperCode} — ${personalCase.title}`,
+          title: `Personal Ruling Sealed: ${upperCode}: ${personalCase.title}`,
           body: chosen.consequence,
           linkTarget: "investigations",
         },
@@ -215,7 +215,7 @@ export async function POST(
         personalTimeline: [
           ...timeline,
           {
-            year: `RULING — ${targetCase.code}`,
+            year: `RULING: ${targetCase.code}`,
             title: chosen.label,
             detail: chosen.consequence,
           },
@@ -227,7 +227,7 @@ export async function POST(
       data: {
         subjectId: auth.subject.id,
         category: "CASE",
-        title: `Ruling Sealed: ${targetCase.code} — ${targetCase.title}`,
+        title: `Ruling Sealed: ${targetCase.code}: ${targetCase.title}`,
         body: chosen.consequence,
         linkTarget: "my-file",
       },

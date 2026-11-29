@@ -41,9 +41,10 @@ const audioCache = new Map<string, Buffer>();
 const MAX_CACHE = 60;
 
 function sanitizeSpokenText(raw: string): string {
-  // Strip stage directions wrapped in asterisks e.g. *adjusts his round spectacles*
+  // Strip stage directions wrapped in asterisks and any em/en dashes
   return raw
     .replace(/\*[^*]+\*/g, "")
+    .replace(/\s*[\u2014\u2013]\s*/g, ", ")
     .replace(/\s+/g, " ")
     .trim();
 }

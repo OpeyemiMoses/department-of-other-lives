@@ -65,7 +65,7 @@ const CONFRONTATION_EVIDENCE: EvidenceCard[] = [
     code: "EV-001",
     title: "Double Death Certificate",
     summary:
-      "Two contradictory certificates for Arthur Vance dated six months apart across R01 and R02 — carrying a familiar witness flourish.",
+      "Two contradictory certificates for Arthur Vance dated six months apart across R01 and R02, carrying a familiar witness flourish.",
   },
   {
     code: "EV-004",
@@ -193,13 +193,13 @@ export function OtherLivesView({
                 {
                   id: `intro-${alt.id}`,
                   sender: "CHARACTER",
-                  content: `Well, well... the R01 version of me finally cracked the leather book open. You walked one way at "${alt.divergencePoint}" — I lived the fallout in ${alt.realityCode}. Go ahead: ask me what you're really afraid to know.`,
+                  content: `Well, well... the R01 version of me finally cracked the leather book open. You walked one way at "${alt.divergencePoint}", I lived the fallout in ${alt.realityCode}. Go ahead: ask me what you're really afraid to know.`,
                 },
               ]);
             }
           } catch {
             setChatError(
-              "Could not load prior message log — you can still start speaking below."
+              "Could not load prior message log, you can still start speaking below."
             );
           }
         }
@@ -228,7 +228,7 @@ export function OtherLivesView({
       window.setTimeout(() => setDramaticFlash(null), 2800);
     } else if (presentedEvidence) {
       doolAudio.playStampThud();
-      setDramaticFlash(`⚡ EVIDENCE SLAMMED: ${presentedEvidence.code} — ${presentedEvidence.title}`);
+      setDramaticFlash(`⚡ EVIDENCE SLAMMED: ${presentedEvidence.code}: ${presentedEvidence.title}`);
       window.setTimeout(() => setDramaticFlash(null), 2400);
     } else {
       doolAudio.playPageTurn();
@@ -306,7 +306,7 @@ export function OtherLivesView({
         setCrackedMap((prev) => ({ ...prev, [selected.id]: true }));
         doolAudio.playKeyUnlock();
         setDramaticFlash(
-          `🔓 SECRET CRACKED (${selected.realityCode}) — +1 BRASS KEY SHARD EARNED!`
+          `🔓 SECRET CRACKED (${selected.realityCode}), +1 BRASS KEY SHARD EARNED!`
         );
         window.setTimeout(() => setDramaticFlash(null), 3600);
         onAwardShard?.(
@@ -472,7 +472,7 @@ export function OtherLivesView({
                     ) : (
                       <>
                         <ShieldAlert className="h-3 w-3 text-[#e58e8b]" />
-                        HIDDEN SECRET — CONFRONT TO CRACK
+                        HIDDEN SECRET: CONFRONT TO CRACK
                       </>
                     )}
                   </span>
@@ -565,7 +565,7 @@ export function OtherLivesView({
                           disabled={sending}
                           onClick={() =>
                             sendMessage(
-                              `Explain ${ev.title} (${ev.code}) — don't lie to me!`,
+                              `Explain ${ev.title} (${ev.code}), don't lie to me!`,
                               ev
                             )
                           }
@@ -616,7 +616,7 @@ export function OtherLivesView({
                       </span>
                     )}
                   </div>
-                  {m.content}
+                  {m.content.replace(/\s*[\u2014\u2013]\s*/g, ", ")}
                 </div>
               ))}
 

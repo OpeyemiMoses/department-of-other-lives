@@ -225,7 +225,7 @@ export function GlobalIncidentsView({
                   <div key={idx} className="relative">
                     <span className="absolute -left-[27px] top-1 h-3.5 w-3.5 rounded-full bg-[#8f6327] border-2 border-[#ecdcc0]" />
                     <div className="font-mono text-[10px] font-bold text-[#5e4128]">
-                      {t.cycle} — {t.title}
+                      {t.cycle}: {t.title}
                     </div>
                     <p className="text-xs text-[#4f3621] mt-0.5">{t.detail}</p>
                   </div>

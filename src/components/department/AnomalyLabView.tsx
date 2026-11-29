@@ -180,7 +180,7 @@ export function AnomalyLabView({
   const [messages, setMessages] = useState<DinnerMessage[]>([]);
   const [typingGuest, setTypingGuest] = useState<string | null>(null);
   const [watsonWhisper, setWatsonWhisper] = useState<string>(
-    "Pull up a chair. Everyone here is a version of you — though I wouldn't trust all of them with a carving knife."
+    "Pull up a chair. Everyone here is a version of you, though I wouldn't trust all of them with a carving knife."
   );
   const [tableLoading, setTableLoading] = useState(false);
   const [tableError, setTableError] = useState<string | null>(null);
@@ -371,7 +371,7 @@ export function AnomalyLabView({
       });
       const data = await res.json();
       if (!res.ok || !Array.isArray(data.proposal?.turns)) {
-        setTableError(data.error || "No one answered — try speaking up again.");
+        setTableError(data.error || "No one answered, try speaking up again.");
         setTypingGuest(null);
         setTableLoading(false);
         return;
@@ -795,7 +795,7 @@ export function AnomalyLabView({
               Thanksgiving With Every Version of You
             </h1>
             <p className="mt-2 text-sm text-[#ccb89c] leading-relaxed">
-              Seat your alternate selves at one table, pull stranger versions of yourself out of all 20 realities — including opposite-gender and animal timelines — or inspect the real files this agent leaves behind on its disk.
+              Seat your alternate selves at one table, pull stranger versions of yourself out of all 20 realities, including opposite-gender and animal timelines, or inspect the real files this agent leaves behind on its disk.
             </p>
           </div>
 
@@ -974,7 +974,7 @@ export function AnomalyLabView({
                 </h2>
                 <p className="text-xs text-[#b59f82] mt-0.5">
                   {bodySwap
-                    ? `Something shifted during Grace — ${bodySwap.guestA} and ${bodySwap.guestB} are speaking in the wrong bodies.`
+                    ? `Something shifted during Grace, ${bodySwap.guestA} and ${bodySwap.guestB} are speaking in the wrong bodies.`
                     : watsonWhisper}
                 </p>
               </div>
@@ -1245,7 +1245,7 @@ export function AnomalyLabView({
                           type="button"
                           onClick={() =>
                             sendDinnerMessage(
-                              `Stop talking, ${a.name}. You are not really a version of me — prove who you are right now.`,
+                              `Stop talking, ${a.name}. You are not really a version of me, prove who you are right now.`,
                               { tableEvent: "accuse_fake", eventTarget: a.name }
                             )
                           }
@@ -1324,7 +1324,7 @@ export function AnomalyLabView({
                 Invent Any Version of Yourself
               </h2>
               <p className="mt-1 text-sm text-[#c7b398] leading-relaxed">
-                Describe any bizarre timeline — a haunted vending machine, a medieval dentist, a giant pigeon who runs a hedge fund, or your own evil boss — and pull them straight to Thanksgiving dinner.
+                Describe any bizarre timeline, a haunted vending machine, a medieval dentist, a giant pigeon who runs a hedge fund, or your own evil boss, and pull them straight to Thanksgiving dinner.
               </p>
             </div>
             <div className="flex flex-wrap sm:flex-nowrap items-center gap-3">
@@ -1460,7 +1460,7 @@ export function AnomalyLabView({
       )}
 
       {/* ==================================================================== */}
-      {/* TAB 3: BACKROOM FILES (REAL SPRITE LINUX DISK — CLEAN & CLEAR)       */}
+      {/* TAB 3: BACKROOM FILES (REAL SPRITE LINUX DISK: CLEAN & CLEAR)       */}
       {/* ==================================================================== */}
       {subTab === "disk" && (
         <div className="space-y-6">
@@ -1470,7 +1470,7 @@ export function AnomalyLabView({
                 Backroom Files
               </h2>
               <p className="mt-1.5 text-sm text-[#c7b398] leading-relaxed">
-                These are real text files living on the agent&apos;s Fly.io Linux computer ({diskTelemetry?.hostname || "dool-agent"}, {diskTelemetry?.kernel || "Linux"}). If you open a private note, the person who wrote it will know — and if you leave your own note here, they will read it.
+                These are real text files living on the agent&apos;s Fly.io Linux computer ({diskTelemetry?.hostname || "dool-agent"}, {diskTelemetry?.kernel || "Linux"}). If you open a private note, the person who wrote it will know, and if you leave your own note here, they will read it.
               </p>
             </div>
 
@@ -1796,7 +1796,7 @@ export function AnomalyLabView({
                 >
                   {alternates.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.realityCode} — {a.name}
+                      {a.realityCode}: {a.name}
                     </option>
                   ))}
                 </select>
@@ -1812,7 +1812,7 @@ export function AnomalyLabView({
                 >
                   {alternates.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.realityCode} — {a.name}
+                      {a.realityCode}: {a.name}
                     </option>
                   ))}
                 </select>
@@ -1923,7 +1923,7 @@ export function AnomalyLabView({
             <div className="space-y-2.5">
               <div className="text-xs font-mono uppercase text-[#b8a286] flex items-center gap-1.5">
                 <Stamp className="h-3.5 w-3.5 text-[#cfa258]" />
-                Sign a Department Form (Saved to Disk — Everyone Sees Your Answer)
+                Sign a Department Form (Saved to Disk, Everyone Sees Your Answer)
               </div>
               <div className="space-y-2.5">
                 {UNHINGED_FORMS.map((f, idx) => (

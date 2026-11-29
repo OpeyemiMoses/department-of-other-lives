@@ -169,7 +169,7 @@ export function DepartmentShell({
         }}
       />
 
-      {/* LEFT CARVED LEATHER & BRASS NAVIGATION STACK — ROCK-SOLID FIXED WHILE WORKSPACE SCROLLS! */}
+      {/* LEFT CARVED LEATHER & BRASS NAVIGATION STACK: ROCK-SOLID FIXED WHILE WORKSPACE SCROLLS! */}
       <aside className="relative lg:fixed lg:inset-y-0 lg:left-0 lg:w-[248px] lg:overflow-y-auto z-30 shrink-0 p-3 sm:p-4 flex flex-col justify-between bg-gradient-to-b from-[#1e120b]/96 via-[#180f0a]/95 to-[#110a07]/98 border-b lg:border-b-0 lg:border-r-2 border-[#a87b42]/45 shadow-[8px_0_30px_rgba(0,0,0,0.75)]">
         <div>
           {/* Carved Arched Wood D.O.O.L. Crest Plaque */}
@@ -260,7 +260,7 @@ export function DepartmentShell({
         </div>
       </aside>
 
-      {/* RIGHT MAIN STAGE — Offset by 248px on desktop so fixed sidebar never overlaps or moves */}
+      {/* RIGHT MAIN STAGE: Offset by 248px on desktop so fixed sidebar never overlaps or moves */}
       <div className="relative z-10 flex-1 min-w-0 flex flex-col lg:ml-[248px]">
         {/* Top-Right Floating Circular Brass Utility Bar (Exact Image 3 Top-Right!) */}
         <header className="flex items-center justify-between gap-3 px-4 sm:px-6 pt-3 pb-1">

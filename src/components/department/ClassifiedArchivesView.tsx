@@ -51,30 +51,30 @@ function buildVaultDrawers(subjectName: string, subjectCode: string): VaultDrawe
         {
           id: "form-000z",
           code: "EXHIBIT UNEX-01 // FORM 000-Z",
-          title: `Pre-Dated Subject Jacket — ${subjectName}`,
+          title: `Pre-Dated Subject Jacket, ${subjectName}`,
           dateStamped: "FILED: 14 NOVEMBER 1989 (ANNEX R19)",
-          classification: "TOP SECRET — EYES ONLY",
+          classification: "TOP SECRET: EYES ONLY",
           body: [
             `SUBJECT REGISTERED: ${subjectName.toUpperCase()} (${subjectCode})`,
-            `ORIGIN ANCHOR: R01 — THE ORIGINAL // STATUS: PRE-ASSIGNED BEFORE INTAKE`,
+            `ORIGIN ANCHOR: R01: THE ORIGINAL // STATUS: PRE-ASSIGNED BEFORE INTAKE`,
             `ARCHIVAL ANOMALY: Ink spectrometry confirms this jacket was stamped in burgundy Director-grade iron gall ink 37 years before ${subjectName} ever dragged the brass key across the Evidence Book.`,
             `MARGIN ENTRY (CLERK INITIALS E.K.): "Do not prune R01. When the brass key reaches ${subjectName}, assign Watson immediately. They are the only anchor whose five branches still hold resonance across R08, R12, and R19."`,
           ],
-          uvHiddenNote: `UV HANDWRITING (ELENA KESTREL, R18): "${subjectName} — if you are reading this under blacklight, the First Director lied about why R18 fell. The brass key didn't open your file. Your file opened the door to R20. Ask Watson about the feather he burned in 1989."`,
-          redactedLine: "COUNTER-SIGNED BY E. KESTREL — SURVIVING R18 ARCHIVIST",
+          uvHiddenNote: `UV HANDWRITING (ELENA KESTREL, R18): "${subjectName} - if you are reading this under blacklight, the First Director lied about why R18 fell. The brass key didn't open your file. Your file opened the door to R20. Ask Watson about the feather he burned in 1989."`,
+          redactedLine: "COUNTER-SIGNED BY E. KESTREL: SURVIVING R18 ARCHIVIST",
         },
         {
           id: "tape-144hz",
           code: "EXHIBIT UNEX-02 // AUDIO REEL #144",
-          title: "Intercepted 144 Hz Broadcast — Reality R08",
+          title: "Intercepted 144 Hz Broadcast, Reality R08",
           dateStamped: "RECORDED: CYCLE 417 // EMPTY EARTH STATION",
           classification: "ACOUSTIC ANOMALY",
           body: [
-            `[00:00:04] — Static clears on 144.0 Hz. Sound of rain hitting an empty concourse in R08 (The Empty Earth).`,
-            `[00:00:19] — Unidentified voice (98.4% vocal print match to ${subjectName}'s R12 alternate self): "If anyone at the desk in R01 is still listening — the trains on Platform 12 aren't vanishing. They're being rerouted into Vault 7."`,
-            `[00:00:38] — Heavy metallic chime identical to the Annex R19 Brass Vault lock. Signal cuts out.`,
+            `[00:00:04]: Static clears on 144.0 Hz. Sound of rain hitting an empty concourse in R08 (The Empty Earth).`,
+            `[00:00:19]: Unidentified voice (98.4% vocal print match to ${subjectName}'s R12 alternate self): "If anyone at the desk in R01 is still listening, the trains on Platform 12 aren't vanishing. They're being rerouted into Vault 7."`,
+            `[00:00:38]: Heavy metallic chime identical to the Annex R19 Brass Vault lock. Signal cuts out.`,
           ],
-          uvHiddenNote: `UV SPECTROGRAM WATERMARK: Coordinates encoded inside the 144 Hz carrier wave: R08 • R12 • R19 — the exact three-reality cipher for Annex Vault Zero.`,
+          uvHiddenNote: `UV SPECTROGRAM WATERMARK: Coordinates encoded inside the 144 Hz carrier wave: R08 • R12 • R19, the exact three-reality cipher for Annex Vault Zero.`,
           redactedLine: "VOICEPRINT MATCH CONFIRMED: SUBJECT ALTERNATE BRANCH R12",
           actionLabel: "Jump to R08 Portal",
           actionReality: "R08",
@@ -90,15 +90,15 @@ function buildVaultDrawers(subjectName: string, subjectCode: string): VaultDrawe
         {
           id: "vance-comparison",
           code: "EXHIBIT CASE-001-X // DUAL CERT COMPARISON",
-          title: "The Man Who Didn't Die — Forensic Comparison",
+          title: "The Man Who Didn't Die, Forensic Comparison",
           dateStamped: "NORTHGATE PARISH (R01) vs. NORTHGATE ANNEX (R02)",
           classification: "CONTRADICTION VERIFIED",
           body: [
             `RECORD A (R01): Arthur Vance pronounced deceased May 14 at Northgate Infirmary. Signed by Attending Clerk J. Sterling.`,
-            `RECORD B (R02): Arthur Vance pronounced deceased November 02 — six months later — wearing the exact same pocket watch stopped at 11:44 PM.`,
-            `FORENSIC FINDING: Both certificates bear the identical hairline scratch on the letter "V" from the same fountain pen — proving one clerk crossed realities to stage two deaths.`,
+            `RECORD B (R02): Arthur Vance pronounced deceased November 02, six months later, wearing the exact same pocket watch stopped at 11:44 PM.`,
+            `FORENSIC FINDING: Both certificates bear the identical hairline scratch on the letter "V" from the same fountain pen, proving one clerk crossed realities to stage two deaths.`,
           ],
-          uvHiddenNote: `UV MARGIN STAMP: "Vance didn't die in either world. He traded his R01 biography at R14 Vault 7 so he could vanish into R09 — The Perfect Life."`,
+          uvHiddenNote: `UV MARGIN STAMP: "Vance didn't die in either world. He traded his R01 biography at R14 Vault 7 so he could vanish into R09: The Perfect Life."`,
           redactedLine: "TRUE LOCATION OF ARTHUR VANCE: RESIDENT ALIAS IN REALITY R09",
           actionLabel: "Investigate R09 Portal",
           actionReality: "R09",
@@ -110,7 +110,7 @@ function buildVaultDrawers(subjectName: string, subjectCode: string): VaultDrawe
           dateStamped: "R12 CONCOURSE // DEPARTURE 00:00",
           classification: "CONFISCATED",
           body: [
-            `PASSENGER #07: [INK SMEARED — PARTIAL MATCH TO ${subjectName.toUpperCase()}] — Ticket punched in R12, luggage tag stamped R14 Vault 7.`,
+            `PASSENGER #07: [INK SMEARED: PARTIAL MATCH TO ${subjectName.toUpperCase()}]: Ticket punched in R12, luggage tag stamped R14 Vault 7.`,
             `CONDUCTOR NOTE: "Passenger handed me an unmarked envelope sealed with red owl wax and asked if Watson was still sitting on the Classified ledger."`,
             `STATUS: Train arrived at terminus empty; only a single graphite rubbing of a brass keyhole remained on Seat 7B.`,
           ],
@@ -130,7 +130,7 @@ function buildVaultDrawers(subjectName: string, subjectCode: string): VaultDrawe
         {
           id: "r18-pruning",
           code: "EXHIBIT REAL-18 // INCIDENT REPORT 1989",
-          title: "The Pruning of R18 — The Dead Timeline",
+          title: "The Pruning of R18: The Dead Timeline",
           dateStamped: "OCTOBER 31, 1989 // SEALED BY FIRST DIRECTOR",
           classification: "RESTRICTED REALITY LOG",
           body: [
@@ -138,21 +138,21 @@ function buildVaultDrawers(subjectName: string, subjectCode: string): VaultDrawe
             `CASUALTY NOTE: Senior Archivist Elena Kestrel refused evacuation and locked herself inside the Obsidian Conservatory with the master copy of Form 000-Z.`,
             `CURRENT TELEMETRY: Despite 37 years of quarantine, frost-covered messages from R18 still slip through the cracks whenever a new subject unlocks the Evidence Book.`,
           ],
-          uvHiddenNote: `UV COORDINATE KEY: "R18 is not dead — it is frozen at the exact second the brass key left Elena's hand. Look inside R18's border if you dare."`,
+          uvHiddenNote: `UV COORDINATE KEY: "R18 is not dead, it is frozen at the exact second the brass key left Elena's hand. Look inside R18's border if you dare."`,
           redactedLine: "SURVIVING SIGNAL ORIGIN: OBSIDIAN VAULT, REALITY R18",
         },
         {
           id: "r19-observation",
           code: "EXHIBIT REAL-19 // ANNEX TELEMETRY",
-          title: "Annex R19 — The Observation Deck",
+          title: "Annex R19: The Observation Deck",
           dateStamped: "CONTINUOUS LOG // CYCLE 418",
           classification: "INTERNAL WATCHLIST",
           body: [
             `PURPOSE: Every department desk, every brass key, and every subject dossier is observed from behind one-way stained glass in Annex R19.`,
-            `ANOMALY: Three cycles ago, the observers in R19 stopped filing reports — yet the mechanical timeline engines keep spinning on their own.`,
+            `ANOMALY: Three cycles ago, the observers in R19 stopped filing reports, yet the mechanical timeline engines keep spinning on their own.`,
             `DIRECTIVE: Only a subject carrying 5 Brass Key Shards or the R08-R12-R19 cipher can open Vault Zero to learn who is still pulling the levers.`,
           ],
-          uvHiddenNote: `UV OPERATOR LOG: "There are no directors left in R19. Only the Evidence Book itself — and Watson trying to keep the subjects safe from R20."`,
+          uvHiddenNote: `UV OPERATOR LOG: "There are no directors left in R19. Only the Evidence Book itself, and Watson trying to keep the subjects safe from R20."`,
           redactedLine: "ANNEX R19 CHAIR STATUS: VACANT SINCE CYCLE 415",
         },
       ],
@@ -172,7 +172,7 @@ function buildVaultDrawers(subjectName: string, subjectCode: string): VaultDrawe
           body: [
             `ARTICLE I: Every major human choice splits the meridian. Most lives remain silent echoes, never intersecting. The Department was founded to catalog those echoes before Reality Bleed tears R01 apart.`,
             `ARTICLE IV: No human archivist may hold the Brass Key for more than seven cycles without suffering biographical drift (forgetting which life was originally theirs).`,
-            `ARTICLE IX (WATSON PROTOCOL): Companion Owl Unit "Watson" was appointed permanent Desk Guardian because avian memory resists meridian drift — he remembers every version of every subject he has ever guided.`,
+            `ARTICLE IX (WATSON PROTOCOL): Companion Owl Unit "Watson" was appointed permanent Desk Guardian because avian memory resists meridian drift, he remembers every version of every subject he has ever guided.`,
           ],
           uvHiddenNote: `UV POSTSCRIPT IN WATSON'S OWN HANDWRITING: "I never told ${subjectName} this, because it would frighten them: I promised Elena Kestrel in 1989 that I would watch over their R01 self until they were strong enough to open R20."`,
           redactedLine: "WATSON SERVICE TENURE: 132 CYCLES // ZERO MEMORY DRIFT",
@@ -182,17 +182,17 @@ function buildVaultDrawers(subjectName: string, subjectCode: string): VaultDrawe
     {
       id: "overarching-mystery",
       label: "The Overarching Mystery (R20)",
-      subtitle: "Coordinate R20 — The Unopened Door (Final Revelation)",
+      subtitle: "Coordinate R20: The Unopened Door (Final Revelation)",
       recordIndex: 2,
       exhibits: [
         {
           id: "r20-truth",
           code: "EXHIBIT OMEGA // COORDINATE R20",
-          title: "R20 — The Unopened Door (Why the Book Chose You)",
+          title: "R20: The Unopened Door (Why the Book Chose You)",
           dateStamped: "TIMESTAMP: [BEFORE ORIGIN]",
           classification: "OMEGA CLEARANCE",
           body: [
-            `THE TRUTH OF THE EVIDENCE BOOK: You did not stumble onto D.O.O.L. by accident, ${subjectName}. Coordinate R20 is the Single Unsplit Timeline — the place where every road you didn't take is still waiting behind one locked brass door.`,
+            `THE TRUTH OF THE EVIDENCE BOOK: You did not stumble onto D.O.O.L. by accident, ${subjectName}. Coordinate R20 is the Single Unsplit Timeline, the place where every road you didn't take is still waiting behind one locked brass door.`,
             `THE REAL REASON YOUR FILE PREDATED YOU: Elena Kestrel discovered that Reality Bleed across R08, R12, and R14 is caused by R20 slowly leaking back into R01. Only an anchor who has faced their own alternate lives can turn the final lock and decide what happens to the multiverse.`,
             `YOUR FINAL AUTHORITY IS NOW ACTIVE: Enter the R20 Chamber below to choose the fate of The Department of Other Lives.`,
           ],
@@ -208,14 +208,14 @@ const R20_ENDINGS = [
   {
     key: "shatter_annex",
     title: "Shatter Annex R19 & Free All 20 Realities",
-    tagline: "End Department surveillance forever — every alternate self gets to choose their own fate.",
+    tagline: "End Department surveillance forever, every alternate self gets to choose their own fate.",
     epilogue:
-      "You slam the brass key backward in the R20 lock. Across twenty worlds, the one-way stained glass of Annex R19 dissolves into warm golden dust. Your five alternate selves feel the surveillance lift for the first time in their lives — and on Platform 12, the missing train finally pulls into daylight.",
+      "You slam the brass key backward in the R20 lock. Across twenty worlds, the one-way stained glass of Annex R19 dissolves into warm golden dust. Your five alternate selves feel the surveillance lift for the first time in their lives, and on Platform 12, the missing train finally pulls into daylight.",
   },
   {
     key: "new_archivist",
     title: "Take the Archivist's Chair Beside Watson",
-    tagline: "Rebuild D.O.O.L. honestly — seal Reality Bleed without erasing anyone's life.",
+    tagline: "Rebuild D.O.O.L. honestly, seal Reality Bleed without erasing anyone's life.",
     epilogue:
       "You steady the spinning brass wheel and sign Form 000-Z with your own ink, rewriting the Charter from scratch. Reality Bleed across R08 and R14 stabilizes into calm starlight. Watson perches proudly on your desk, adjusting his spectacles: 'Partners, then. Honestly, I've waited a hundred cycles for an archivist like you.'",
   },
@@ -224,7 +224,7 @@ const R20_ENDINGS = [
     title: "Open a Permanent Bridge to Your Unchosen Self",
     tagline: "Keep R01 alive while forging a living doorway between the life you chose and the life you left behind.",
     epilogue:
-      "Instead of sealing R20, you prop the brass door open by half an inch. For the first time in Department history, R01 and R02 share a quiet, safe doorway — no stolen memories, no redactions, just two versions of you finally free to meet for coffee and compare notes.",
+      "Instead of sealing R20, you prop the brass door open by half an inch. For the first time in Department history, R01 and R02 share a quiet, safe doorway, no stolen memories, no redactions, just two versions of you finally free to meet for coffee and compare notes.",
   },
 ];
 
@@ -290,7 +290,7 @@ export function ClassifiedArchivesView({
       // ignore
     }
     onAskWatsonAboutArchive(
-      `Watson, I stepped into R20 — The Unopened Door — and chose: "${ending.title}". Tell me what happens to us now.`
+      `Watson, I stepped into R20: The Unopened Door, and chose: "${ending.title}". Tell me what happens to us now.`
     );
   };
 
@@ -356,8 +356,8 @@ export function ClassifiedArchivesView({
               <>
                 <p className="font-serif text-lg text-[#f3e3c6] leading-relaxed">
                   Behind the Brass Vault Door sits the origin point of the Evidence Book itself.
-                  Every thread — Arthur Vance&apos;s forged death certificates, Platform 12&apos;s vanished
-                  train, Elena Kestrel&apos;s 1989 Form 000-Z — leads right here. How do you seal the multiverse?
+                  Every thread, Arthur Vance&apos;s forged death certificates, Platform 12&apos;s vanished
+                  train, Elena Kestrel&apos;s 1989 Form 000-Z, leads right here. How do you seal the multiverse?
                 </p>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {R20_ENDINGS.map((end) => (
@@ -449,7 +449,7 @@ export function ClassifiedArchivesView({
             type="button"
             onClick={() =>
               onAskWatsonAboutArchive(
-                `Watson, I just opened "${activeDrawer.label}" inside the Vault — explain what Elena Kestrel left for me in these exhibits!`
+                `Watson, I just opened "${activeDrawer.label}" inside the Vault, explain what Elena Kestrel left for me in these exhibits!`
               )
             }
             className="gold-bevel-btn px-4 py-2 rounded font-serif text-sm font-bold"
@@ -582,7 +582,7 @@ export function ClassifiedArchivesView({
                 OMEGA PORTAL READY
               </div>
               <h3 className="font-serif text-2xl font-bold text-white">
-                Step Through Coordinate R20 — The Unopened Door
+                Step Through Coordinate R20: The Unopened Door
               </h3>
               <button
                 type="button"
@@ -673,7 +673,7 @@ export function ClassifiedArchivesView({
                       <div className="text-xs text-[#d6be96] mt-0.5 truncate">
                         {unlocked
                           ? drawer.subtitle
-                          : "Locked — Open the Brass Vault Door on the left (or seal cases) to unlock."}
+                          : "Locked, Open the Brass Vault Door on the left (or seal cases) to unlock."}
                       </div>
                     </div>
                   </div>
@@ -707,7 +707,7 @@ export function ClassifiedArchivesView({
                   VAULT ZERO BREACHED
                 </div>
                 <div className="font-serif text-lg font-bold text-white">
-                  Coordinate R20 — The Unopened Door Awaits
+                  Coordinate R20: The Unopened Door Awaits
                 </div>
               </div>
               <button

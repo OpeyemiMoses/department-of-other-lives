@@ -84,7 +84,7 @@ export async function GET() {
     witnesses: witnesses.filter((w) => w.caseCode === c.code),
   }));
 
-  // Attach Subject's own Alternate Selves as live interrogatable suspects on Personal Cases 004–006!
+  // Attach Subject's own Alternate Selves as live interrogatable suspects on Personal Cases 004-006!
   const selfSuspects = alternateLives
     .filter((a) => a.character)
     .slice(0, 4)
@@ -133,7 +133,7 @@ export async function GET() {
     };
   });
 
-  // Put Personal Self-Cases (004–006) right alongside canonical Cases (001–003)
+  // Put Personal Self-Cases (004-006) right alongside canonical Cases (001-003)
   return NextResponse.json({
     ok: true,
     cases: [...personalPayload, ...canonicalPayload],

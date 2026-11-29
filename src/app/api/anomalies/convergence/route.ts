@@ -121,7 +121,7 @@ export async function POST(req: Request) {
         error:
           err instanceof Error
             ? err.message
-            : "The dinner table went quiet — try again.",
+            : "The dinner table went quiet, try again.",
       },
       { status: 500 }
     );
