@@ -166,6 +166,41 @@ function normalizeProposal(roleName: string, obj: Record<string, unknown>): Reco
   return out;
 }
 
+function normalizeChatHistory(
+  history: ChatTurn[],
+  latestUserMessage: string
+): ChatTurn[] {
+  const merged: ChatTurn[] = [];
+  for (const turn of history) {
+    const text = turn.content.trim();
+    if (!text || turn.role === "system") continue;
+    // Strict chat APIs (Gemma, Gemini, Anthropic) require history to start with a user turn
+    if (merged.length === 0 && turn.role === "assistant") continue;
+    const prev = merged[merged.length - 1];
+    if (prev && prev.role === turn.role) {
+      prev.content = `${prev.content}\n${text}`;
+    } else {
+      merged.push({ role: turn.role, content: text });
+    }
+  }
+  const latestTrimmed = latestUserMessage.trim();
+  const last = merged[merged.length - 1];
+  if (last && last.role === "user") {
+    // Avoid duplicating the current user message if the client already included it in history
+    if (
+      last.content.trim().toLowerCase() === latestTrimmed.toLowerCase() ||
+      latestTrimmed.toLowerCase().includes(last.content.trim().toLowerCase())
+    ) {
+      last.content = latestTrimmed;
+      return merged;
+    }
+    last.content = `${last.content}\n${latestTrimmed}`;
+    return merged;
+  }
+  merged.push({ role: "user", content: latestTrimmed });
+  return merged;
+}
+
 function isTooSimilarToRecent(candidate: string, recentReplies: string[]): boolean {
   const norm = (s: string) =>
     s
@@ -616,7 +651,7 @@ Return strictly valid JSON (no markdown, no plus signs before integers):
   return proposeStructured({
     roleName: "WATSON_ORCHESTRATOR",
     systemPrompt,
-    messages: [...recentTurns, { role: "user", content: input.userMessage }],
+    messages: normalizeChatHistory(recentTurns, input.userMessage),
     recentAssistantReplies,
     schema: WatsonProposalSchema,
     maxTokens: 700,
@@ -930,10 +965,7 @@ HOW TO TALK LIKE AN ACTUAL HUMAN BEING:
     .filter(Boolean)
     .join("\n");
 
-  const messages: ChatTurn[] = [
-    ...recentTurns,
-    { role: "user", content: latestUserTurn },
-  ];
+  const messages: ChatTurn[] = normalizeChatHistory(recentTurns, latestUserTurn);
 
   return proposeStructured({
     roleName: "CHARACTER_ENGINE",
@@ -1073,34 +1105,51 @@ export async function runConvergenceRound(
     .filter((l) => l.realityCode !== "R01")
     .map((l) => l.text);
 
-  // Build TRUE multi-turn chat history so the LLM tracks the actual conversation thread!
+  // Build TRUE multi-turn chat history, coalescing consecutive guest lines into ONE
+  // assistant turn so messages[] strictly alternates user / assistant / user.
   const historyTurns: ChatTurn[] = [];
+  let pendingGuestTurns: Array<{
+    speakerName: string;
+    realityCode: string;
+    mood: string;
+    text: string;
+    interrupted: null;
+    isUncleU99: boolean;
+    isWhisper: boolean;
+  }> = [];
+
+  const flushGuests = () => {
+    if (pendingGuestTurns.length === 0) return;
+    historyTurns.push({
+      role: "assistant",
+      content: JSON.stringify({
+        turns: pendingGuestTurns,
+        tableChaosDelta: 8,
+        watsonWhisper: "",
+        leakedDiskNote: null,
+        tableEventOutcome: null,
+      }),
+    });
+    pendingGuestTurns = [];
+  };
+
   for (const line of input.previousLines.slice(-10)) {
     if (line.realityCode === "R01") {
+      flushGuests();
       historyTurns.push({ role: "user", content: line.text });
     } else {
-      historyTurns.push({
-        role: "assistant",
-        content: JSON.stringify({
-          turns: [
-            {
-              speakerName: line.speaker,
-              realityCode: line.realityCode,
-              mood: "casual",
-              text: line.text,
-              interrupted: null,
-              isUncleU99: line.realityCode === "U-99",
-              isWhisper: false,
-            },
-          ],
-          tableChaosDelta: 8,
-          watsonWhisper: "",
-          leakedDiskNote: null,
-          tableEventOutcome: null,
-        }),
+      pendingGuestTurns.push({
+        speakerName: line.speaker,
+        realityCode: line.realityCode,
+        mood: "casual",
+        text: line.text,
+        interrupted: null,
+        isUncleU99: line.realityCode === "U-99",
+        isWhisper: false,
       });
     }
   }
+  flushGuests();
 
   /* ===================================================================== */
   /* PATH A: STRICT 1-ON-1 PRIVATE WHISPER (ONLY THE WHISPERED GUEST TALKS)*/
@@ -1161,13 +1210,10 @@ RULES:
     const whisperRes = await proposeStructured({
       roleName: "CONVERGENCE_TABLE",
       systemPrompt: whisperSystemPrompt,
-      messages: [
-        ...historyTurns.slice(-6),
-        {
-          role: "user",
-          content: `[Whispers privately to you]: "${input.topic}"`,
-        },
-      ],
+      messages: normalizeChatHistory(
+        historyTurns.slice(-6),
+        `[Whispers privately to you]: "${input.topic}"`
+      ),
       recentAssistantReplies,
       schema: ConvergenceProposalSchema,
       maxTokens: 450,
@@ -1296,10 +1342,7 @@ Return ONLY strictly valid JSON (no markdown):
   const res = await proposeStructured({
     roleName: "CONVERGENCE_TABLE",
     systemPrompt,
-    messages: [
-      ...historyTurns,
-      { role: "user", content: latestUserMessage },
-    ],
+    messages: normalizeChatHistory(historyTurns, latestUserMessage),
     recentAssistantReplies,
     schema: ConvergenceProposalSchema,
     maxTokens: 900,

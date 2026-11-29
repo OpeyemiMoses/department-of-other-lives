@@ -279,6 +279,12 @@ export function OtherLivesView({
         data.characterMessage,
       ]);
 
+      if (data.agentMeta && data.agentMeta.usedConnector === false) {
+        setChatError(
+          "Live AI connector quota is temporarily exhausted (OpenRouter free daily limit reached). Showing offline fallback until credits or a personal OpenRouter connector are linked."
+        );
+      }
+
       if (data.proposal?.retaliateGlitch || threatenPrune) {
         onTriggerReversePrune?.(selected.name);
       }

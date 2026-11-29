@@ -352,7 +352,7 @@ export function AnomalyLabView({
           topic: trimmed,
           inviteUncle,
           seatedIds,
-          previousLines: nextHistory
+          previousLines: messages
             .filter((m) => m.sender !== "SYSTEM" && m.sender !== "EVENT")
             .slice(-10)
             .map((m) => ({
@@ -389,6 +389,12 @@ export function AnomalyLabView({
 
       if (data.proposal.watsonWhisper) {
         setWatsonWhisper(data.proposal.watsonWhisper);
+      }
+
+      if (data.agentMeta && data.agentMeta.usedConnector === false) {
+        setTableError(
+          "Live AI connector quota is temporarily exhausted (OpenRouter free daily limit reached). Showing offline fallback until credits or a personal OpenRouter connector are linked."
+        );
       }
 
       // If a surreal table event produced a scene discovery, reveal it first!
