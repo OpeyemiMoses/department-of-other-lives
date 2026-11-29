@@ -99,13 +99,6 @@ export function WatsonCompanion({
 
   const watsonMessages = messages.filter((m) => m.sender === "WATSON");
   const latestWatson = watsonMessages[watsonMessages.length - 1] ?? null;
-  const suggestedReplies = Array.isArray(latestWatson?.suggestedReplies)
-    ? latestWatson.suggestedReplies
-    : [
-        "Absolutely!",
-        "How does this work?",
-        "What isn't supposed to be in my file?",
-      ];
 
   useEffect(() => {
     return watsonVoice.subscribe(({ speaking, enabled }) => {
@@ -265,25 +258,6 @@ export function WatsonCompanion({
               "Welcome to D.O.O.L.! I'm Watson, your assigned companion. Ready to discover the other lives you could have lived?"
             )}
           </p>
-        )}
-
-        {/* Exact Image 1 Stacked Pill Dialogue Choices */}
-        {!sending && suggestedReplies.length > 0 && (
-          <div className="mt-3 space-y-1.5">
-            {suggestedReplies.map((reply) => (
-              <button
-                key={reply}
-                type="button"
-                onClick={() => {
-                  doolAudio.playWatsonChirp();
-                  onSendMessage(reply);
-                }}
-                className="w-full text-left px-3.5 py-1.5 rounded-full bg-gradient-to-b from-[#5d3921] to-[#3f2414] hover:from-[#794a29] hover:to-[#54311b] border border-[#d6a65d]/75 text-xs text-[#fff4de] shadow transition-all"
-              >
-                ★ {reply}
-              </button>
-            ))}
-          </div>
         )}
 
         {/* Speak Input */}

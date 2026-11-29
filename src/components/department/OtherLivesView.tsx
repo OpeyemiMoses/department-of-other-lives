@@ -126,11 +126,6 @@ export function OtherLivesView({
   const [alternates, setAlternates] = useState<AlternateLifeItem[]>([]);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [messages, setMessages] = useState<ChatMsg[]>([]);
-  const [suggested, setSuggested] = useState<string[]>([
-    "Be honest — do you regret taking the other path?",
-    "What secret are you hiding from the Department?",
-    "Why does your reality keep bleeding into mine?",
-  ]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
@@ -314,9 +309,6 @@ export function OtherLivesView({
         );
       }
 
-      if (Array.isArray(data.proposal?.suggestedReplies)) {
-        setSuggested(data.proposal.suggestedReplies);
-      }
       if (data.proposal?.watsonObservation) {
         onWatsonProactive({
           eventType: "MEET_ALTERNATE",
@@ -637,22 +629,8 @@ export function OtherLivesView({
               <div ref={chatEndRef} />
             </div>
 
-            {/* Suggested Bold Prompts + Free-Text Input */}
-            <div className="p-4 border-t border-[#b58443]/40 bg-black/40 space-y-3">
-              <div className="space-y-1.5">
-                {suggested.map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    disabled={sending}
-                    onClick={() => sendMessage(q)}
-                    className="w-full text-left px-4 py-2 rounded-full bg-gradient-to-b from-[#faf0dc] to-[#ead7b2] hover:brightness-105 border border-[#8e6236] text-xs sm:text-sm font-serif font-semibold text-[#22160d] shadow disabled:opacity-45 transition-all"
-                  >
-                    💬 {q.replace(/^"|"$/g, "")}
-                  </button>
-                ))}
-              </div>
-
+            {/* Free-Text Input */}
+            <div className="p-4 border-t border-[#b58443]/40 bg-black/40">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

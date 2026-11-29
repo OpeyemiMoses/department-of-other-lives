@@ -256,17 +256,17 @@ export const ConvergenceInputSchema = z.object({
 export const ConvergenceTurnSchema = z.object({
   speakerName: z.string().min(1).max(100),
   realityCode: z.string().min(2).max(16),
-  mood: z.string().min(2).max(40),
-  text: z.string().min(4).max(520),
+  mood: z.string().min(1).max(40).default("casual"),
+  text: z.string().min(2).max(520),
   interrupted: z.string().max(80).optional().nullable(),
   isUncleU99: z.boolean().default(false),
   isWhisper: z.boolean().default(false),
 });
 
 export const ConvergenceProposalSchema = z.object({
-  turns: z.array(ConvergenceTurnSchema).min(3).max(6),
-  tableChaosDelta: z.number().int().min(-10).max(35).default(15),
-  watsonWhisper: z.string().max(260),
+  turns: z.array(ConvergenceTurnSchema).min(1).max(5),
+  tableChaosDelta: z.number().int().min(-10).max(35).default(10),
+  watsonWhisper: z.string().max(260).optional().default(""),
   leakedDiskNote: z.string().max(220).optional().nullable(),
   tableEventOutcome: z.string().max(320).optional().nullable(),
 });

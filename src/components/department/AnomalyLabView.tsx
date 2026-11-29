@@ -108,13 +108,6 @@ interface AnomalyLabViewProps {
   onJumpToOtherLives?: () => void;
 }
 
-const DINNER_STARTERS = [
-  "Be honest — who at this table actually got the best life?",
-  "Wait. Why are there seven water glasses set out for six people?",
-  "Someone here hasn't blinked once since we sat down. Own up.",
-  "Before we eat, tell me one habit of mine you think nobody else noticed.",
-];
-
 const ALT_FALLBACK_VARIANTS: PortraitVariant[] = [
   "alt-0",
   "alt-1",
@@ -1256,22 +1249,6 @@ export function AnomalyLabView({
                         </button>
                       ))}
                   </div>
-                </div>
-              )}
-
-              {messages.length === 0 && (
-                <div className="grid sm:grid-cols-2 gap-2.5">
-                  {DINNER_STARTERS.map((starter) => (
-                    <button
-                      key={starter}
-                      type="button"
-                      disabled={tableLoading || Boolean(typingGuest) || loadingAlts}
-                      onClick={() => sendDinnerMessage(starter)}
-                      className="text-left px-4 py-2.5 rounded-md bg-[#241912] hover:bg-[#312218] border border-[#b8925a]/30 text-sm font-serif text-[#ead8ba] transition-colors disabled:opacity-45 cursor-pointer"
-                    >
-                      &ldquo;{starter}&rdquo;
-                    </button>
-                  ))}
                 </div>
               )}
 

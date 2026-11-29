@@ -107,9 +107,9 @@ async function discoverOpenRouterGateway(): Promise<string | null> {
 
 const FREE_MODEL_CASCADE = [
   "nvidia/nemotron-3.5-super-vl:free",
+  "google/gemma-4-31b-it:free",
   "baidu/ernie-5.5-flash-preview:free",
   "nvidia/nemotron-3.5-lightning:free",
-  "google/gemma-4-31b-it:free",
   "openrouter/free",
 ];
 
@@ -159,7 +159,7 @@ export async function callOpenRouterViaSpritesConnector(opts: {
   skipModels?: string[];
   totalBudgetMs?: number;
 }): Promise<ConnectorCallResult> {
-  const cascade = getModelCascade(opts.skipModels).slice(0, 3);
+  const cascade = getModelCascade(opts.skipModels).slice(0, 4);
   const gatewayBase = await discoverOpenRouterGateway();
 
   if (!gatewayBase) {
@@ -189,7 +189,7 @@ export async function callOpenRouterViaSpritesConnector(opts: {
       ];
 
   const errors: string[] = [];
-  const deadline = Date.now() + (opts.totalBudgetMs ?? 15_000);
+  const deadline = Date.now() + (opts.totalBudgetMs ?? 20_000);
 
   for (const model of cascade) {
     const remaining = deadline - Date.now();
@@ -198,7 +198,7 @@ export async function callOpenRouterViaSpritesConnector(opts: {
       const controller = new AbortController();
       const timer = setTimeout(
         () => controller.abort(),
-        Math.min(9_500, remaining)
+        Math.min(11_000, remaining)
       );
 
       const requestPayload: Record<string, unknown> = {

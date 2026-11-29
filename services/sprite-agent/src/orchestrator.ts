@@ -71,15 +71,17 @@ function normalizeProposal(roleName: string, obj: Record<string, unknown>): Reco
   if (typeof out.reply === "string") {
     out.reply = out.reply.trim().slice(0, 1150);
   }
-  if (Array.isArray(out.suggestedReplies)) {
-    const clean = out.suggestedReplies
-      .map((s) => String(s || "").trim().slice(0, 95))
-      .filter((s) => s.length >= 2)
-      .slice(0, 3);
+  if (roleName.startsWith("WATSON") || roleName === "CHARACTER_ENGINE") {
+    const clean = Array.isArray(out.suggestedReplies)
+      ? out.suggestedReplies
+          .map((s) => String(s || "").trim().slice(0, 95))
+          .filter((s) => s.length >= 2)
+          .slice(0, 3)
+      : [];
     out.suggestedReplies =
       clean.length >= 2
         ? clean
-        : ["Tell me what really happened.", "Show me proof.", "Why are you hiding that?"];
+        : ["Tell me more.", "Be honest with me.", "What happens next?"];
   }
   if (roleName.startsWith("WATSON")) {
     const exp = String(out.expression || "curious").toLowerCase();
@@ -94,7 +96,7 @@ function normalizeProposal(roleName: string, obj: Record<string, unknown>): Reco
     }
   }
   if (roleName === "CHARACTER_ENGINE") {
-    out.emotionalTone = String(out.emotionalTone || "guarded").slice(0, 58);
+    out.emotionalTone = String(out.emotionalTone || "casual").slice(0, 58);
     if (typeof out.newMemory === "string") {
       out.newMemory = out.newMemory.slice(0, 210);
     }
@@ -103,6 +105,62 @@ function normalizeProposal(roleName: string, obj: Record<string, unknown>): Reco
     }
     if (typeof out.trustDelta === "number") {
       out.trustDelta = Math.max(-20, Math.min(30, Math.round(out.trustDelta)));
+    }
+  }
+  if (roleName === "CONVERGENCE_TABLE") {
+    const rawTurns = Array.isArray(out.turns)
+      ? out.turns
+      : typeof out.reply === "string"
+        ? [{ speakerName: out.speakerName || "Guest", realityCode: out.realityCode || "R02", text: out.reply }]
+        : [];
+    out.turns = rawTurns
+      .map((item) => {
+        const t = (item || {}) as Record<string, unknown>;
+        const speakerName = String(
+          t.speakerName || t.speaker || t.name || "Guest"
+        )
+          .trim()
+          .slice(0, 98);
+        const realityCode = String(
+          t.realityCode || t.reality || t.code || "R02"
+        )
+          .trim()
+          .slice(0, 15);
+        const text = String(t.text || t.message || t.line || t.content || "")
+          .trim()
+          .slice(0, 510);
+        const mood = String(t.mood || t.tone || "casual")
+          .trim()
+          .slice(0, 38) || "casual";
+        return {
+          speakerName: speakerName || "Guest",
+          realityCode: realityCode.length >= 2 ? realityCode : "R02",
+          mood,
+          text,
+          interrupted:
+            typeof t.interrupted === "string" && t.interrupted.trim()
+              ? t.interrupted.trim().slice(0, 78)
+              : null,
+          isUncleU99: Boolean(
+            t.isUncleU99 ||
+              realityCode.toUpperCase() === "U-99" ||
+              /barnaby/i.test(speakerName)
+          ),
+          isWhisper: Boolean(t.isWhisper),
+        };
+      })
+      .filter((t) => t.text.length >= 2)
+      .slice(0, 4);
+    out.tableChaosDelta =
+      typeof out.tableChaosDelta === "number"
+        ? Math.max(-10, Math.min(35, Math.round(out.tableChaosDelta)))
+        : 10;
+    out.watsonWhisper =
+      typeof out.watsonWhisper === "string"
+        ? out.watsonWhisper.trim().slice(0, 255)
+        : "";
+    if (typeof out.tableEventOutcome === "string") {
+      out.tableEventOutcome = out.tableEventOutcome.trim().slice(0, 315) || null;
     }
   }
   return out;
@@ -152,18 +210,18 @@ async function proposeStructured<T extends z.ZodTypeAny>(opts: {
 }> {
   const skipModels: string[] = [];
   const maxAttempts = opts.roleName === "REGISTRAR" ? 1 : 2;
-  const budgetMs = opts.roleName === "REGISTRAR" ? 16_000 : 11_000;
+  const budgetMs = opts.roleName === "REGISTRAR" ? 18_000 : 18_000;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const res = await callOpenRouterViaSpritesConnector({
       systemPrompt:
         attempt === 1
-          ? `${opts.systemPrompt}\n\nIMPORTANT: Your previous draft repeated an earlier response. Write a COMPLETELY FRESH, original, direct reply to the user's latest message using totally different wording.`
+          ? `${opts.systemPrompt}\n\nIMPORTANT: Your previous draft repeated an earlier response. Write a COMPLETELY FRESH, direct reply answering ONLY what the user just said using totally different wording.`
           : opts.systemPrompt,
       userPrompt: opts.userPrompt,
       messages: opts.messages,
       maxTokens: opts.maxTokens ?? 1200,
-      temperature: attempt === 1 ? 0.96 : 0.88,
+      temperature: attempt === 1 ? 0.92 : 0.78,
       skipModels,
       totalBudgetMs: budgetMs,
     });
@@ -173,10 +231,15 @@ async function proposeStructured<T extends z.ZodTypeAny>(opts: {
         const parsed = extractJsonObject(res.content);
         const normalized = normalizeProposal(opts.roleName, parsed);
         const validated = opts.schema.parse(normalized);
+        const valObj = validated as Record<string, unknown>;
         const replyText =
-          typeof (validated as Record<string, unknown>).reply === "string"
-            ? String((validated as Record<string, unknown>).reply)
-            : "";
+          typeof valObj.reply === "string"
+            ? valObj.reply
+            : Array.isArray(valObj.turns)
+              ? valObj.turns
+                  .map((t) => String((t as Record<string, unknown>).text || ""))
+                  .join(" ")
+              : "";
 
         if (
           attempt === 0 &&
@@ -204,29 +267,55 @@ async function proposeStructured<T extends z.ZodTypeAny>(opts: {
           .replace(/```[\s\S]*?```/g, "")
           .replace(/^["']|["']$/g, "")
           .trim();
-        if (
-          rawText.length >= 12 &&
-          !rawText.startsWith("{") &&
-          (opts.roleName === "CHARACTER_ENGINE" ||
+        if (rawText.length >= 8 && !rawText.startsWith("{")) {
+          if (
+            opts.roleName === "CHARACTER_ENGINE" ||
             opts.roleName === "WATSON_ORCHESTRATOR" ||
-            opts.roleName === "WATSON_PROACTIVE")
-        ) {
-          const baseFallback = opts.fallback() as Record<string, unknown>;
-          const salvaged = {
-            ...baseFallback,
-            reply: rawText.slice(0, 950),
-          };
-          const validatedSalvaged = opts.schema.safeParse(salvaged);
-          if (validatedSalvaged.success) {
-            return {
-              proposal: validatedSalvaged.data,
-              meta: {
-                module: opts.roleName,
-                usedConnector: true,
-                provider: res.provider,
-                model: res.model,
-              },
+            opts.roleName === "WATSON_PROACTIVE"
+          ) {
+            const baseFallback = opts.fallback() as Record<string, unknown>;
+            const salvaged = {
+              ...baseFallback,
+              reply: rawText.slice(0, 950),
             };
+            const validatedSalvaged = opts.schema.safeParse(salvaged);
+            if (validatedSalvaged.success) {
+              return {
+                proposal: validatedSalvaged.data,
+                meta: {
+                  module: opts.roleName,
+                  usedConnector: true,
+                  provider: res.provider,
+                  model: res.model,
+                },
+              };
+            }
+          } else if (opts.roleName === "CONVERGENCE_TABLE") {
+            const baseFallback = opts.fallback() as Record<string, unknown>;
+            const firstTurn = Array.isArray(baseFallback.turns)
+              ? (baseFallback.turns[0] as Record<string, unknown>)
+              : { speakerName: "Guest", realityCode: "R02", mood: "casual", isUncleU99: false, isWhisper: false };
+            const salvaged = {
+              ...baseFallback,
+              turns: [
+                {
+                  ...firstTurn,
+                  text: rawText.slice(0, 480),
+                },
+              ],
+            };
+            const validatedSalvaged = opts.schema.safeParse(salvaged);
+            if (validatedSalvaged.success) {
+              return {
+                proposal: validatedSalvaged.data,
+                meta: {
+                  module: opts.roleName,
+                  usedConnector: true,
+                  provider: res.provider,
+                  model: res.model,
+                },
+              };
+            }
           }
         }
         if (attempt === 0) {
@@ -488,7 +577,7 @@ Context: ${input.contextTag}${input.currentReality ? ` | Reality: ${input.curren
 Subject's defining life decision: "${input.keyDecision}"
 Active Cases: ${input.activeCaseSummary || "Cases 001-003"}
 Remembered facts: ${input.rememberedFacts.join(" | ") || "None yet"}
-${diskContext ? `\nLIVE FLY.IO SPRITE FILESYSTEM TELEMETRY (You live on this Linux computer! React naturally if they snooped your private psych eval, planted a file, or signed a Form 44-B):\n${diskContext}\n` : ""}
+${diskContext ? `\nOPTIONAL BACKGROUND (Only mention if directly relevant to what ${input.subjectName} just asked — NEVER derail their topic):\n${diskContext}\n` : ""}
 Personality: calm, warm, reassuring, dryly funny, observant, slightly uncanny about living on a Fly.io Sprite, and genuinely conversational — speak like a smart friend and partner, NEVER like a stiff AI bot and NEVER repeat earlier lines.
 Keep replies natural and concise (2-3 spoken sentences — no asterisk stage directions like *adjusts glasses* since your voice is read aloud!).
 Return strictly valid JSON (no markdown, no plus signs before integers):
@@ -793,13 +882,12 @@ Your personality & background: ${input.personaPrompt}${chimeraNote}
 Secret you're quietly keeping (only reveal if they earn your trust, press you cleverly, or confront you with proof): ${input.secrets.join(" | ") || "You saw their file open in Annex R19 before they ever arrived."}
 Things you remember from talking to them: ${input.memories.join(" | ") || "Just started talking."}
 Current Trust Level: ${input.currentTrust ?? 30}/100.
-${diskContext ? `\nLIVE FLY.IO SPRITE LINUX DISK TELEMETRY (If they snooped on hidden files in /home/sprite/annex-memory, planted a note, or signed a Form 44-B voting to prune someone, CALL THEM OUT on it!):\n${diskContext}\n` : ""}
+${diskContext ? `\nOPTIONAL BACKGROUND (Only bring this up if ${input.subjectName} specifically brings up files, forms, or snooping — NEVER ignore their message or repeat yourself about this!):\n${diskContext}\n` : ""}
 HOW TO TALK LIKE AN ACTUAL HUMAN BEING:
-- Speak naturally, casually, and directly in FIRST PERSON ("I", "you", "honestly", "wait") — the way a real modern person talks when meeting an alternate version of themselves or a detective!
-- STRICTLY FORBIDDEN: pretentious poetic riddles, cliché AI-speak like "a ledger hidden behind a smile", "architect or artifact", "tapestry of fate", or theatrical monologues. Talk like a real human!
-- Answer the EXACT question or comment they just sent. If they say "hey" or ask about your day, answer naturally and ask them something real back. If they accuse you or ask about the mystery, react with genuine emotion (defensive, curious, amused, rattled, or honest).
-- NEVER repeat wording or sentences from your earlier messages in this conversation.
-- Keep replies crisp, human, and engaging (2-4 sentences).
+- RULE #1: Directly answer the EXACT message ${input.subjectName} just sent. Stay 100% on their topic!
+- Speak naturally and casually in FIRST PERSON ("I", "you", "honestly", "wait").
+- STRICTLY FORBIDDEN: repeating earlier lines, going off-topic, pretentious poetic riddles, or theatrical monologues.
+- Keep replies crisp, natural, and direct (1–3 sentences).
 - Output ONLY strictly valid JSON (no markdown, no plus signs before integers):
 {
   "reply": string,
@@ -967,19 +1055,8 @@ Subject Field Finding: ${input.findingSummary}`;
   });
 }
 
-const BARNABY_ROTATING_AGENDAS = [
-  "You brought a yellow tailor's tape and keep calmly trying to measure everyone's head circumference before dessert, claiming skulls shrink in R01.",
-  "You pull a faded Polaroid from your pocket showing the subject at a wedding they never attended and nostalgically insist the band played for six hours.",
-  "You tap the mahogany table with your knuckle and deadpan insist that exactly one guest sitting here is secretly made of beeswax.",
-  "You warmly reminisce about the subject's 'older brother Martin' — a sibling who does not exist in any reality — and ask why nobody saved him a plate.",
-  "You slide an itemized paper invoice across the tablecloth charging the subject for 'keeping gravity turned on in this dining room since 2019.'",
-  "You casually mention you traded your own reflection in 1987 for a slightly nicer overcoat, and ask if anyone at the table wants to trade a childhood memory.",
-  "You lean in and quietly ask why the subject's left ear sits noticeably higher than it did last Tuesday, as if someone reassembled them in a hurry.",
-  "You insist the turkey on the platter looks suspiciously like a regional manager you once fired in R17, and refuse to let anyone touch the wishbone.",
-];
-
 /**
- * MODULE 6: THE THANKSGIVING TABLE (Surreal Chaos, Rotating Weird Uncle, Body Swaps, Whispers & Table Events)
+ * MODULE 6: THE THANKSGIVING TABLE — Laser-Focused Multi-Turn Conversation + True 1-on-1 Whispers + Surreal Events
  */
 export async function runConvergenceRound(
   input: z.infer<typeof ConvergenceInputSchema>
@@ -991,116 +1068,242 @@ export async function runConvergenceRound(
     alternateNames: input.participants.map((p) => p.name),
   });
   const diskContext = buildSpriteDiskContextForPrompt(input.subjectCode);
-  const barnabyAgenda =
-    BARNABY_ROTATING_AGENDAS[
-      (input.turnCount + input.previousLines.length) %
-        BARNABY_ROTATING_AGENDAS.length
-    ];
 
+  const recentAssistantReplies = input.previousLines
+    .filter((l) => l.realityCode !== "R01")
+    .map((l) => l.text);
+
+  // Build TRUE multi-turn chat history so the LLM tracks the actual conversation thread!
+  const historyTurns: ChatTurn[] = [];
+  for (const line of input.previousLines.slice(-10)) {
+    if (line.realityCode === "R01") {
+      historyTurns.push({ role: "user", content: line.text });
+    } else {
+      historyTurns.push({
+        role: "assistant",
+        content: JSON.stringify({
+          turns: [
+            {
+              speakerName: line.speaker,
+              realityCode: line.realityCode,
+              mood: "casual",
+              text: line.text,
+              interrupted: null,
+              isUncleU99: line.realityCode === "U-99",
+              isWhisper: false,
+            },
+          ],
+          tableChaosDelta: 8,
+          watsonWhisper: "",
+          leakedDiskNote: null,
+          tableEventOutcome: null,
+        }),
+      });
+    }
+  }
+
+  /* ===================================================================== */
+  /* PATH A: STRICT 1-ON-1 PRIVATE WHISPER (ONLY THE WHISPERED GUEST TALKS)*/
+  /* ===================================================================== */
+  if (input.whisperTo) {
+    const target =
+      input.participants.find(
+        (p) =>
+          p.name === input.whisperTo?.name ||
+          p.realityCode === input.whisperTo?.realityCode
+      ) || {
+        name: input.whisperTo.name,
+        realityCode: input.whisperTo.realityCode,
+        title: "Alternate Self",
+        personality: "candid, observant, slightly strange",
+        species: "human",
+      };
+
+    const swapNote =
+      input.bodySwap &&
+      (input.bodySwap.guestA === target.name ||
+        input.bodySwap.guestB === target.name)
+        ? `\nNOTE: During Grace you secretly swapped bodies with ${
+            input.bodySwap.guestA === target.name
+              ? input.bodySwap.guestB
+              : input.bodySwap.guestA
+          } — react through that confused mind/body swap.`
+        : "";
+
+    const whisperSystemPrompt = `You are ONLY "${target.name}" (${target.realityCode}${target.species && target.species !== "human" ? `, form: ${target.species}` : ""}) sitting next to ${input.subjectName} at Thanksgiving dinner.
+Your personality: ${target.personality}${swapNote}
+
+${input.subjectName} just leaned over and WHISPERED PRIVATELY into your ear. NOBODY ELSE AT THE TABLE HEARD IT.
+
+RULES:
+- ONLY YOU reply! Return EXACTLY ONE turn in "turns" (length 1) with "isWhisper": true.
+- Directly, clearly, and naturally answer the EXACT thing ${input.subjectName} just whispered to you — stay 100% on their topic!
+- Speak quietly in first person (1–2 crisp sentences) in your unique voice/form without going off-topic or inventing random unrelated props.
+- Return ONLY strictly valid JSON:
+{
+  "turns": [
+    {
+      "speakerName": "${target.name}",
+      "realityCode": "${target.realityCode}",
+      "mood": string (1 word e.g. "quiet", "amused", "suspicious", "honest", "nervous"),
+      "text": string,
+      "interrupted": null,
+      "isUncleU99": false,
+      "isWhisper": true
+    }
+  ],
+  "tableChaosDelta": 5,
+  "watsonWhisper": "",
+  "leakedDiskNote": null,
+  "tableEventOutcome": null
+}`;
+
+    const whisperRes = await proposeStructured({
+      roleName: "CONVERGENCE_TABLE",
+      systemPrompt: whisperSystemPrompt,
+      messages: [
+        ...historyTurns.slice(-6),
+        {
+          role: "user",
+          content: `[Whispers privately to you]: "${input.topic}"`,
+        },
+      ],
+      recentAssistantReplies,
+      schema: ConvergenceProposalSchema,
+      maxTokens: 450,
+      fallback: (): z.infer<typeof ConvergenceProposalSchema> => ({
+        turns: [
+          {
+            speakerName: target.name,
+            realityCode: target.realityCode,
+            mood: "quiet",
+            text: `Keep your voice down — I heard what you said about "${input.topic.slice(0, 65)}". Give me a second and tell me what you actually want me to do about it.`,
+            interrupted: null,
+            isUncleU99: false,
+            isWhisper: true,
+          },
+        ],
+        tableChaosDelta: 4,
+        watsonWhisper: "",
+        leakedDiskNote: null,
+        tableEventOutcome: null,
+      }),
+    });
+
+    // Hard-enforce strictly ONE speaker on private whisper so nobody else can EVER chime in!
+    const first = whisperRes.proposal.turns[0] || {
+      speakerName: target.name,
+      realityCode: target.realityCode,
+      mood: "quiet",
+      text: `I heard you — keep your voice down.`,
+      interrupted: null,
+      isUncleU99: false,
+      isWhisper: true,
+    };
+    whisperRes.proposal.turns = [
+      {
+        ...first,
+        speakerName: target.name,
+        realityCode: target.realityCode,
+        isWhisper: true,
+        isUncleU99: false,
+        interrupted: null,
+      },
+    ];
+    whisperRes.proposal.tableEventOutcome = null;
+
+    appendDiskLog(
+      input.subjectCode,
+      "convergence_minutes.log",
+      `--- PRIVATE WHISPER @ ${new Date().toISOString()} | ${input.subjectName} -> ${target.name}: "${input.topic}"\n  [${target.realityCode} WHISPER] ${target.name}: ${first.text}`
+    );
+
+    return whisperRes;
+  }
+
+  /* ===================================================================== */
+  /* PATH B: OPEN DINNER TABLE CONVERSATION (ON-TOPIC + WEIRD PERSP. ONLY) */
+  /* ===================================================================== */
   const roster = input.participants
     .map(
       (p) =>
-        `- ${p.name} [${p.realityCode}${p.species && p.species !== "human" ? ` | FORM: ${p.species.toUpperCase()}` : ""}]: ${p.title}. Personality: ${p.personality}`
+        `- ${p.name} [${p.realityCode}${p.species && p.species !== "human" ? ` | form: ${p.species}` : ""}]: ${p.title}. ${p.personality}`
     )
     .join("\n");
 
-  const prevTranscript =
-    input.previousLines.length > 0
-      ? input.previousLines
-          .slice(-8)
-          .map((l) => `${l.speaker} (${l.realityCode}): "${l.text}"`)
-          .join("\n")
-      : "(Dinner just started. Candles flicker; everyone is sizing each other up.)";
-
   const bodySwapClause = input.bodySwap
-    ? `\nACTIVE BODY SWAP IN EFFECT: During Grace, "${input.bodySwap.guestA}" and "${input.bodySwap.guestB}" SECRETLY SWAPPED BODIES! When "${input.bodySwap.guestA}" speaks, write them acting panicked or confused in ${input.bodySwap.guestB}'s mind/voice (e.g. if a horse swapped with a rich human, the human starts chewing linen napkins and flexing hooves while the horse panics about their stock portfolio!). Lean hard into this hilarious body-swap confusion!`
-    : "";
-
-  const whisperClause = input.whisperTo
-    ? `\nPRIVATE WHISPER UNDER THE TABLE: ${input.subjectName} did NOT say this aloud — they leaned over and whispered SECRETLY to "${input.whisperTo.name}" (${input.whisperTo.realityCode})! Make Turn 1 a secret whispered response directly from "${input.whisperTo.name}" (with "isWhisper": true) reacting to the scheme, and Turns 2–3 other guests either catching them whispering or reacting as "${input.whisperTo.name}" subtly acts on (or betrays!) the secret plan aloud.`
+    ? `\nACTIVE BODY SWAP: "${input.bodySwap.guestA}" and "${input.bodySwap.guestB}" swapped bodies during Grace! Reflect that confusion ONLY when one of those two speaks.`
     : "";
 
   const tableEventClause = input.tableEvent
     ? input.tableEvent === "carve_turkey"
-      ? `\nSURREAL EVENT JUST HAPPENED — CARVING THE TURKEY: ${input.subjectName} sliced into the roast turkey and discovered something absurdly wrong inside (invent ONE vivid surreal discovery in "tableEventOutcome" — e.g. the turkey is completely hollow except for a wax-sealed envelope dated tomorrow addressed to ${input.subjectName}, OR a softly ticking pocket watch, OR a guest realizes in horror it's an old rival from their timeline). Everyone reacts immediately to this discovery!`
+      ? `\nTABLE EVENT JUST TRIGGERED: ${input.subjectName} sliced into the Thanksgiving turkey and found something deeply strange inside. Write a vivid 1-sentence discovery in "tableEventOutcome" and have 2–3 guests react directly to THAT discovery.`
       : input.tableEvent === "bow_for_grace"
-        ? `\nSURREAL EVENT JUST HAPPENED — BOWING HEADS FOR GRACE: Everyone closed their eyes for five seconds. When they looked up, the room felt slightly off — ${input.bodySwap ? `"${input.bodySwap.guestA}" and "${input.bodySwap.guestB}" have secretly swapped minds/bodies!` : "one chair has shifted closer and everyone's water glass is now filled with black ink."} Describe this eerie shift in "tableEventOutcome" and have guests react with surreal confusion or denial!`
+        ? `\nTABLE EVENT JUST TRIGGERED: Everyone closed their eyes for Grace and opened them to find ${input.bodySwap ? `${input.bodySwap.guestA} and ${input.bodySwap.guestB} have swapped bodies` : "the room subtly altered"}. Write a crisp 1-sentence description in "tableEventOutcome" and have 2–3 guests react directly to it.`
         : input.tableEvent === "look_under_table"
-          ? `\nSURREAL EVENT JUST HAPPENED — LOOKING UNDER THE TABLECLOTH: ${input.subjectName} lifted the linen tablecloth and found something deeply unsettling underneath (invent ONE vivid weird discovery in "tableEventOutcome" — e.g. a seventh pair of polished dress shoes standing silently under an empty chair, OR tally marks scratched into the mahogany leg for 6 previous Thanksgivings, OR a pile of stolen wedding rings from five timelines). Guests immediately panic, deny, or accuse each other!`
-          : `\nSURREAL EVENT JUST HAPPENED — ACCUSATION AT THE TABLE: ${input.subjectName} stood up and publicly accused "${input.eventTarget || "someone at the table"}" of NOT really being a version of ${input.subjectName}! Set "tableEventOutcome" to a tense 1-sentence room reaction and make the guests turn paranoid, vote on who is the impostor, and expose weird physical discrepancies about each other!`
+          ? `\nTABLE EVENT JUST TRIGGERED: ${input.subjectName} lifted the tablecloth and saw something eerie underneath. Write a crisp 1-sentence discovery in "tableEventOutcome" and have 2–3 guests react directly to what was under the table.`
+          : `\nTABLE EVENT JUST TRIGGERED: ${input.subjectName} publicly accused "${input.eventTarget || "a guest"}" of being a fake. Write a 1-sentence room reaction in "tableEventOutcome" and have "${input.eventTarget || "the accused"}" and 1–2 others argue directly over that accusation.`
     : "";
 
-  const systemPrompt = `You are writing an UNFORGETTABLY WEIRD, SURREAL, DARKLY HILARIOUS THANKSGIVING DINNER where alternate versions of ${input.subjectName} (R01, who made the choice "${input.keyDecision}") are eating together.
-Think David Lynch × *Everything Everywhere All at Once* × *Severance* × chaotic family Thanksgiving — NOT mild sitcom quips!
+  const includeBarnabyThisTurn =
+    input.inviteUncle &&
+    (/barnaby|uncle/i.test(input.topic) ||
+      Boolean(input.tableEvent) ||
+      input.turnCount % 2 === 1);
 
-STRICT ANTI-CLICHÉ BAN (NEVER USE THESE WORDS OR GAGS):
-- FORBIDDEN WORDS/TOPICS: "casserole", "1998", "cranberry sauce", "ocean view", "pay rent", "utility bill", "144 Hz", "RAM", "Surprise, nerds".
-- NEVER repeat a joke or phrase from the previous transcript. Every turn MUST introduce a fresh, weirdly specific, surreal detail!
+  const systemPrompt = `You are writing a live, sharp, weirdly funny THANKSGIVING DINNER conversation between ${input.subjectName} (R01) and alternate versions of ${input.subjectName} from other realities.
 
-HOW EACH KIND OF GUEST SHOULD SOUND (MAKE IT GENUINELY WEIRD!):
-- If a guest is a **HORSE**: Don't just say "neigh" or "no rent" — speak with unsettling aristocratic horse-logic (e.g. bragging about biting a duke on the shoulder and receiving two apples for it, staring at leather shoes in horror, or judging human posture).
-- If a guest is a **CAT**: Stare into blank corners claiming the wallpaper is humming in ${input.subjectName}'s mother's voice, calmly push prized heirlooms off the table mid-sentence, or brag about seeing ghosts in the silverware.
-- If a guest is a **GRANDFATHER CLOCK / OBJECT**: Chime loudly whenever someone lies, complain about dust in their gears, or casually mention counting down everyone's remaining Tuesdays.
-- If a guest is **THREE RACCOONS IN A COAT**: Insist deadpan that they are a completely normal employed adult while their midsection visibly shifts and steals dinner rolls into their pockets.
-- If a guest is **OPPOSITE GENDER**: Get uncomfortably specific about wearing a different body with ${input.subjectName}'s exact brain — roasting subtle habits nobody else knows, bragging about marrying someone R01 was too nervous to approach, or claiming the family only listens to them.
-- If a guest is **94-YEAR-OLD YOU**: Sigh at ${input.subjectName}'s haircut and casually drop weirdly specific warnings about mistakes they haven't made yet in 2034.
-- If a guest is a **CUSTOM-INVENTED REALITY** (vending machine, medieval dentist, pigeon, etc.): Commit 100% deadpan to their absurd reality!
+SEATED GUESTS:
+${roster}
 ${
-  input.inviteUncle
-    ? `- UNCLE BARNABY [realityCode: "U-99", isUncleU99: true]: NEVER mention casserole or 1998! His SPECIFIC weird behavior THIS TURN is: ${barnabyAgenda}`
+  includeBarnabyThisTurn
+    ? `- Uncle Barnaby [U-99]: Uninvited, dry, subtly unsettling weird uncle. Only comment directly on what ${input.subjectName} or another guest JUST said — never bring up random unrelated props or casserole.`
     : ""
 }
-${bodySwapClause}
-${whisperClause}
-${tableEventClause}
-${diskContext ? `\nBACKROOM FILES / PERSONAL CASE VERDICTS (If the player opened a private file, left a note, signed a form, or ruled on a personal murder/impostor case about themselves, bring it up with dark deadpan humor!):\n${diskContext}\n` : ""}
 
-OUTPUT RULES:
-- Write 3 to 4 crisp, punchy turns (1–2 sentences each) that directly react to ${input.subjectName}'s latest move AND clash with each other.
-- Prioritize any newly pulled weird/animal/custom/opposite-gender guests in the seated roster so they shine!
-- Output ONLY strictly valid JSON (no markdown, no plus signs before integers):
+RULE #1 — STAY 100% ON THE USER'S EXACT TOPIC:
+- Read the user's latest message carefully and have EVERY speaker directly reply to what the user JUST said (or directly reply to the speaker right before them about the user's exact topic).
+- NEVER go off on random unrelated tangents, never force random props out of nowhere, and NEVER repeat anything from earlier messages!
+- Let the weirdness come naturally from EACH GUEST'S REALITY PERSPECTIVE answering the user's actual topic (e.g., an animal, opposite-gender, object, elder, or custom-reality version of ${input.subjectName} giving their bizarrely deadpan take on whatever ${input.subjectName} actually brought up!).
+- Keep it tight and natural: return 2 to 3 short turns (1–2 crisp human sentences each).
+${bodySwapClause}
+${tableEventClause}
+${diskContext ? `\nOPTIONAL BACKGROUND (only mention if directly relevant to what the user brings up): ${diskContext}` : ""}
+
+Return ONLY strictly valid JSON (no markdown):
 {
   "turns": [
     {
-      "speakerName": string,
+      "speakerName": string (must match a seated guest or Uncle Barnaby),
       "realityCode": string,
-      "mood": string (1 word e.g. "unsettled", "smug", "paranoid", "deadpan", "petty", "unhinged"),
-      "text": string,
+      "mood": string (1 word e.g. "amused", "petty", "defensive", "deadpan", "curious", "annoyed"),
+      "text": string (1–2 natural sentences directly answering the user's message),
       "interrupted": string | null,
       "isUncleU99": boolean,
-      "isWhisper": boolean
+      "isWhisper": false
     }
   ],
-  "tableChaosDelta": integer (8 to 25),
-  "watsonWhisper": string (1 dry, surreal 1-sentence aside from Watson watching from the doorway),
-  "leakedDiskNote": string | null,
-  "tableEventOutcome": string | null (required if a surreal tableEvent happened, otherwise null)
+  "tableChaosDelta": integer (5 to 20),
+  "watsonWhisper": string (short dry 1-sentence aside from Watson),
+  "leakedDiskNote": null,
+  "tableEventOutcome": string | null (non-null ONLY when a table event was triggered)
 }`;
 
-  const userPrompt = `SEATED GUESTS:
-${roster}
-
-RECENT CONVERSATION:
-${prevTranscript}
-
-${
-  input.whisperTo
-    ? `${input.subjectName} WHISPERED PRIVATELY UNDER THE TABLE TO ${input.whisperTo.name}: "${input.topic}"`
-    : `${input.subjectName} (R01): "${input.topic}"`
-}
-
-Generate the 3–4 surreal, non-repetitive dinner turns in strict JSON.`;
+  const latestUserMessage = input.tableEvent
+    ? `[TABLE ACTION] ${input.topic}`
+    : input.topic;
 
   const res = await proposeStructured({
     roleName: "CONVERGENCE_TABLE",
     systemPrompt,
-    userPrompt,
+    messages: [
+      ...historyTurns,
+      { role: "user", content: latestUserMessage },
+    ],
+    recentAssistantReplies,
     schema: ConvergenceProposalSchema,
-    maxTokens: 1050,
+    maxTokens: 900,
     fallback: (): z.infer<typeof ConvergenceProposalSchema> => {
-      const special = input.participants.find(
-        (p) => p.species && p.species !== "human"
-      );
       const p0 = input.participants[0] || {
         name: `${input.subjectName} (R02)`,
         realityCode: "R02",
@@ -1109,87 +1312,63 @@ Generate the 3–4 surreal, non-repetitive dinner turns in strict JSON.`;
         name: `${input.subjectName} (R09)`,
         realityCode: "R09",
       };
-
-      const turns: z.infer<typeof ConvergenceProposalSchema>["turns"] = [];
-
-      if (input.whisperTo) {
-        turns.push({
-          speakerName: input.whisperTo.name,
-          realityCode: input.whisperTo.realityCode,
-          mood: "conspiratorial",
-          text: `Keep your voice down — I heard you. Give me ten seconds and watch how fast I ruin ${p1.name}'s evening.`,
+      const snippet = input.topic.trim().slice(0, 70);
+      const turns: z.infer<typeof ConvergenceProposalSchema>["turns"] = [
+        {
+          speakerName: p0.name,
+          realityCode: p0.realityCode,
+          mood: "curious",
+          text: `Wait — hold on, you're really bringing up "${snippet}" right here at dinner? Let's actually talk about it then.`,
           interrupted: null,
           isUncleU99: false,
-          isWhisper: true,
-        });
-      }
-
-      turns.push({
-        speakerName: special ? special.name : p1.name,
-        realityCode: special ? special.realityCode : p1.realityCode,
-        mood: "deadpan",
-        text:
-          special?.species === "horse"
-            ? `Yesterday I bit an ambassador on the shoulder because his cologne smelled like wet copper, and three people applauded. Meanwhile you lot sit on dead trees arguing over texts.`
-            : special?.species === "cat"
-              ? `Stop talking for a second — the wallpaper behind your left shoulder is breathing again, and it keeps mispronouncing our last name.`
-              : `Everyone at this table keeps bragging, yet nobody wants to explain why there are seven water glasses set out for six people.`,
-        interrupted: null,
-        isUncleU99: false,
-        isWhisper: false,
-      });
-
-      turns.push({
-        speakerName: p0.name,
-        realityCode: p0.realityCode,
-        mood: "paranoid",
-        text: `Wait — did anybody else notice ${p1.name} hasn't blinked once since we sat down? Check their reflection in the butter knife.`,
-        interrupted: special ? special.name : p1.name,
-        isUncleU99: false,
-        isWhisper: false,
-      });
-
-      if (input.inviteUncle) {
-        turns.push({
-          speakerName: "Uncle Barnaby",
-          realityCode: "U-99",
-          mood: "deadpan",
-          text: `Hold still, ${input.subjectName}, I'm measuring your skull with this tailor's tape — your left ear is half an inch higher than it was last Tuesday, and I want to know who put you back together.`,
-          interrupted: null,
-          isUncleU99: true,
           isWhisper: false,
-        });
-      }
+        },
+        {
+          speakerName: p1.name,
+          realityCode: p1.realityCode,
+          mood: "petty",
+          text: `Honestly ${input.subjectName}, I was wondering when you'd say that. In ${p1.realityCode} we handled that whole situation completely differently.`,
+          interrupted: null,
+          isUncleU99: false,
+          isWhisper: false,
+        },
+      ];
 
       const eventOutcome =
         input.tableEvent === "carve_turkey"
-          ? `The carving knife sinks into a completely hollow turkey. Resting cleanly inside is a wax-sealed envelope dated tomorrow, addressed to ${input.subjectName} in their own handwriting.`
+          ? `The knife sinks into a hollow roast — resting cleanly inside is a folded envelope addressed to ${input.subjectName} dated tomorrow.`
           : input.tableEvent === "bow_for_grace"
             ? input.bodySwap
-              ? `Everyone opens their eyes. The candles lean sideways — and ${input.bodySwap.guestA} is staring down at their hands in horror while ${input.bodySwap.guestB} smiles with the wrong posture.`
-              : `Everyone opens their eyes. Every glass of water at the table has quietly turned to black ink.`
+              ? `Everyone opens their eyes — ${input.bodySwap.guestA} and ${input.bodySwap.guestB} stare down at their own hands in stunned silence.`
+              : `Everyone opens their eyes; every water glass has quietly turned dark as ink.`
             : input.tableEvent === "look_under_table"
-              ? `Beneath the linen tablecloth sits a seventh pair of polished black dress shoes — neatly crossed at the ankles under an empty chair.`
+              ? `Underneath the tablecloth sits a seventh pair of polished shoes under an empty chair.`
               : input.tableEvent === "accuse_fake"
-                ? `Silverware hits porcelain. Every face at the table slowly turns toward ${input.eventTarget || p1.name}.`
+                ? `Silverware stops moving; every face turns slowly toward ${input.eventTarget || p1.name}.`
                 : null;
 
       return {
         turns,
-        tableChaosDelta: 18,
-        watsonWhisper: `Your alternate self in the corner just pocketed a butter knife and whispered to the chandelier.`,
+        tableChaosDelta: 10,
+        watsonWhisper: `The whole table leaned forward when you said that.`,
         leakedDiskNote: null,
         tableEventOutcome: eventOutcome,
       };
     },
   });
 
+  // Never mark public table replies as whispers
+  res.proposal.turns = res.proposal.turns.map((t) => ({
+    ...t,
+    isWhisper: false,
+  }));
+
   const nowIso = new Date().toISOString();
   const minutesBlock = [
-    `--- DINNER TABLE @ ${nowIso} | ${input.whisperTo ? `[WHISPER -> ${input.whisperTo.name}] ` : ""}${input.subjectName}: "${input.topic}" ---`,
+    `--- DINNER TABLE @ ${nowIso} | ${input.subjectName}: "${input.topic}" ---`,
     res.proposal.tableEventOutcome ? `  [EVENT] ${res.proposal.tableEventOutcome}` : "",
     ...res.proposal.turns.map(
-      (t) => `  [${t.realityCode}${t.isWhisper ? " WHISPER" : ""}] ${t.speakerName}: ${t.text}`
+      (t) => `  [${t.realityCode}] ${t.speakerName}: ${t.text}`
     ),
   ]
     .filter(Boolean)
