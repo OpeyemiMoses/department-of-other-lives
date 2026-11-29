@@ -11,9 +11,9 @@ async function main() {
   }
 
   const check = await prisma.$queryRawUnsafe(
-    `SELECT to_regclass('public."Reality"') AS reg`
+    `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'Reality'`
   );
-  if (Array.isArray(check) && check[0]?.reg) {
+  if (Array.isArray(check) && check.length > 0) {
     console.log("[D.O.O.L. Bootstrap] PostgreSQL schema already initialized.");
     return;
   }
