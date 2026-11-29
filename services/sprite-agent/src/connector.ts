@@ -237,13 +237,14 @@ async function tryDirectProviderFallback(
     const groqModels = process.env.GROQ_MODEL
       ? [
           process.env.GROQ_MODEL,
-          "llama-3.3-70b-versatile",
-          "llama-3.1-8b-instant",
+          "qwen/qwen3.8-27b",
+          "openai/gpt-oss-120b",
+          "openai/gpt-oss-20b",
         ]
       : [
-          "llama-3.3-70b-versatile",
-          "meta-llama/llama-4-scout-17b-16e-instruct",
-          "llama-3.1-8b-instant",
+          "qwen/qwen3.8-27b",
+          "openai/gpt-oss-120b",
+          "openai/gpt-oss-20b",
         ];
     for (const m of Array.from(new Set(groqModels))) {
       providers.push({
@@ -251,7 +252,7 @@ async function tryDirectProviderFallback(
         url: "https://api.groq.com/openai/v1/chat/completions",
         apiKey: process.env.GROQ_API_KEY,
         model: m,
-        jsonMode: true,
+        jsonMode: m !== "openai/gpt-oss-20b",
       });
     }
   }
@@ -299,12 +300,16 @@ async function tryDirectProviderFallback(
         () => controller.abort(),
         Math.min(11_000, remaining)
       );
+      const isReasoningModel = p.model.includes("gpt-oss");
       const body: Record<string, unknown> = {
         model: p.model,
         temperature,
-        max_tokens: maxTokens,
+        max_tokens: isReasoningModel ? Math.max(maxTokens, 1600) : maxTokens,
         messages: messageList,
       };
+      if (isReasoningModel) {
+        body.reasoning_effort = "low";
+      }
       if (p.jsonMode) {
         body.response_format = { type: "json_object" };
       }
