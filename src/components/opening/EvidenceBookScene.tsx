@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Volume2, VolumeX, Settings } from "lucide-react";
 import { DoolEmblem } from "@/components/ui/DoolEmblem";
 import { Stamp } from "@/components/ui/Stamp";
+import { SettingsModal } from "@/components/ui/SettingsModal";
 import { doolAudio } from "@/lib/audio";
 import { useSceneTransition } from "@/components/motion/SceneTransitionEngine";
 
@@ -16,10 +17,11 @@ interface EvidenceBookSceneProps {
 type BookStage = "desk" | "snapped" | "turning_key" | "opening_cover" | "diving_in";
 
 export function EvidenceBookScene({ onBookEntered }: EvidenceBookSceneProps) {
-  const { reducedMotion, setReducedMotion } = useSceneTransition();
+  const { reducedMotion } = useSceneTransition();
   const [lampLit, setLampLit] = useState(false);
   const [stage, setStage] = useState<BookStage>("desk");
   const [muted, setMuted] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [keyOffset, setKeyOffset] = useState({ x: 0, y: 0 });
   const [proximity, setProximity] = useState(0);
@@ -211,13 +213,24 @@ export function EvidenceBookScene({ onBookEntered }: EvidenceBookSceneProps) {
 
         <button
           type="button"
-          onClick={() => setReducedMotion(!reducedMotion)}
-          title={reducedMotion ? "Enable full motion" : "Switch to reduced motion"}
-          className="h-10 w-10 rounded-full border-2 border-[#d4a55f]/70 bg-[#1b110b]/85 flex items-center justify-center text-[#f4cf89] hover:border-[#ffe2a3] shadow-lg transition-all"
+          onClick={() => {
+            doolAudio.playKeySnap();
+            setSettingsOpen(true);
+          }}
+          title="Open Settings"
+          aria-label="Open Settings"
+          className="h-10 w-10 rounded-full border-2 border-[#d4a55f]/70 bg-[#1b110b]/85 flex items-center justify-center text-[#f4cf89] hover:border-[#ffe2a3] shadow-lg transition-all cursor-pointer"
         >
           <Settings className="h-4 w-4" />
         </button>
       </header>
+
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        muted={muted}
+        onToggleMute={toggleMute}
+      />
 
       {/* CENTER STAGE: HUGE LEATHER CLASSIFIED EVIDENCE BOOK DEAD-CENTER + DRAGGABLE GOLD KEY ON RIGHT */}
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-2">
@@ -276,30 +289,32 @@ export function EvidenceBookScene({ onBookEntered }: EvidenceBookSceneProps) {
               <div className="absolute inset-y-2.5 left-4 right-[-11px] rounded-r-md paper-edges shadow-lg border-r border-t border-b border-[#8c734e]/80" />
               <div className="absolute inset-x-4 bottom-[-10px] h-3.5 rounded-b-sm paper-edges-bottom border-b border-[#7a6342]/80" />
 
-              {/* INTERIOR FIRST PAGE (revealed when leather cover physically opens!) */}
-              <div className="absolute inset-0 rounded-r-lg rounded-l-[4px] archival-paper shadow-paper overflow-hidden border border-[#a88e64] p-7 flex flex-col justify-between">
-                <div className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-[#2c1b10]/35 via-[#3f2919]/10 to-transparent" />
-                <div className="relative z-10">
-                  <div className="text-center border-b border-dool-ink/25 pb-2.5">
-                    <div className="font-serif text-lg font-bold text-dool-ink">
-                      D.O.O.L.
+              {/* INTERIOR FIRST PAGE — ONLY mounted when cover physically swings open (prevents Safari/Chrome 3D bleed-through!) */}
+              {isCoverOpen && (
+                <div className="absolute inset-0 rounded-r-lg rounded-l-[4px] archival-paper shadow-paper overflow-hidden border border-[#a88e64] p-7 flex flex-col justify-between">
+                  <div className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-[#2c1b10]/35 via-[#3f2919]/10 to-transparent" />
+                  <div className="relative z-10">
+                    <div className="text-center border-b border-dool-ink/25 pb-2.5">
+                      <div className="font-serif text-lg font-bold text-dool-ink">
+                        D.O.O.L.
+                      </div>
+                      <div className="font-mono text-[9px] tracking-[0.22em] text-dool-inkFaded uppercase">
+                        SUBJECT REGISTRATION RECORD • FORM 001-A
+                      </div>
                     </div>
-                    <div className="font-mono text-[9px] tracking-[0.22em] text-dool-inkFaded uppercase">
-                      SUBJECT REGISTRATION RECORD • FORM 001-A
-                    </div>
+                    <h2 className="mt-5 font-serif text-2xl leading-snug text-dool-ink font-semibold">
+                      Before we can investigate other lives, we must establish yours.
+                    </h2>
+                    <p className="mt-2 font-serif italic text-sm text-dool-inkFaded">
+                      &ldquo;Enter your email to resume an existing file or establish a new Subject Record.&rdquo;
+                    </p>
                   </div>
-                  <h2 className="mt-5 font-serif text-2xl leading-snug text-dool-ink font-semibold">
-                    Before we can investigate other lives, we must establish yours.
-                  </h2>
-                  <p className="mt-2 font-serif italic text-sm text-dool-inkFaded">
-                    &ldquo;Enter your email to resume an existing file or establish a new Subject Record.&rdquo;
-                  </p>
+                  <div className="relative z-10 flex items-center justify-between pt-4 border-t border-dool-ink/20 font-mono text-[10px] text-dool-burgundy">
+                    <span>ANNEX R19 // INTAKE</span>
+                    <span>FOLIO 00</span>
+                  </div>
                 </div>
-                <div className="relative z-10 flex items-center justify-between pt-4 border-t border-dool-ink/20 font-mono text-[10px] text-dool-burgundy">
-                  <span>ANNEX R19 // INTAKE</span>
-                  <span>FOLIO 00</span>
-                </div>
-              </div>
+              )}
 
               {/* WEATHERED LEATHER FRONT COVER — Hinges open around left spine */}
               <motion.div
@@ -309,11 +324,15 @@ export function EvidenceBookScene({ onBookEntered }: EvidenceBookSceneProps) {
                   transformOrigin: "left center",
                   transformStyle: "preserve-3d",
                 }}
-                className="absolute inset-0 rounded-r-xl rounded-l-[5px] leather-cover shadow-book border-2 border-[#b88642]/55"
+                className="absolute inset-0 rounded-r-xl rounded-l-[5px] bg-[#2a170e] leather-cover shadow-book border-2 border-[#b88642]/55"
               >
                 <div
-                  className="absolute inset-0 p-6 sm:p-8 flex flex-col justify-between overflow-hidden rounded-r-xl rounded-l-[5px]"
-                  style={{ backfaceVisibility: "hidden" }}
+                  className="absolute inset-0 p-6 sm:p-8 flex flex-col justify-between overflow-hidden rounded-r-xl rounded-l-[5px] bg-[#2a170e]"
+                  style={{
+                    backfaceVisibility: "hidden",
+                    WebkitBackfaceVisibility: "hidden",
+                    transform: "translateZ(2px)",
+                  }}
                 >
                   {/* Raised leather spine ridges */}
                   <div className="pointer-events-none absolute inset-y-0 left-0 w-7 bg-gradient-to-r from-black/75 via-[#2e1a10]/70 to-transparent border-r border-[#c89650]/25">
@@ -422,23 +441,26 @@ export function EvidenceBookScene({ onBookEntered }: EvidenceBookSceneProps) {
                   </div>
                 </div>
 
-                {/* Back inside cover */}
-                <div
-                  className="absolute inset-0 rounded-l-xl bg-[#24160e] border border-[#b28a55]/30 p-7 flex flex-col justify-between"
-                  style={{
-                    transform: "rotateY(180deg)",
-                    backfaceVisibility: "hidden",
-                  }}
-                >
-                  <div className="border border-dool-gold/25 p-4 rounded-sm bg-black/25">
-                    <div className="font-mono text-[10px] tracking-[0.22em] text-dool-gold uppercase">
-                      EX LIBRIS // ANNEX R19
+                {/* Back inside cover — ONLY rendered while cover is opening so mirrored text NEVER bleeds through! */}
+                {isCoverOpen && (
+                  <div
+                    className="absolute inset-0 rounded-l-xl bg-[#24160e] border border-[#b28a55]/30 p-7 flex flex-col justify-between"
+                    style={{
+                      transform: "rotateY(180deg) translateZ(2px)",
+                      backfaceVisibility: "hidden",
+                      WebkitBackfaceVisibility: "hidden",
+                    }}
+                  >
+                    <div className="border border-dool-gold/25 p-4 rounded-sm bg-black/25">
+                      <div className="font-mono text-[10px] tracking-[0.22em] text-dool-gold uppercase">
+                        EX LIBRIS // ANNEX R19
+                      </div>
+                      <p className="mt-2 font-serif italic text-xs text-dool-paper/80">
+                        Property of the Department of Other Lives. Key signature verified.
+                      </p>
                     </div>
-                    <p className="mt-2 font-serif italic text-xs text-dool-paper/80">
-                      Property of the Department of Other Lives. Key signature verified.
-                    </p>
                   </div>
-                </div>
+                )}
               </motion.div>
             </motion.div>
 

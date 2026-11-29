@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import {
   FolderOpen,
   Globe,
@@ -17,8 +17,9 @@ import {
   VolumeX,
 } from "lucide-react";
 import { DoolEmblem } from "@/components/ui/DoolEmblem";
+import { SettingsModal } from "@/components/ui/SettingsModal";
 import { NavSection } from "./OfficeView";
-import { useSceneTransition } from "@/components/motion/SceneTransitionEngine";
+import { doolAudio } from "@/lib/audio";
 
 interface DepartmentShellProps {
   activeSection: NavSection;
@@ -110,7 +111,7 @@ export function DepartmentShell({
   vaultOpen = false,
   children,
 }: DepartmentShellProps) {
-  const { reducedMotion, setReducedMotion } = useSceneTransition();
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
     <div className="relative min-h-screen w-full bg-[#120b08] text-[#f4e6cc] flex flex-col lg:flex-row overflow-x-hidden">
@@ -268,9 +269,13 @@ export function DepartmentShell({
 
             <button
               type="button"
-              onClick={() => setReducedMotion(!reducedMotion)}
-              title={reducedMotion ? "Switch to Full Motion" : "Switch to Reduced Motion"}
-              className="h-9 w-9 rounded-full border-2 border-[#d4a55f]/75 bg-[#1e130c]/90 flex items-center justify-center text-[#f4cf89] hover:border-[#ffe2a3] shadow-lg"
+              onClick={() => {
+                doolAudio.playKeySnap();
+                setSettingsOpen(true);
+              }}
+              title="Open Department Settings"
+              aria-label="Open Department Settings"
+              className="h-9 w-9 rounded-full border-2 border-[#d4a55f]/75 bg-[#1e130c]/90 flex items-center justify-center text-[#f4cf89] hover:border-[#ffe2a3] shadow-lg cursor-pointer"
             >
               <Settings className="h-4 w-4" />
             </button>
@@ -292,6 +297,13 @@ export function DepartmentShell({
           {children}
         </main>
       </div>
+
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        muted={muted}
+        onToggleMute={onToggleMute}
+      />
     </div>
   );
 }
