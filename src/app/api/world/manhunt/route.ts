@@ -16,7 +16,7 @@ const CrimeActionSchema = z.object({
 const CoverUpActionSchema = z.object({
   mode: z.literal("COVER_UP"),
   evidenceId: z.string().optional().nullable(),
-  moveType: z.enum(["BURY", "TAMPER", "FRAME", "CUSTOM"]),
+  moveType: z.enum(["BURY", "TAMPER", "FRAME", "CUSTOM", "LIE_LOW"]),
   frameTargetName: z.string().max(120).optional().nullable(),
   customScheme: z.string().max(400).optional().nullable(),
 });
@@ -198,7 +198,7 @@ export async function POST(req: Request) {
       .map((a) => `${a.name} (${a.realityCode})`);
 
     const { proposal, meta } = await callSpriteAgent<{
-      outcome: "CLEARED" | "SHIFTED_BLAME" | "BACKFIRED";
+      outcome: "CLEARED" | "SHIFTED_BLAME" | "BACKFIRED" | "COOLED_OFF";
       heatDelta: number;
       storyResult: string;
       coverUpNote: string;

@@ -429,7 +429,11 @@ export function OtherLivesView({
                 variant={portraitVariant}
                 name={selected.name}
                 realityCode={selected.realityCode}
-                className="h-full w-full"
+                className={`h-full w-full ${
+                  selected.status.toUpperCase() === "DECEASED"
+                    ? "grayscale contrast-125 opacity-55"
+                    : ""
+                }`}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#19100b] via-transparent to-transparent" />
               <span
@@ -613,14 +617,19 @@ export function OtherLivesView({
             <div className="px-5 py-3.5 border-b border-[#b58443]/40 bg-gradient-to-r from-[#3a2315] to-[#23140c] flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="font-mono text-[10px] tracking-[0.22em] text-[#f4c675] uppercase">
-                  LIVE AI INTERROGATION // {selected.realityCode}
+                  {selected.status.toUpperCase() === "DECEASED"
+                    ? `TERMINATED RECORD // ${selected.realityCode}`
+                    : `LIVE AI INTERROGATION // ${selected.realityCode}`}
                 </div>
                 <div className="font-serif text-xl font-bold text-[#fff4de]">
-                  Speaking with {selected.name}
+                  {selected.status.toUpperCase() === "DECEASED"
+                    ? `${selected.name} (Deceased)`
+                    : `Speaking with ${selected.name}`}
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              {selected.status.toUpperCase() !== "DECEASED" && (
+                <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   disabled={sending}
@@ -662,6 +671,7 @@ export function OtherLivesView({
                   {showEvidenceTray ? "Close Evidence" : "Present Evidence"}
                 </button>
               </div>
+              )}
             </div>
 
             {/* Expandable "SLAM EVIDENCE ON THE TABLE!" Confrontation Drawer */}
@@ -755,36 +765,58 @@ export function OtherLivesView({
               <div ref={chatEndRef} />
             </div>
 
-            {/* Free-Text Input */}
+            {/* Free-Text Input OR Signal Terminated Notice for Deceased Selves */}
             <div className="p-4 border-t border-[#b58443]/40 bg-black/40">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  sendMessage(draft);
-                }}
-                className="flex items-center gap-2"
-              >
-                <input
-                  type="text"
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  disabled={sending}
-                  placeholder={
-                    sending
-                      ? `Waiting for ${selected.name}...`
-                      : `Interrogate or talk freely with ${selected.name}...`
-                  }
-                  className="flex-1 rounded-[2px] bg-[#1a110b] border border-[#c89652]/65 px-4 py-2.5 text-sm text-[#fff4de] placeholder:text-[#9c8264] focus:outline-none focus:border-[#ffe09e]"
-                />
-                <button
-                  type="submit"
-                  disabled={sending || !draft.trim()}
-                  className="gold-bevel-btn px-5 py-2.5 rounded-[2px] inline-flex items-center gap-1.5 font-serif text-sm font-bold disabled:opacity-40"
+              {selected.status.toUpperCase() === "DECEASED" ? (
+                <div className="rounded-[2px] border border-[#963631]/70 bg-[#2b1110] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="font-mono text-[11px] uppercase tracking-wider text-[#e88a83] font-bold">
+                      Signal Terminated: {selected.name} Is Deceased
+                    </div>
+                    <p className="text-xs text-[#d6b7b3] mt-0.5">
+                      This version of you has been permanently eliminated. Their chair at Thanksgiving dinner is empty and Internal Affairs has logged the fracture.
+                    </p>
+                  </div>
+                  {onOpenAnomalyTab && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenAnomalyTab("rifts")}
+                      className="px-3.5 py-2 rounded-[2px] border border-[#c99752]/60 bg-[#3a1f15] hover:bg-[#4e2a1d] font-serif text-xs font-semibold text-[#f7ebd4] cursor-pointer"
+                    >
+                      Go to Cover-Up Desk
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    sendMessage(draft);
+                  }}
+                  className="flex items-center gap-2"
                 >
-                  Send
-                  <Send className="h-3.5 w-3.5" />
-                </button>
-              </form>
+                  <input
+                    type="text"
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    disabled={sending}
+                    placeholder={
+                      sending
+                        ? `Waiting for ${selected.name}...`
+                        : `Interrogate or talk freely with ${selected.name}...`
+                    }
+                    className="flex-1 rounded-[2px] bg-[#1a110b] border border-[#c89652]/65 px-4 py-2.5 text-sm text-[#fff4de] placeholder:text-[#9c8264] focus:outline-none focus:border-[#ffe09e]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sending || !draft.trim()}
+                    className="gold-bevel-btn px-5 py-2.5 rounded-[2px] inline-flex items-center gap-1.5 font-serif text-sm font-bold disabled:opacity-40"
+                  >
+                    Send
+                    <Send className="h-3.5 w-3.5" />
+                  </button>
+                </form>
+              )}
             </div>
           </div>
         </div>
@@ -850,29 +882,45 @@ export function OtherLivesView({
             (alt.realityCode === "R-ERR"
               ? "chimera"
               : ALT_VARIANTS[idx % ALT_VARIANTS.length]);
+          const isDead = alt.status.toUpperCase() === "DECEASED";
           return (
             <motion.button
               key={alt.id}
               type="button"
               whileHover={{ y: -4 }}
               onClick={() => openAlternate(alt, idx)}
-              className="group relative parchment-clipboard rounded-md p-3.5 pt-5 text-center flex flex-col justify-between transition-all hover:brightness-[1.03]"
+              className={`group relative parchment-clipboard rounded-[2px] p-3.5 pt-5 text-center flex flex-col justify-between transition-all hover:brightness-[1.03] ${
+                isDead ? "opacity-75" : ""
+              }`}
             >
               <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 h-6 w-6 rounded-full bg-gradient-to-b from-[#ecc277] to-[#8f6327] border border-[#533410] flex items-center justify-center text-[#26160b] shadow">
                 {cracked ? <KeyRound className="h-3.5 w-3.5" /> : <Paperclip className="h-3.5 w-3.5" />}
               </span>
 
               <div>
-                <div className="aspect-[4/5] w-full overflow-hidden rounded-sm border border-[#7c5834]/50 shadow-inner bg-[#22160d]">
+                <div className="relative aspect-[4/5] w-full overflow-hidden rounded-sm border border-[#7c5834]/50 shadow-inner bg-[#22160d]">
                   <IllustratedPortrait
                     variant={cardVariant}
                     name={alt.name}
                     realityCode={alt.realityCode}
-                    className="h-full w-full group-hover:scale-105 transition-transform duration-500"
+                    className={`h-full w-full group-hover:scale-105 transition-transform duration-500 ${
+                      isDead ? "grayscale contrast-125 opacity-55" : ""
+                    }`}
                   />
+                  {isDead && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/35">
+                      <span className="px-3 py-1 border-2 border-[#a8231e] bg-[#2a0c0b]/90 text-[#f9d3ce] font-mono text-xs font-bold tracking-[0.22em] uppercase -rotate-12">
+                        DECEASED
+                      </span>
+                    </div>
+                  )}
                 </div>
 
-                <h2 className="mt-3 font-serif text-lg font-bold text-[#22160d] leading-snug">
+                <h2
+                  className={`mt-3 font-serif text-lg font-bold text-[#22160d] leading-snug ${
+                    isDead ? "line-through opacity-75" : ""
+                  }`}
+                >
                   {alt.title}
                 </h2>
                 <div className="font-mono text-xs font-bold text-[#5e4128] mt-0.5">
@@ -882,16 +930,18 @@ export function OtherLivesView({
 
               <div className="mt-3 space-y-2">
                 <span
-                  className={`block w-full py-1 rounded-sm font-mono text-[11px] font-bold tracking-widest uppercase shadow-sm ${
-                    cracked
-                      ? "bg-emerald-700 text-white"
-                      : STATUS_PILL_STYLE[alt.status] || "bg-[#5e381d] text-white"
+                  className={`block w-full py-1 rounded-[2px] font-mono text-[11px] font-bold tracking-widest uppercase shadow-sm ${
+                    isDead
+                      ? "bg-[#5c1917] text-[#fce0dc]"
+                      : cracked
+                        ? "bg-emerald-700 text-white"
+                        : STATUS_PILL_STYLE[alt.status] || "bg-[#5e381d] text-white"
                   }`}
                 >
-                  {cracked ? "🔓 SECRET CRACKED" : alt.status}
+                  {isDead ? "DECEASED" : cracked ? "SECRET CRACKED" : alt.status}
                 </span>
                 <span className="block font-mono text-[10px] text-dool-burgundy font-bold group-hover:underline">
-                  INTERROGATE →
+                  {isDead ? "VIEW RECORD →" : "INTERROGATE →"}
                 </span>
               </div>
             </motion.button>

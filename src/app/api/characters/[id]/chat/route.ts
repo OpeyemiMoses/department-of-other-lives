@@ -97,6 +97,14 @@ export async function POST(
       { status: 403 }
     );
   }
+  if (character.alternateLife?.status?.toUpperCase() === "DECEASED") {
+    return NextResponse.json(
+      {
+        error: `Signal terminated: ${character.name} (${character.realityCode}) is deceased and can no longer answer.`,
+      },
+      { status: 410 }
+    );
+  }
 
   try {
     const body = await req.json();

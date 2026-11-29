@@ -226,7 +226,8 @@ export const ConvergenceInputSchema = z.object({
   keyDecision: z.string().min(1),
   topic: z.string().min(1).max(600),
   inviteUncle: z.boolean().default(true),
-  participants: z.array(ConvergenceParticipantSchema).min(2).max(16),
+  participants: z.array(ConvergenceParticipantSchema).min(1).max(16),
+  deceasedNames: z.array(z.string()).max(16).default([]),
   previousLines: z
     .array(z.object({ speaker: z.string(), realityCode: z.string(), text: z.string() }))
     .max(16)
@@ -272,7 +273,7 @@ export const ConvergenceTurnSchema = z.object({
 });
 
 export const ConvergenceProposalSchema = z.object({
-  turns: z.array(ConvergenceTurnSchema).min(1).max(5),
+  turns: z.array(ConvergenceTurnSchema).min(1).max(6),
   tableChaosDelta: z.number().int().min(-10).max(35).default(10),
   watsonWhisper: z.string().max(260).optional().default(""),
   leakedDiskNote: z.string().max(220).optional().nullable(),
@@ -362,15 +363,15 @@ export const CoverUpInputSchema = z.object({
   subjectCode: z.string().min(1),
   subjectName: z.string().min(1),
   evidenceId: z.string().optional().nullable(),
-  moveType: z.enum(["BURY", "TAMPER", "FRAME", "CUSTOM"]),
+  moveType: z.enum(["BURY", "TAMPER", "FRAME", "CUSTOM", "LIE_LOW"]),
   frameTargetName: z.string().max(120).optional().nullable(),
   customScheme: z.string().max(400).optional().nullable(),
   survivingAlternates: z.array(z.string()).max(16).default([]),
 });
 
 export const CoverUpProposalSchema = z.object({
-  outcome: z.enum(["CLEARED", "SHIFTED_BLAME", "BACKFIRED"]),
-  heatDelta: z.number().int().min(-35).max(25),
+  outcome: z.enum(["CLEARED", "SHIFTED_BLAME", "BACKFIRED", "COOLED_OFF"]),
+  heatDelta: z.number().int().min(-40).max(25),
   storyResult: z.string().min(15).max(520),
   coverUpNote: z.string().min(6).max(220),
   newEvidence: z

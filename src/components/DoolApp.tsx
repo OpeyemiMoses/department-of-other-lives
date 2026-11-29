@@ -76,6 +76,7 @@ interface MePayload {
 function DoolExperienceInner() {
   const { triggerTransition } = useSceneTransition();
   const [phase, setPhase] = useState<AppPhase>("booting");
+  const [showingBoard, setShowingBoard] = useState<boolean>(true);
   const [freshSubject, setFreshSubject] = useState<RegisteredSubjectData | null>(null);
   const [me, setMe] = useState<MePayload | null>(null);
   const [activeSection, setActiveSection] = useState<NavSection>("office");
@@ -230,7 +231,6 @@ function DoolExperienceInner() {
 
     window.setTimeout(() => {
       setWatsonAnimation("speaking");
-      setBubbleOpen(true);
       doolAudio.playWatsonChirp();
     }, 1700);
 
@@ -348,15 +348,16 @@ function DoolExperienceInner() {
   };
 
   const navigateSection = (section: NavSection, transitionLabel?: string) => {
-    if (section === activeSection) return;
+    if (!showingBoard && section === activeSection) return;
     triggerTransition(
       {
         kind: section === "my-file" ? "book-open" : "scene-reveal",
         title: transitionLabel || `Opening ${section.replace("-", " ")}...`,
-        durationMs: 460,
+        durationMs: 420,
       },
       () => {
         setActiveSection(section);
+        setShowingBoard(false);
       }
     );
   };
@@ -374,6 +375,7 @@ function DoolExperienceInner() {
     setFreshSubject(null);
     setWatsonMessages([]);
     setActiveSection("office");
+    setShowingBoard(true);
     setPhase("book_scene");
   };
 
@@ -464,12 +466,15 @@ function DoolExperienceInner() {
   return (
     <>
       <DepartmentShell
+        showingBoard={showingBoard}
+        onShowBoard={() => setShowingBoard(true)}
         activeSection={activeSection}
         activeSubTab={anomalySubTab}
         onSelectSection={navigateSection}
         onOpenDinnerTable={() => {
           setAnomalySubTab("convergence");
-          navigateSection("anomaly-lab", "Opening the Gathering Room...");
+          setActiveSection("anomaly-lab");
+          setShowingBoard(false);
         }}
         subjectCode={me.subject.subjectCode}
         subjectName={me.subject.displayName}
@@ -484,7 +489,8 @@ function DoolExperienceInner() {
         suspicionHeat={suspicionHeat}
         onOpenCoverUp={() => {
           setAnomalySubTab("rifts");
-          navigateSection("anomaly-lab", "Opening Cover-Up & Rifts Desk...");
+          setActiveSection("anomaly-lab");
+          setShowingBoard(false);
         }}
         clock={me.clock}
         sprite={me.sprite}
@@ -607,8 +613,10 @@ function DoolExperienceInner() {
         />
       )}
 
-      {/* Persistent Perched Watson Companion across every non-Office screen */}
-      {activeSection !== "office" && (
+      </DepartmentShell>
+
+      {/* Persistent Circular Watson Companion on Board and every non-Office room */}
+      {(showingBoard || activeSection !== "office") && (
         <WatsonCompanion
           mode="dock"
           messages={watsonMessages}
@@ -621,7 +629,6 @@ function DoolExperienceInner() {
           onSendMessage={sendWatsonMessage}
         />
       )}
-      </DepartmentShell>
 
       {/* Fourth-Wall Reality Bleed, Tab Hijacking, Ghost Typing Toasts & Mandatory Form 44-B */}
       <RealityBleedEngine

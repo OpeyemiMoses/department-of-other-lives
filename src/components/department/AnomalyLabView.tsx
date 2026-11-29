@@ -339,15 +339,20 @@ export function AnomalyLabView({
       const res = await fetch("/api/alternate-lives", { cache: "no-store" });
       const data = await res.json();
       if (Array.isArray(data.alternateLives)) {
-        setAlternates(data.alternateLives);
-        setSeatedIds((prev) =>
-          prev.length > 0
-            ? prev
-            : data.alternateLives.map((a: AlternateItem) => a.id)
-        );
-        if (data.alternateLives.length >= 2) {
-          setSourceAId((prev) => prev || data.alternateLives[0].id);
-          setSourceBId((prev) => prev || data.alternateLives[1].id);
+        const list = data.alternateLives as AlternateItem[];
+        setAlternates(list);
+        const livingIds = list
+          .filter((a) => a.status.toUpperCase() !== "DECEASED")
+          .map((a) => a.id);
+        const livingSet = new Set(livingIds);
+        setSeatedIds((prev) => {
+          const validPrev = prev.filter((id) => livingSet.has(id));
+          return validPrev.length > 0 ? validPrev : livingIds;
+        });
+        setWhisperTargetId((prev) => (prev && livingSet.has(prev) ? prev : ""));
+        if (list.length >= 2) {
+          setSourceAId((prev) => prev || list[0].id);
+          setSourceBId((prev) => prev || list[1].id);
         }
       }
     } finally {
@@ -445,7 +450,7 @@ export function AnomalyLabView({
   };
 
   const executeCoverUp = async (
-    moveType: "BURY" | "TAMPER" | "FRAME" | "CUSTOM",
+    moveType: "BURY" | "TAMPER" | "FRAME" | "CUSTOM" | "LIE_LOW",
     evidenceId?: string | null
   ) => {
     if (coverUpLoadingId) return;
@@ -491,10 +496,12 @@ export function AnomalyLabView({
   };
 
   const toggleSeat = (id: string) => {
+    const target = alternates.find((a) => a.id === id);
+    if (!target || target.status.toUpperCase() === "DECEASED") return;
     doolAudio.playKeySnap();
     setSeatedIds((prev) => {
       if (prev.includes(id)) {
-        if (prev.length <= 2) return prev; // keep at least 2 seated
+        if (prev.length <= 1) return prev;
         return prev.filter((x) => x !== id);
       }
       return [...prev, id];
@@ -1082,20 +1089,52 @@ export function AnomalyLabView({
             </p>
 
             <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
-              {alternates.map((alt, idx) => {
-                const seated = seatedIds.includes(alt.id);
-                return (
-                  <button
+              {alternates
+                .filter((alt) => alt.status.toUpperCase() !== "DECEASED")
+                .map((alt, idx) => {
+                  const seated = seatedIds.includes(alt.id);
+                  return (
+                    <button
+                      key={alt.id}
+                      type="button"
+                      onClick={() => toggleSeat(alt.id)}
+                      className={`w-full text-left rounded-[2px] p-2.5 border transition-colors flex items-center gap-3 cursor-pointer ${
+                        seated
+                          ? "bg-[#291c14] border-[#c59b57]/55 text-[#f7ebd4]"
+                          : "bg-[#150e09]/60 border-[#b8925a]/15 text-[#8f7b63] opacity-65 hover:opacity-90"
+                      }`}
+                    >
+                      <div className="h-12 w-10 shrink-0 rounded-sm overflow-hidden border border-[#b8925a]/35">
+                        <IllustratedPortrait
+                          variant={resolvePortraitVariant(alt, idx)}
+                          realityCode={alt.realityCode}
+                          className="h-full w-full"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-serif text-sm font-semibold truncate">
+                          {alt.name}
+                        </div>
+                        <div className="font-mono text-[10px] text-[#b89c78] truncate">
+                          {alt.realityCode} · {alt.portraitConfig?.species && alt.portraitConfig.species !== "human" ? alt.portraitConfig.species : alt.title}
+                        </div>
+                      </div>
+                      <span className="font-mono text-[10px] text-[#cfa258]">
+                        {seated ? "In" : "Out"}
+                      </span>
+                    </button>
+                  );
+                })}
+
+              {/* Empty Chairs for Eliminated / Deceased Selves (Cannot Be Seated!) */}
+              {alternates
+                .filter((alt) => alt.status.toUpperCase() === "DECEASED")
+                .map((alt, idx) => (
+                  <div
                     key={alt.id}
-                    type="button"
-                    onClick={() => toggleSeat(alt.id)}
-                    className={`w-full text-left rounded-md p-2.5 border transition-colors flex items-center gap-3 cursor-pointer ${
-                      seated
-                        ? "bg-[#291c14] border-[#c59b57]/55 text-[#f7ebd4]"
-                        : "bg-[#150e09]/60 border-[#b8925a]/15 text-[#8f7b63] opacity-65 hover:opacity-90"
-                    }`}
+                    className="w-full text-left rounded-[2px] p-2.5 border border-[#7c2b27]/45 bg-[#150b0a]/80 text-[#9c7874] flex items-center gap-3 opacity-75"
                   >
-                    <div className="h-12 w-10 shrink-0 rounded-sm overflow-hidden border border-[#b8925a]/35">
+                    <div className="h-12 w-10 shrink-0 rounded-sm overflow-hidden border border-[#7c2b27]/50 grayscale contrast-125 opacity-60">
                       <IllustratedPortrait
                         variant={resolvePortraitVariant(alt, idx)}
                         realityCode={alt.realityCode}
@@ -1103,19 +1142,18 @@ export function AnomalyLabView({
                       />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="font-serif text-sm font-semibold truncate">
+                      <div className="font-serif text-sm font-semibold truncate line-through">
                         {alt.name}
                       </div>
-                      <div className="font-mono text-[10px] text-[#b89c78] truncate">
-                        {alt.realityCode} · {alt.portraitConfig?.species && alt.portraitConfig.species !== "human" ? alt.portraitConfig.species : alt.title}
+                      <div className="font-mono text-[10px] text-[#c7756f] uppercase">
+                        {alt.realityCode} · Empty Chair (Deceased)
                       </div>
                     </div>
-                    <span className="font-mono text-[10px] text-[#cfa258]">
-                      {seated ? "In" : "Out"}
+                    <span className="font-mono text-[9px] uppercase text-[#c7756f]">
+                      Gone
                     </span>
-                  </button>
-                );
-              })}
+                  </div>
+                ))}
 
               {/* Uncle Barnaby Chair */}
               <button
@@ -1524,7 +1562,11 @@ export function AnomalyLabView({
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {alternates
-                      .filter((a) => seatedIds.includes(a.id))
+                      .filter(
+                        (a) =>
+                          seatedIds.includes(a.id) &&
+                          a.status.toUpperCase() !== "DECEASED"
+                      )
                       .map((a) => (
                         <button
                           key={a.id}
@@ -1559,7 +1601,11 @@ export function AnomalyLabView({
                 >
                   <option value="">To: Everyone</option>
                   {alternates
-                    .filter((a) => seatedIds.includes(a.id))
+                    .filter(
+                      (a) =>
+                        seatedIds.includes(a.id) &&
+                        a.status.toUpperCase() !== "DECEASED"
+                    )
                     .map((a) => (
                       <option key={a.id} value={a.id}>
                         Whisper: {a.name}
@@ -1605,23 +1651,37 @@ export function AnomalyLabView({
                   Reality Crimes, Time Rifts &amp; Cover-Up Desk
                 </h2>
                 <p className="mt-1 text-sm text-[#c7b398] leading-relaxed">
-                  Steal another version&apos;s life, eliminate a rival self, or invent any timeline paradox. Every act fractures reality and puts D.O.O.L. Internal Affairs on your trail until you bury the evidence.
+                  Steal another version&apos;s life, eliminate a rival self, or invent any timeline paradox. Lower Suspicion Heat by burying or tampering with clues, framing a scapegoat, or Lying Low until Internal Affairs loses the scent.
                 </p>
               </div>
-              <div className="text-right font-mono">
-                <div className="text-[10px] uppercase tracking-[0.18em] text-[#c7a169]">
-                  Internal Affairs Suspicion
-                </div>
-                <div
-                  className={`text-2xl font-bold ${
-                    manhunt.heat >= 70
-                      ? "text-[#e57c73]"
-                      : manhunt.heat >= 30
-                        ? "text-[#e3b971]"
-                        : "text-[#d5c3a7]"
-                  }`}
-                >
-                  {manhunt.heat}%
+              <div className="flex items-center gap-4">
+                {manhunt.heat > 0 && (
+                  <button
+                    type="button"
+                    disabled={Boolean(coverUpLoadingId)}
+                    onClick={() => executeCoverUp("LIE_LOW")}
+                    className="px-4 py-2.5 rounded-[2px] bg-[#243123] hover:bg-[#2f422e] border border-[#82ad86]/70 text-[#e4f3e2] font-serif text-sm font-semibold disabled:opacity-40 cursor-pointer transition-colors"
+                  >
+                    {coverUpLoadingId === "LIE_LOW"
+                      ? "Lying Low..."
+                      : "Lie Low & Let Heat Pass"}
+                  </button>
+                )}
+                <div className="text-right font-mono">
+                  <div className="text-[10px] uppercase tracking-[0.18em] text-[#c7a169]">
+                    Internal Affairs Suspicion
+                  </div>
+                  <div
+                    className={`text-2xl font-bold ${
+                      manhunt.heat >= 70
+                        ? "text-[#e57c73]"
+                        : manhunt.heat >= 30
+                          ? "text-[#e3b971]"
+                          : "text-[#d5c3a7]"
+                    }`}
+                  >
+                    {manhunt.heat}%
+                  </div>
                 </div>
               </div>
             </div>
@@ -1690,13 +1750,15 @@ export function AnomalyLabView({
                 <select
                   value={crimeTargetId}
                   onChange={(e) => setCrimeTargetId(e.target.value)}
-                  className="w-full rounded-md bg-[#140d09] border border-[#b8925a]/45 px-3.5 py-2.5 text-sm text-[#f7ebd4] focus:outline-none focus:border-[#d8ad64]"
+                  className="w-full rounded-[2px] bg-[#140d09] border border-[#b8925a]/45 px-3.5 py-2.5 text-sm text-[#f7ebd4] focus:outline-none focus:border-[#d8ad64]"
                 >
-                  {alternates.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.realityCode}: {a.name} ({a.status})
-                    </option>
-                  ))}
+                  {alternates
+                    .filter((a) => a.status.toUpperCase() !== "DECEASED")
+                    .map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.realityCode}: {a.name} ({a.status})
+                      </option>
+                    ))}
                 </select>
               </div>
 

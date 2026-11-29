@@ -70,17 +70,38 @@ export async function POST(req: Request) {
       take: 24,
     });
 
+    const deceasedAlternates = allAlternates.filter(
+      (a) => a.status.toUpperCase() === "DECEASED"
+    );
+    const livingAlternates = allAlternates.filter(
+      (a) => a.status.toUpperCase() !== "DECEASED"
+    );
+
     const selected =
-      parsed.data.seatedIds && parsed.data.seatedIds.length >= 2
-        ? allAlternates.filter((a) => parsed.data.seatedIds?.includes(a.id))
-        : allAlternates.slice(0, 10);
+      parsed.data.seatedIds && parsed.data.seatedIds.length >= 1
+        ? livingAlternates.filter((a) => parsed.data.seatedIds?.includes(a.id))
+        : livingAlternates.slice(0, 10);
 
-    const activeGuests = selected.length >= 2 ? selected : allAlternates.slice(0, 10);
+    const activeGuests = selected.length >= 1 ? selected : livingAlternates.slice(0, 10);
 
-    if (activeGuests.length < 2) {
+    if (activeGuests.length < 1 && !parsed.data.inviteUncle) {
       return NextResponse.json(
-        { error: "Seat at least two alternate versions of yourself at the table." },
+        { error: "Seat at least one living alternate version of yourself (or Uncle Barnaby) at the table." },
         { status: 400 }
+      );
+    }
+
+    if (
+      parsed.data.whisperTo &&
+      deceasedAlternates.some(
+        (d) =>
+          d.name === parsed.data.whisperTo?.name ||
+          d.realityCode === parsed.data.whisperTo?.realityCode
+      )
+    ) {
+      return NextResponse.json(
+        { error: "That chair is empty. You already eliminated that version of yourself." },
+        { status: 410 }
       );
     }
 
@@ -109,6 +130,7 @@ export async function POST(req: Request) {
         topic: parsed.data.topic,
         inviteUncle: parsed.data.inviteUncle,
         participants,
+        deceasedNames: deceasedAlternates.map((d) => `${d.name} (${d.realityCode})`),
         previousLines: parsed.data.previousLines,
         tableEvent: parsed.data.tableEvent ?? null,
         customAction: parsed.data.customAction ?? null,
