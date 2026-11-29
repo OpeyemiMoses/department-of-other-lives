@@ -967,8 +967,19 @@ Subject Field Finding: ${input.findingSummary}`;
   });
 }
 
+const BARNABY_ROTATING_AGENDAS = [
+  "You brought a yellow tailor's tape and keep calmly trying to measure everyone's head circumference before dessert, claiming skulls shrink in R01.",
+  "You pull a faded Polaroid from your pocket showing the subject at a wedding they never attended and nostalgically insist the band played for six hours.",
+  "You tap the mahogany table with your knuckle and deadpan insist that exactly one guest sitting here is secretly made of beeswax.",
+  "You warmly reminisce about the subject's 'older brother Martin' — a sibling who does not exist in any reality — and ask why nobody saved him a plate.",
+  "You slide an itemized paper invoice across the tablecloth charging the subject for 'keeping gravity turned on in this dining room since 2019.'",
+  "You casually mention you traded your own reflection in 1987 for a slightly nicer overcoat, and ask if anyone at the table wants to trade a childhood memory.",
+  "You lean in and quietly ask why the subject's left ear sits noticeably higher than it did last Tuesday, as if someone reassembled them in a hurry.",
+  "You insist the turkey on the platter looks suspiciously like a regional manager you once fired in R17, and refuse to let anyone touch the wishbone.",
+];
+
 /**
- * MODULE 6: THE THANKSGIVING TABLE (Multi-Self Chaos, Bragging, Animal/Opposite-Gender Guests & Uncle Barnaby)
+ * MODULE 6: THE THANKSGIVING TABLE (Surreal Chaos, Rotating Weird Uncle, Body Swaps, Whispers & Table Events)
  */
 export async function runConvergenceRound(
   input: z.infer<typeof ConvergenceInputSchema>
@@ -980,11 +991,16 @@ export async function runConvergenceRound(
     alternateNames: input.participants.map((p) => p.name),
   });
   const diskContext = buildSpriteDiskContextForPrompt(input.subjectCode);
+  const barnabyAgenda =
+    BARNABY_ROTATING_AGENDAS[
+      (input.turnCount + input.previousLines.length) %
+        BARNABY_ROTATING_AGENDAS.length
+    ];
 
   const roster = input.participants
     .map(
       (p) =>
-        `- ${p.name} [${p.realityCode}${p.species && p.species !== "human" ? ` | SPECIES: ${p.species.toUpperCase()}` : ""}]: ${p.title}. Personality: ${p.personality}`
+        `- ${p.name} [${p.realityCode}${p.species && p.species !== "human" ? ` | FORM: ${p.species.toUpperCase()}` : ""}]: ${p.title}. Personality: ${p.personality}`
     )
     .join("\n");
 
@@ -994,58 +1010,93 @@ export async function runConvergenceRound(
           .slice(-8)
           .map((l) => `${l.speaker} (${l.realityCode}): "${l.text}"`)
           .join("\n")
-      : "(Dinner just started. Plates are out, everyone is sizing each other up.)";
+      : "(Dinner just started. Candles flicker; everyone is sizing each other up.)";
 
-  const systemPrompt = `You are writing a chaotic, darkly funny THANKSGIVING DINNER conversation where alternate versions of ${input.subjectName} (from Reality R01, where they chose "${input.keyDecision}") are sitting around ONE dining table together.
-Some guests may be DIFFERENT GENDERS or DIFFERENT SPECIES (like a horse, house cat, crow, or octopus from other realities) — lean into how hilariously normal yet absurd it is for a thoroughbred horse or a petty tuxedo cat version of ${input.subjectName} to be eating Thanksgiving dinner and bragging that they have the best life!
+  const bodySwapClause = input.bodySwap
+    ? `\nACTIVE BODY SWAP IN EFFECT: During Grace, "${input.bodySwap.guestA}" and "${input.bodySwap.guestB}" SECRETLY SWAPPED BODIES! When "${input.bodySwap.guestA}" speaks, write them acting panicked or confused in ${input.bodySwap.guestB}'s mind/voice (e.g. if a horse swapped with a rich human, the human starts chewing linen napkins and flexing hooves while the horse panics about their stock portfolio!). Lean hard into this hilarious body-swap confusion!`
+    : "";
+
+  const whisperClause = input.whisperTo
+    ? `\nPRIVATE WHISPER UNDER THE TABLE: ${input.subjectName} did NOT say this aloud — they leaned over and whispered SECRETLY to "${input.whisperTo.name}" (${input.whisperTo.realityCode})! Make Turn 1 a secret whispered response directly from "${input.whisperTo.name}" (with "isWhisper": true) reacting to the scheme, and Turns 2–3 other guests either catching them whispering or reacting as "${input.whisperTo.name}" subtly acts on (or betrays!) the secret plan aloud.`
+    : "";
+
+  const tableEventClause = input.tableEvent
+    ? input.tableEvent === "carve_turkey"
+      ? `\nSURREAL EVENT JUST HAPPENED — CARVING THE TURKEY: ${input.subjectName} sliced into the roast turkey and discovered something absurdly wrong inside (invent ONE vivid surreal discovery in "tableEventOutcome" — e.g. the turkey is completely hollow except for a wax-sealed envelope dated tomorrow addressed to ${input.subjectName}, OR a softly ticking pocket watch, OR a guest realizes in horror it's an old rival from their timeline). Everyone reacts immediately to this discovery!`
+      : input.tableEvent === "bow_for_grace"
+        ? `\nSURREAL EVENT JUST HAPPENED — BOWING HEADS FOR GRACE: Everyone closed their eyes for five seconds. When they looked up, the room felt slightly off — ${input.bodySwap ? `"${input.bodySwap.guestA}" and "${input.bodySwap.guestB}" have secretly swapped minds/bodies!` : "one chair has shifted closer and everyone's water glass is now filled with black ink."} Describe this eerie shift in "tableEventOutcome" and have guests react with surreal confusion or denial!`
+        : input.tableEvent === "look_under_table"
+          ? `\nSURREAL EVENT JUST HAPPENED — LOOKING UNDER THE TABLECLOTH: ${input.subjectName} lifted the linen tablecloth and found something deeply unsettling underneath (invent ONE vivid weird discovery in "tableEventOutcome" — e.g. a seventh pair of polished dress shoes standing silently under an empty chair, OR tally marks scratched into the mahogany leg for 6 previous Thanksgivings, OR a pile of stolen wedding rings from five timelines). Guests immediately panic, deny, or accuse each other!`
+          : `\nSURREAL EVENT JUST HAPPENED — ACCUSATION AT THE TABLE: ${input.subjectName} stood up and publicly accused "${input.eventTarget || "someone at the table"}" of NOT really being a version of ${input.subjectName}! Set "tableEventOutcome" to a tense 1-sentence room reaction and make the guests turn paranoid, vote on who is the impostor, and expose weird physical discrepancies about each other!`
+    : "";
+
+  const systemPrompt = `You are writing an UNFORGETTABLY WEIRD, SURREAL, DARKLY HILARIOUS THANKSGIVING DINNER where alternate versions of ${input.subjectName} (R01, who made the choice "${input.keyDecision}") are eating together.
+Think David Lynch × *Everything Everywhere All at Once* × *Severance* × chaotic family Thanksgiving — NOT mild sitcom quips!
+
+STRICT ANTI-CLICHÉ BAN (NEVER USE THESE WORDS OR GAGS):
+- FORBIDDEN WORDS/TOPICS: "casserole", "1998", "cranberry sauce", "ocean view", "pay rent", "utility bill", "144 Hz", "RAM", "Surprise, nerds".
+- NEVER repeat a joke or phrase from the previous transcript. Every turn MUST introduce a fresh, weirdly specific, surreal detail!
+
+HOW EACH KIND OF GUEST SHOULD SOUND (MAKE IT GENUINELY WEIRD!):
+- If a guest is a **HORSE**: Don't just say "neigh" or "no rent" — speak with unsettling aristocratic horse-logic (e.g. bragging about biting a duke on the shoulder and receiving two apples for it, staring at leather shoes in horror, or judging human posture).
+- If a guest is a **CAT**: Stare into blank corners claiming the wallpaper is humming in ${input.subjectName}'s mother's voice, calmly push prized heirlooms off the table mid-sentence, or brag about seeing ghosts in the silverware.
+- If a guest is a **GRANDFATHER CLOCK / OBJECT**: Chime loudly whenever someone lies, complain about dust in their gears, or casually mention counting down everyone's remaining Tuesdays.
+- If a guest is **THREE RACCOONS IN A COAT**: Insist deadpan that they are a completely normal employed adult while their midsection visibly shifts and steals dinner rolls into their pockets.
+- If a guest is **OPPOSITE GENDER**: Get uncomfortably specific about wearing a different body with ${input.subjectName}'s exact brain — roasting subtle habits nobody else knows, bragging about marrying someone R01 was too nervous to approach, or claiming the family only listens to them.
+- If a guest is **94-YEAR-OLD YOU**: Sigh at ${input.subjectName}'s haircut and casually drop weirdly specific warnings about mistakes they haven't made yet in 2034.
+- If a guest is a **CUSTOM-INVENTED REALITY** (vending machine, medieval dentist, pigeon, etc.): Commit 100% deadpan to their absurd reality!
 ${
   input.inviteUncle
-    ? `ALSO AT THE TABLE: Uncle Barnaby [realityCode: "U-99", isUncleU99: true] — an uninvited, slightly unsettling weird uncle who brought an unlabeled dish from 1998, brings up awkward history nobody asked for, and gives dry deadpan commentary. Keep him genuinely funny and grounded like a real weird uncle at Thanksgiving — NEVER say cringe cartoon things like "Surprise, nerds!".`
+    ? `- UNCLE BARNABY [realityCode: "U-99", isUncleU99: true]: NEVER mention casserole or 1998! His SPECIFIC weird behavior THIS TURN is: ${barnabyAgenda}`
     : ""
 }
-${diskContext ? `\nBACKROOM CONTEXT (Only bring this up subtly and dryly if it naturally adds drama to the dinner argument):\n${diskContext}\n` : ""}
+${bodySwapClause}
+${whisperClause}
+${tableEventClause}
+${diskContext ? `\nBACKROOM FILES / PERSONAL CASE VERDICTS (If the player opened a private file, left a note, signed a form, or ruled on a personal murder/impostor case about themselves, bring it up with dark deadpan humor!):\n${diskContext}\n` : ""}
 
-WRITING RULES (STRICT):
-- Write 3 to 4 SHORT, punchy, realistic dinner-table replies (1–2 sentences each — like real people talking over mashed potatoes, NOT monologues!).
-- Directly react to what ${input.subjectName} just said AND talk back to each other by name!
-- Theme: Thanksgiving dinner chaos, shameless bragging about who got the best life, petty jealousy, family drama, passing dishes, and weird reality contrasts (e.g., Horse-You flexing that horses don't pay rent; Opposite-Gender-You claiming Mom likes them better; Rich-You being insufferably "humble"; Cat-You knocking someone's glass off the table).
-- STRICTLY FORBIDDEN: cringe AI/gamer slang ("Surprise, nerds!", "gravy boat", "RAM quotas", "sweet-potato 144 Hz"), stiff corporate prose, or poetic monologues. Sound like sharp HBO prestige comedy-drama writing (*Succession* / *The Bear* / *Everything Everywhere All at Once*).
-- If any non-human guest (horse, cat, crow, octopus) or opposite-gender guest is in the seated roster, ALWAYS include at least one of them in the 3–4 turns!
-- If inviteUncle is true, include Uncle Barnaby (realityCode "U-99", isUncleU99: true) in 1 of the turns roughly half the time or whenever family chaos peaks.
+OUTPUT RULES:
+- Write 3 to 4 crisp, punchy turns (1–2 sentences each) that directly react to ${input.subjectName}'s latest move AND clash with each other.
+- Prioritize any newly pulled weird/animal/custom/opposite-gender guests in the seated roster so they shine!
 - Output ONLY strictly valid JSON (no markdown, no plus signs before integers):
 {
   "turns": [
     {
       "speakerName": string,
       "realityCode": string,
-      "mood": string (1 simple word e.g. "smug", "petty", "jealous", "deadpan", "annoyed", "amused"),
+      "mood": string (1 word e.g. "unsettled", "smug", "paranoid", "deadpan", "petty", "unhinged"),
       "text": string,
       "interrupted": string | null,
-      "isUncleU99": boolean
+      "isUncleU99": boolean,
+      "isWhisper": boolean
     }
   ],
-  "tableChaosDelta": integer (5 to 25),
-  "watsonWhisper": string (1 dry, understated 1-sentence aside from Watson watching from the sideboard),
-  "leakedDiskNote": string | null
+  "tableChaosDelta": integer (8 to 25),
+  "watsonWhisper": string (1 dry, surreal 1-sentence aside from Watson watching from the doorway),
+  "leakedDiskNote": string | null,
+  "tableEventOutcome": string | null (required if a surreal tableEvent happened, otherwise null)
 }`;
 
-  const userPrompt = `GUESTS SEATED AT THANKSGIVING DINNER:
+  const userPrompt = `SEATED GUESTS:
 ${roster}
 
 RECENT CONVERSATION:
 ${prevTranscript}
 
-${input.subjectName} (R01) JUST SAID AT THE TABLE:
-"${input.topic}"
+${
+  input.whisperTo
+    ? `${input.subjectName} WHISPERED PRIVATELY UNDER THE TABLE TO ${input.whisperTo.name}: "${input.topic}"`
+    : `${input.subjectName} (R01): "${input.topic}"`
+}
 
-Return the 3–4 sequential dinner-table replies in strict JSON.`;
+Generate the 3–4 surreal, non-repetitive dinner turns in strict JSON.`;
 
   const res = await proposeStructured({
     roleName: "CONVERGENCE_TABLE",
     systemPrompt,
     userPrompt,
     schema: ConvergenceProposalSchema,
-    maxTokens: 900,
+    maxTokens: 1050,
     fallback: (): z.infer<typeof ConvergenceProposalSchema> => {
       const special = input.participants.find(
         (p) => p.species && p.species !== "human"
@@ -1058,103 +1109,131 @@ Return the 3–4 sequential dinner-table replies in strict JSON.`;
         name: `${input.subjectName} (R09)`,
         realityCode: "R09",
       };
-      const turns: z.infer<typeof ConvergenceProposalSchema>["turns"] = [
-        {
-          speakerName: p1.name,
-          realityCode: p1.realityCode,
-          mood: "smug",
-          text: `Pass the stuffing, please. And honestly, ${input.subjectName}, it's sweet that you brought up "${input.topic.slice(0, 55)}" when my balcony overlooks the ocean and yours overlooks a parking lot.`,
-          interrupted: null,
-          isUncleU99: false,
-        },
-        {
-          speakerName: p0.name,
-          realityCode: p0.realityCode,
-          mood: "petty",
-          text: `Oh give it a rest, ${p1.name}. You've mentioned your house three times since appetizers and none of us asked.`,
-          interrupted: p1.name,
-          isUncleU99: false,
-        },
-      ];
-      if (special) {
+
+      const turns: z.infer<typeof ConvergenceProposalSchema>["turns"] = [];
+
+      if (input.whisperTo) {
         turns.push({
-          speakerName: special.name,
-          realityCode: special.realityCode,
-          mood: "deadpan",
-          text:
-            special.species === "horse"
-              ? `I am literally a horse eating roasted carrots off porcelain, and somehow I still have better credit and lower stress than everyone else at this table.`
-              : special.species === "cat"
-                ? `You all argue like creatures who have to set alarms. Watch me push this bread roll onto the floor while you keep talking.`
-                : `Imagine having my exact childhood memories and still turning out that uptight. Couldn't be me in ${special.realityCode}.`,
+          speakerName: input.whisperTo.name,
+          realityCode: input.whisperTo.realityCode,
+          mood: "conspiratorial",
+          text: `Keep your voice down — I heard you. Give me ten seconds and watch how fast I ruin ${p1.name}'s evening.`,
           interrupted: null,
           isUncleU99: false,
+          isWhisper: true,
         });
       }
+
+      turns.push({
+        speakerName: special ? special.name : p1.name,
+        realityCode: special ? special.realityCode : p1.realityCode,
+        mood: "deadpan",
+        text:
+          special?.species === "horse"
+            ? `Yesterday I bit an ambassador on the shoulder because his cologne smelled like wet copper, and three people applauded. Meanwhile you lot sit on dead trees arguing over texts.`
+            : special?.species === "cat"
+              ? `Stop talking for a second — the wallpaper behind your left shoulder is breathing again, and it keeps mispronouncing our last name.`
+              : `Everyone at this table keeps bragging, yet nobody wants to explain why there are seven water glasses set out for six people.`,
+        interrupted: null,
+        isUncleU99: false,
+        isWhisper: false,
+      });
+
+      turns.push({
+        speakerName: p0.name,
+        realityCode: p0.realityCode,
+        mood: "paranoid",
+        text: `Wait — did anybody else notice ${p1.name} hasn't blinked once since we sat down? Check their reflection in the butter knife.`,
+        interrupted: special ? special.name : p1.name,
+        isUncleU99: false,
+        isWhisper: false,
+      });
+
       if (input.inviteUncle) {
         turns.push({
           speakerName: "Uncle Barnaby",
           realityCode: "U-99",
           mood: "deadpan",
-          text: `Nobody's touched my casserole yet, which is fine, I'll remember that when the turkey runs out. By the way, ${input.subjectName}, ${p1.name} is lying about the beach house.`,
+          text: `Hold still, ${input.subjectName}, I'm measuring your skull with this tailor's tape — your left ear is half an inch higher than it was last Tuesday, and I want to know who put you back together.`,
           interrupted: null,
           isUncleU99: true,
+          isWhisper: false,
         });
       }
+
+      const eventOutcome =
+        input.tableEvent === "carve_turkey"
+          ? `The carving knife sinks into a completely hollow turkey. Resting cleanly inside is a wax-sealed envelope dated tomorrow, addressed to ${input.subjectName} in their own handwriting.`
+          : input.tableEvent === "bow_for_grace"
+            ? input.bodySwap
+              ? `Everyone opens their eyes. The candles lean sideways — and ${input.bodySwap.guestA} is staring down at their hands in horror while ${input.bodySwap.guestB} smiles with the wrong posture.`
+              : `Everyone opens their eyes. Every glass of water at the table has quietly turned to black ink.`
+            : input.tableEvent === "look_under_table"
+              ? `Beneath the linen tablecloth sits a seventh pair of polished black dress shoes — neatly crossed at the ankles under an empty chair.`
+              : input.tableEvent === "accuse_fake"
+                ? `Silverware hits porcelain. Every face at the table slowly turns toward ${input.eventTarget || p1.name}.`
+                : null;
+
       return {
         turns,
-        tableChaosDelta: 14,
-        watsonWhisper: `We haven't even carved the turkey yet and three versions of you are already keeping score.`,
+        tableChaosDelta: 18,
+        watsonWhisper: `Your alternate self in the corner just pocketed a butter knife and whispered to the chandelier.`,
         leakedDiskNote: null,
+        tableEventOutcome: eventOutcome,
       };
     },
   });
 
   const nowIso = new Date().toISOString();
   const minutesBlock = [
-    `--- DINNER TABLE @ ${nowIso} | ${input.subjectName}: "${input.topic}" ---`,
+    `--- DINNER TABLE @ ${nowIso} | ${input.whisperTo ? `[WHISPER -> ${input.whisperTo.name}] ` : ""}${input.subjectName}: "${input.topic}" ---`,
+    res.proposal.tableEventOutcome ? `  [EVENT] ${res.proposal.tableEventOutcome}` : "",
     ...res.proposal.turns.map(
-      (t) => `  [${t.realityCode}] ${t.speakerName}: ${t.text}`
+      (t) => `  [${t.realityCode}${t.isWhisper ? " WHISPER" : ""}] ${t.speakerName}: ${t.text}`
     ),
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
   appendDiskLog(input.subjectCode, "convergence_minutes.log", minutesBlock);
 
   return res;
 }
 
 /**
- * MODULE 7: PULL ALTERNATE SELF FROM ANY OF THE 20 REALITIES (Gender-Swapped, Horse, Cat, Crow, Octopus, Rich, etc.)
+ * MODULE 7: PULL ALTERNATE SELF FROM ANY OF THE 20 REALITIES OR INVENT A CUSTOM REALITY
  */
 export async function runPullRealitySelf(
   input: z.infer<typeof PullRealityInputSchema>
 ) {
-  const speciesClause =
-    input.species !== "human"
-      ? `IMPORTANT: In Reality ${input.realityCode}, ${input.subjectName} was NOT born human — they are a ${input.species.toUpperCase()} (${input.archetypeHint})! Give them full awareness of being an alternate version of ${input.subjectName}, hilarious deadpan dignity about being a ${input.species}, and specific petty opinions about humans paying rent, wearing pants, or attending Thanksgiving.`
-      : `ARCHETYPE FOR REALITY ${input.realityCode}: ${input.archetypeHint}. Make their voice, gender presentation (if opposite-gender branch), background, and personality unmistakably different from R01 ${input.subjectName}.`;
+  const customClause = input.customPrompt
+    ? `CUSTOM REALITY INVENTED BY THE PLAYER: "${input.customPrompt}"!
+Commit 100% deadpan and brilliantly weird to this EXACT premise for an alternate version of ${input.subjectName}. Give them bizarrely specific habits, memories, and an unforgettable entrance line for Thanksgiving dinner!`
+    : input.species !== "human"
+      ? `NON-HUMAN REALITY (${input.species.toUpperCase()}): In Reality ${input.realityCode}, ${input.subjectName} is a ${input.species.toUpperCase()} (${input.archetypeHint})! Commit 100% deadpan — give them surreal, specific, darkly hilarious logic (NEVER generic "no rent" jokes!).`
+      : `ARCHETYPE FOR REALITY ${input.realityCode}: ${input.archetypeHint}. Make their voice, gender presentation (if opposite-gender), age (if 94-year-old), and worldview wildly distinct and eerily specific.`;
 
-  const systemPrompt = `You are generating a brand-new alternate version of ${input.subjectName} pulled directly from Reality ${input.realityCode} ("${input.realityName}" — ${input.realityTagline}) inside The Department of Other Lives (D.O.O.L.).
-${speciesClause}
-Tone: witty, grounded, dryly weird, sharp — zero cringe gamer slang or flowery AI clichés.
+  const systemPrompt = `You are generating a surreal, darkly funny alternate version of ${input.subjectName} pulled from Reality ${input.realityCode} ("${input.realityName}") inside The Department of Other Lives (D.O.O.L.).
+${customClause}
+Tone: razor-sharp, deadpan, genuinely weird — like *Everything Everywhere All at Once* meets *Severance*. Zero cliché sitcom gags.
 Return strictly valid JSON (no markdown):
 {
-  "name": string (memorable name fitting this reality, e.g. if opposite gender give an opposite-gender variant of ${input.subjectName}, or if animal give a dignified name like "${input.subjectName} (R05 Thoroughbred)"),
+  "name": string (distinctive memorable name fitting this version of ${input.subjectName}),
   "title": string (short vivid epithet, 3–6 words),
-  "biography": string (2 concise, clever paragraphs),
-  "personality": string (1–2 crisp sentences describing how they talk & brag at Thanksgiving),
+  "biography": string (2 sharp, vividly strange paragraphs),
+  "personality": string (1–2 specific sentences capturing their surreal voice & habits),
   "lifeEvents": [string, string, string],
   "regrets": [string],
   "secrets": [string],
   "divergencePoint": string,
-  "tableArrivalLine": string (1–2 funny, natural sentences they say the moment they pull up a chair at Thanksgiving dinner!)
+  "tableArrivalLine": string (1–2 unforgettable, weirdly specific sentences they say the moment they enter Thanksgiving dinner!)
 }`;
 
   const userPrompt = `Subject Prime: ${input.subjectName}
 Origin: ${input.originLocation || "R01"} | Occupation: ${input.occupation || "Investigator"}
 Key Decision: "${input.keyDecision}"
 Target Reality: ${input.realityCode} — ${input.realityName}
-Species: ${input.species}
-Archetype: ${input.archetypeHint}`;
+Form / Species: ${input.species}
+${input.customPrompt ? `Custom Reality Premise: "${input.customPrompt}"` : `Archetype: ${input.archetypeHint}`}`;
 
   const res = await proposeStructured({
     roleName: "PULL_REALITY_SELF",
@@ -1163,94 +1242,109 @@ Archetype: ${input.archetypeHint}`;
     schema: PullRealityProposalSchema,
     maxTokens: 900,
     fallback: (): z.infer<typeof PullRealityProposalSchema> => {
+      if (input.customPrompt) {
+        return {
+          name: `${input.subjectName} (${input.realityCode})`,
+          title: input.customPrompt.slice(0, 60),
+          biography: `Pulled straight out of an undocumented seam (${input.realityCode}), this version of ${input.subjectName} exists entirely under the premise: "${input.customPrompt}". They still remember your exact childhood bedroom, yet treat their current existence as the only sensible timeline.\n\nWatson checked the registry twice and quietly poured himself a stiffer tea.`,
+          personality: `Completely deadpan, bizarrely proud of being "${input.customPrompt.slice(0, 80)}", deeply judgmental of ordinary human timelines.`,
+          lifeEvents: [
+            `Adapted seamlessly to life as: ${input.customPrompt.slice(0, 90)}.`,
+            `Received an invitation to Thanksgiving and assumed it was a formal review.`,
+            `Still remembers the exact day R01 chose "${input.keyDecision.slice(0, 50)}".`,
+          ],
+          regrets: ["None they are willing to admit before dessert."],
+          secrets: ["Claims one other guest at this table actually belongs to their reality."],
+          divergencePoint: `Reality bent completely around: "${input.customPrompt.slice(0, 90)}".`,
+          tableArrivalLine: `Don't stare — yes, in ${input.realityCode} I really am "${input.customPrompt.slice(0, 70)}", and frankly it makes more sense than whatever you're wearing.`,
+        };
+      }
+      if (input.species === "clock") {
+        return {
+          name: `${input.subjectName} (Hallway Clock)`,
+          title: "The Mahogany Grandfather Clock",
+          biography: `In ${input.realityCode}, ${input.subjectName} never grew hands or legs — they were carved from dark mahogany in 1912 and have stood in the corner of a drafty foyer ever since, watching everyone walk past without dusting their crown.\n\nThey have your exact voice, your exact insecurities, and chime once very loudly whenever someone at the table tells a lie.`,
+          personality:
+            "Dry, overly observant, chimes aggressively to interrupt liars, mildly bitter about having no elbows.",
+          lifeEvents: [
+            "Chiming four times at midnight accidentally broke off an engagement in 2018.",
+            "Watched three generations lose their house keys directly underneath their pendulum.",
+            "Was wheeled into the Thanksgiving dining room on a brass dolly.",
+          ],
+          regrets: ["Cannot turn their own face away when people chew loudly."],
+          secrets: ["Has been running seven minutes backward since you entered the Department."],
+          divergencePoint: `Crafted out of aged mahogany instead of flesh in ${input.realityCode}.`,
+          tableArrivalLine: `BONG. Don't put me next to the radiator, I warp. And whoever just said they're happy with their job — BONG — stop lying.`,
+        };
+      }
+      if (input.species === "raccoons") {
+        return {
+          name: `Three ${input.subjectName}s in a Coat`,
+          title: "Definitely One Normal Adult",
+          biography: `In ${input.realityCode}, ${input.subjectName} fractured into three unusually coordinated raccoons sharing one tailored winter trench coat and a single LinkedIn profile. The top raccoon handles polite conversation while the middle raccoon quietly empties bread baskets into the coat lining.\n\nThey become deeply offended if anyone asks why their torso keeps hissing.`,
+          personality:
+            "Aggressively defensive about being a single normal adult, suspiciously obsessed with shiny spoons and unattended napkins.",
+          lifeEvents: [
+            "Passed three job interviews without anyone noticing the tail tucked into their left boot.",
+            "Got promoted after eating a competitor's paper contract.",
+            "Arrived at Thanksgiving insisting they 'just gained a little winter weight around the middle.'",
+          ],
+          regrets: ["The bottom raccoon refuses to learn how to walk up spiral staircases."],
+          secrets: ["There is actually a fourth raccoon holding their wallet in the lobby."],
+          divergencePoint: `Split cleanly into three raccoons inside one overcoat in ${input.realityCode}.`,
+          tableArrivalLine: `Hello fellow single-bodied humans. Please ignore the scratching sound near my belt, that is just my adult stomach digesting taxes.`,
+        };
+      }
       if (input.species === "horse") {
         return {
           name: `${input.subjectName} of the Pasture`,
-          title: "The Thoroughbred Who Pays No Rent",
-          biography: `In ${input.realityCode}, every major turning point in ${input.subjectName}'s life resolved itself cleanly by virtue of being born a four-year-old bay thoroughbred. While R01 spent years stressing over "${input.keyDecision.slice(0, 65)}", this version won three regional stakes races and receives daily oat mashes.\n\nThey arrived at the Department wearing a tailored riding blanket and firmly believe humans overcomplicate everything.`,
+          title: "The Thoroughbred Aristocrat",
+          biography: `In ${input.realityCode}, ${input.subjectName} is a four-year-old bay thoroughbred who judges human architecture, refuses to sit near leather upholstery, and casually reminisces about biting an ambassador on the shoulder for wearing loud cologne.\n\nThey arrived wearing a tailored wool blanket and consider human ambition adorable.`,
           personality:
-            "Immaculately dignified, casually arrogant about not having a job or emails, politely judgmental while chewing carrots.",
+            "Immaculately dignified, unsettlingly specific horse-logic, deeply offended by leather belts and small talk.",
           lifeEvents: [
-            "Won the Autumn Derby by four lengths without once opening a spreadsheet.",
-            "Refused to jump a mildly ugly fence out of pure personal principle.",
-            "Received an engraved invitation to Thanksgiving and brought their own apples.",
+            "Bit a duke on the lapel because he smelled like copper; received two apples anyway.",
+            "Refused to step over a puddle for forty minutes out of pure stubbornness.",
+            "Trotted straight past Annex security because nobody wanted to ask a horse for ID.",
           ],
-          regrets: ["Opposable thumbs would make opening the sugar jar easier."],
-          secrets: [
-            "Secretly lets the stable hand read them novels at night.",
-          ],
-          divergencePoint: `Born as a thoroughbred horse in ${input.realityCode} instead of a stressed human.`,
-          tableArrivalLine: `Good evening, everyone. I don't eat turkey, I don't pay rent, and yes — I am clearly the happiest version of us at this table.`,
+          regrets: ["Opening glass doors without thumbs remains humiliating."],
+          secrets: ["Knows which guest at dinner smells like the stable fire in 1989."],
+          divergencePoint: `Born a thoroughbred stallion in ${input.realityCode}.`,
+          tableArrivalLine: `First of all, whoever is wearing leather shoes at this table can slide down two chairs. Second, yes — I am clearly the calmest mind in this room.`,
         };
       }
       if (input.species === "cat") {
         return {
           name: `${input.subjectName} (Tuxedo Cat)`,
-          title: "The Unbothered Centerpiece",
-          biography: `In ${input.realityCode}, ${input.subjectName} lives in a sunlit brownstone as a deeply spoiled tuxedo cat who sleeps seventeen hours a day and answers to nobody. When pulled into the Department, they immediately sat directly on top of Watson's open ledger.\n\nThey have zero interest in "${input.keyDecision.slice(0, 60)}" and consider everyone else's ambition exhausting to watch.`,
+          title: "Watcher of Empty Corners",
+          biography: `In ${input.realityCode}, ${input.subjectName} is a sleek tuxedo cat who spends evenings staring directly at blank plaster walls until humans grow deeply uncomfortable. They insist they can hear other timelines breathing behind the baseboards.\n\nThey sat straight down on top of the best linen napkin the moment they arrived.`,
           personality:
-            "Ice-cold, smugly comfortable, interrupts emotional arguments by knocking silverware off the table.",
+            "Eerily calm, stares at invisible entities behind your shoulder, casually shoves priceless objects off ledges while maintaining eye contact.",
           lifeEvents: [
-            "Slept straight through three major historical crises on a radiator.",
-            "Trained two humans to serve salmon precisely at 6:00 PM.",
-            "Walked across the Department brass console and accidentally opened R12.",
+            "Stared at a locked closet for four hours until the owner moved apartments.",
+            "Knocked three antique pocket watches into a fireplace just to see what time they stopped.",
+            "Walked across the Department ledger and left damp pawprints on Form 000-Z.",
           ],
-          regrets: ["The red laser dot escaped once in 2023."],
-          secrets: ["Actually likes sitting near R01 when nobody is looking."],
-          divergencePoint: `Reincarnated cleanly as a pampered house cat in ${input.realityCode}.`,
-          tableArrivalLine: `Move the gravy boat, I'm sitting in the middle of the table. And honestly, you all look exhausted.`,
-        };
-      }
-      if (input.species === "crow") {
-        return {
-          name: `${input.subjectName} (The Chandelier Crow)`,
-          title: "Collector of Shiny Silverware",
-          biography: `In ${input.realityCode}, ${input.subjectName} grew wings, sharp black feathers, and an unstoppable habit of eavesdropping on everyone's private business from rooftops. They keep a nest lined with lost keys, bottle caps, and three pieces of R19 stationery.\n\nThey know more gossip about the other branches than Watson does.`,
-          personality:
-            "Sharp-tongued, nosey, delightfully petty, loves stirring drama at dinner while pocketing forks.",
-          lifeEvents: [
-            "Stole a brass lapel pin directly off an Annex clerk.",
-            "Memorized the private complaints of every alternate branch.",
-            "Refused to sit in a chair; insists on the dining room chandelier.",
-          ],
-          regrets: ["Dropped a very nice gold ring into the river in R02."],
-          secrets: ["Hid the missing spare key to Drawer 04 inside a gutter."],
-          divergencePoint: `Hatched as a remarkably observant crow in ${input.realityCode}.`,
-          tableArrivalLine: `Nice silverware — don't count the spoons after I leave. So who's lying about how well their year went first?`,
-        };
-      }
-      if (input.species === "octopus") {
-        return {
-          name: `${input.subjectName} of the Deep`,
-          title: "Eight-Armed Dinner Aristocrat",
-          biography: `In ${input.realityCode}, ${input.subjectName} is an extraordinarily articulate deep-water octopus who wears a damp burgundy waistcoat and conducts four conversations simultaneously. Having eight limbs makes juggling wine, bread rolls, and petty arguments effortless.\n\nThey find two-armed humans endearing, if terribly inefficient.`,
-          personality:
-            "Cultured, theatrical, mildly condescending about human anatomy, surprisingly charming.",
-          lifeEvents: [
-            "Escaped a marine observatory simply because the wallpaper clashed.",
-            "Learned to play chess against three opponents at once.",
-            "Arrived at Thanksgiving carrying four separate side dishes.",
-          ],
-          regrets: ["Indoor heating dries out the cuffs of a good waistcoat."],
-          secrets: ["Can open every brass lock in the Department in six seconds."],
-          divergencePoint: `Evolved with three hearts and eight arms in ${input.realityCode}.`,
-          tableArrivalLine: `Lovely to see you all. Pass the potatoes, the wine, the rolls, and the cranberry sauce — yes, all at once, I have the arms for it.`,
+          regrets: ["Has not yet figured out who is whispering from inside the dining room mirror."],
+          secrets: ["Can see the seventh guest standing behind your chair right now."],
+          divergencePoint: `Reincarnated as an unsettlingly perceptive house cat in ${input.realityCode}.`,
+          tableArrivalLine: `Don't turn around slowly, ${input.subjectName}, but the wallpaper behind you is breathing again. Also, I'm pushing this salt shaker off the edge now.`,
         };
       }
       return {
         name: `${input.subjectName} (${input.realityCode})`,
         title: input.realityName,
-        biography: `Pulled directly out of ${input.realityCode} (${input.realityName}), this version of ${input.subjectName} took an entirely different path: ${input.archetypeHint}. Watching R01 live out "${input.keyDecision.slice(0, 65)}" feels like watching someone read the rough draft of their own story.\n\nThey showed up to Thanksgiving dinner ready to compare notes — and quietly make sure everyone knows they won.`,
-        personality: `Distinctly shaped by ${input.realityCode}: ${input.archetypeHint}. Direct, witty, and mildly competitive at dinner.`,
+        biography: `Pulled directly from ${input.realityCode} (${input.realityName}), this version of ${input.subjectName} took an unrecognizable turn: ${input.archetypeHint}. Watching R01 live out "${input.keyDecision.slice(0, 65)}" feels like peering into a warped funhouse mirror.\n\nThey brought sharper eyes and stranger memories to the Thanksgiving table.`,
+        personality: `Unmistakably shaped by ${input.realityCode}: ${input.archetypeHint}. Sharp, uncanny, and deeply specific.`,
         lifeEvents: [
-          `Built an unrecognizable life inside ${input.realityCode}.`,
-          `Heard rumors about R01 through the Department wire.`,
-          `Accepted a last-minute chair at the Thanksgiving table.`,
+          `Lived out an alternate existence inside ${input.realityCode}.`,
+          `Heard rumors about R01 leaking through the Department walls.`,
+          `Pulled up a chair at Thanksgiving ready to unsettle everyone.`,
         ],
-        regrets: ["Wonders once a year how the other branches turned out."],
-        secrets: ["Knows one detail about R01 that was never written in Form 001-A."],
+        regrets: ["Wonders which of you actually got the real childhood."],
+        secrets: ["Remembers a room in your house that doesn't exist in R01."],
         divergencePoint: `Shaped by ${input.realityCode}: ${input.archetypeHint}`,
-        tableArrivalLine: `Well — this is weirder than I pictured. Pour me a glass and tell me honestly: which one of us actually won at life?`,
+        tableArrivalLine: `Funny seeing my own face on someone who still holds their shoulders like that. Don't worry — I won't tell everyone what we used to hide under the bed.`,
       };
     },
   });
@@ -1329,8 +1423,8 @@ export async function runVoicemailScript(
   const systemPrompt = `You are writing a short, natural, slightly eerie late-night VOICEMAIL MESSAGE left by ${input.callerName} (${input.callerTitle}, from Reality ${input.realityCode}) for ${input.subjectName}.
 ${
   input.isUncleU99
-    ? `CALLER IS UNCLE BARNABY: dry, slightly weird Thanksgiving uncle calling late at night from the storage room. Talks like a real quirky relative — mentions bringing an unlabeled casserole, dropping a quiet hint about the vault dials R08-R12-R19, and complaining nobody returned his dish from 1998. Zero cringe slang.`
-    : `CALLER IS AN ALTERNATE VERSION OF ${input.subjectName} from ${input.realityCode} (${input.personality}). Speak like a real late-night voicemail — candid, funny, slightly unsettled, or bragging before the connection drops.`
+    ? `CALLER IS UNCLE BARNABY: an eerie, deadpan, unpredictably weird uncle calling at 3 AM. NEVER mention casserole! Instead, casually say something genuinely surreal — like mentioning he found a Polaroid of a wedding you never attended, warning you that one guest at dinner doesn't cast a shadow, and slipping in the vault dials R08-R12-R19.`
+    : `CALLER IS AN ALTERNATE VERSION OF ${input.subjectName} from ${input.realityCode} (${input.personality}). Speak like a real unsettling late-night voicemail — candid, surreal, or confessing something strange before the line cuts out.`
 }
 ${diskContext ? `\nBACKROOM CONTEXT (Reference subtly if it fits):\n${diskContext}` : ""}
 RULES:
@@ -1354,8 +1448,8 @@ RULES:
     fallback: (): z.infer<typeof VoicemailProposalSchema> =>
       input.isUncleU99
         ? {
-            transcript: `Hey ${input.subjectName}, it's Barnaby. Just letting you know I left a covered dish in the hallway — do not microwave it. Also, if you're still trying to get into that brass vault downstairs, try R08, R12, and R19. Call me back.`,
-            recordedAtLabel: "4:12 AM — Storage Room Line",
+            transcript: `Hey ${input.subjectName}, it's Barnaby. Do not open the hallway closet before sunrise — your reflection from Tuesday is still standing in there looking annoyed. By the way, if you're trying the brass vault downstairs, dial R08, R12, and R19.`,
+            recordedAtLabel: "3:41 AM — Hallway Extension",
             frequencyMhz: "144.9 Hz",
             anomalyTag: "Unlisted Caller",
           }

@@ -5,22 +5,22 @@ export interface RealityPullArchetype {
   shortLabel: string;
   blurb: string;
   archetypeHint: string;
-  species: "human" | "horse" | "cat" | "crow" | "octopus";
+  species: string;
   portraitVariant: PortraitVariant;
-  category: "Animal" | "Opposite Gender" | "Status & Wealth" | "Strange Branch";
+  category: "Animal" | "Opposite Gender" | "Surreal & Objects" | "Status & Age";
 }
 
 /**
- * Every canonical reality (R02–R20) maps to a distinct alternate version of the player
- * that can be pulled straight out of that world and seated at the Thanksgiving table.
+ * Every canonical reality (R02–R20) maps to a deeply weird, distinct alternate version
+ * of the player that can be pulled out and seated at the Thanksgiving table.
  */
 export const REALITY_PULL_CATALOG: RealityPullArchetype[] = [
   {
     realityCode: "R04",
     shortLabel: "Opposite-Gender You",
-    blurb: "Opposite gender presentation, sharper wardrobe, convinced the family likes them better.",
+    blurb: "Opposite gender with your exact brain. Roasts habits you thought nobody noticed and married your crush.",
     archetypeHint:
-      "Opposite-gender version of the subject (if the subject sounds male, make her unmistakably female with a feminine variant of their name; if female, make him unmistakably male). Confident, sharp-tongued, loves comparing dating stories and reminding R01 that the family favors them.",
+      "Opposite-gender version of the subject (if subject sounds male, make her unmistakably female with a feminine variant of their name; if female, make him unmistakably male). Eerily specific about living in a different body with the subject's exact mind, teasing secret habits and claiming the family prefers them.",
     species: "human",
     portraitVariant: "alt-female",
     category: "Opposite Gender",
@@ -28,39 +28,59 @@ export const REALITY_PULL_CATALOG: RealityPullArchetype[] = [
   {
     realityCode: "R05",
     shortLabel: "Thoroughbred Horse You",
-    blurb: "Born a dignified racehorse. Eats carrots off porcelain and brags about paying zero rent.",
+    blurb: "Born a bay stallion. Offended by leather shoes, once bit a duke on the shoulder and got apples for it.",
     archetypeHint:
-      "A prized bay thoroughbred racehorse version of the subject who eats roasted carrots off fine china, refuses turkey, and calmly reminds everyone that horses do not pay rent, answer emails, or attend meetings.",
+      "A four-year-old bay thoroughbred horse version of the subject with unsettling aristocratic horse-logic: offended by leather shoes, casually reminiscing about biting an ambassador and being praised, quietly looking down on fragile two-legged humans.",
     species: "horse",
     portraitVariant: "horse",
     category: "Animal",
   },
   {
     realityCode: "R06",
-    shortLabel: "House Cat You",
-    blurb: "A spoiled tuxedo cat sitting directly on the tablecloth, knocking forks off the edge.",
+    shortLabel: "Tuxedo House Cat You",
+    blurb: "Stares at blank corners claiming the wallpaper whispers in your mother's voice. Pushes heirlooms off ledges.",
     archetypeHint:
-      "A pampered tuxedo house cat version of the subject who sleeps 17 hours a day, sits directly on top of the Thanksgiving centerpiece, and casually pushes bread rolls and wine glasses onto the floor while judging everyone's posture.",
+      "An unsettlingly perceptive tuxedo house cat version of the subject who stares at empty walls claiming invisible visitors are standing behind you, calmly knocks valuable items off the table mid-sentence, and knows secrets whispered in dark rooms.",
     species: "cat",
     portraitVariant: "cat",
     category: "Animal",
   },
   {
-    realityCode: "R07",
-    shortLabel: "Billionaire You",
-    blurb: "Arrived late from a private airstrip. Painfully 'humble' while offering to pay everyone's rent.",
+    realityCode: "R17",
+    shortLabel: "Three Raccoons in Your Coat",
+    blurb: "Three raccoons stacked inside your exact trench coat insisting deadpan they are one employed adult.",
     archetypeHint:
-      "An insufferably wealthy old-money billionaire version of the subject who pretends to be down-to-earth while constantly dropping mentions of their vineyard, driver, and offering to pay off R01's bills just to flex.",
+      "Three unusually coordinated raccoons stacked inside the subject's exact winter coat, aggressively insisting they are a single normal employed human adult while their midsection shifts and pockets dinner rolls.",
+    species: "raccoons",
+    portraitVariant: "raccoons",
+    category: "Surreal & Objects",
+  },
+  {
+    realityCode: "R19",
+    shortLabel: "Grandfather Clock You",
+    blurb: "A 1912 mahogany clock with your voice and eyes. Chimes loudly whenever someone at dinner lies.",
+    archetypeHint:
+      "An antique 1912 mahogany grandfather clock containing the subject's exact voice, eyes, and insecurities. Interrupts liars with a loud 'BONG', hates sitting near radiators, and quietly counts backward.",
+    species: "clock",
+    portraitVariant: "clock",
+    category: "Surreal & Objects",
+  },
+  {
+    realityCode: "R20",
+    shortLabel: "94-Year-Old You",
+    blurb: "Arrived from seventy years ahead in a velvet robe to roast mistakes you haven't even made yet.",
+    archetypeHint:
+      "The 94-year-old future version of the subject in a burgundy velvet robe who sighs at R01's haircut, refuses to explain how they got rich, and drops weirdly specific warnings about mistakes R01 hasn't made yet in 2034.",
     species: "human",
-    portraitVariant: "alt-1",
-    category: "Status & Wealth",
+    portraitVariant: "elder",
+    category: "Status & Age",
   },
   {
     realityCode: "R13",
     shortLabel: "Chandelier Crow You",
-    blurb: "A remarkably petty black crow perched above the table stealing spoons and spilling secrets.",
+    blurb: "Perched overhead stealing silverware and casually reciting things you muttered alone at 2 AM.",
     archetypeHint:
-      "An unusually sharp-tongued black crow version of the subject wearing tiny spectacles, perched on the dining room chandelier hoarding silver forks and casually airing everyone's private gossip.",
+      "A sharp-tongued black crow wearing brass spectacles, perched on the chandelier hoarding silver spoons and casually airing embarrassing private thoughts the subject muttered alone at 2 AM.",
     species: "crow",
     portraitVariant: "crow",
     category: "Animal",
@@ -68,92 +88,72 @@ export const REALITY_PULL_CATALOG: RealityPullArchetype[] = [
   {
     realityCode: "R15",
     shortLabel: "Formal Octopus You",
-    blurb: "An articulate deep-water octopus in a waistcoat juggling four wine glasses at once.",
+    blurb: "Dignified deep-water octopus with three hearts asking why humans waste their only one.",
     archetypeHint:
-      "A dignified Victorian deep-water octopus version of the subject wearing a damp burgundy waistcoat and brass monocle, effortlessly juggling four dishes at once while mildly pitying two-armed humans.",
+      "A cultured deep-water octopus in a damp waistcoat juggling four glasses, genuinely bewildered that humans have only two arms and one heart yet still pick the wrong people.",
     species: "octopus",
     portraitVariant: "octopus",
     category: "Animal",
   },
   {
-    realityCode: "R11",
-    shortLabel: "Famous Celebrity You",
-    blurb: "Opposite-gender A-list star wearing dark sunglasses indoors and 'hating the attention'.",
+    realityCode: "R07",
+    shortLabel: "Old-Money Billionaire You",
+    blurb: "Painfully 'humble' while casually offering to buy the entire building just to make a point.",
     archetypeHint:
-      "An insufferably famous opposite-gender celebrity version of the subject who wears sunglasses at the dinner table, claims they just want a quiet normal life, and name-drops awards in every sentence.",
+      "An insufferably wealthy billionaire version of the subject who pretends to be grounded while subtly humiliating everyone else over dinner and offering to buy their childhood home.",
+    species: "human",
+    portraitVariant: "alt-1",
+    category: "Status & Age",
+  },
+  {
+    realityCode: "R11",
+    shortLabel: "Famous Opposite-Gender You",
+    blurb: "A-list opposite-gender star wearing dark sunglasses indoors, acting haunted by their own fame.",
+    archetypeHint:
+      "An insufferably famous opposite-gender celebrity version of the subject wearing dark glasses at dinner, claiming they envy normal life while constantly steering conversation back to their awards.",
     species: "human",
     portraitVariant: "alt-female",
     category: "Opposite Gender",
   },
   {
     realityCode: "R03",
-    shortLabel: "The Forgotten You",
-    blurb: "Nobody remembers inviting them — yet they have been sitting quietly at the table all night.",
+    shortLabel: "The Uninvited You",
+    blurb: "Nobody remembers inviting them — yet they have been sitting quietly at your table since Tuesday.",
     archetypeHint:
-      "A dry, understated version of the subject from the Forgotten reality whom nobody remembers inviting to Thanksgiving, yet they brought a homemade pie and politely notice every lie told at the table.",
+      "An eerie, soft-spoken version of the subject from the Forgotten reality whom nobody remembers inviting, yet they know every lie told in the room and politely remind everyone which memories they erased.",
     species: "human",
     portraitVariant: "alt-2",
-    category: "Strange Branch",
+    category: "Surreal & Objects",
   },
   {
     realityCode: "R08",
-    shortLabel: "Last-Person-on-Earth You",
-    blurb: "Hasn't spoken to another living soul in four years. Overwhelmingly emotional about mashed potatoes.",
+    shortLabel: "Last-Human-on-Earth You",
+    blurb: "Hasn't heard another living voice in four years. Deeply emotional about simply hearing people argue.",
     archetypeHint:
-      "The lone survivor version of the subject from Empty Earth who hasn't heard another human voice in four years and is deeply, awkwardly thrilled just to pass the gravy and hear people argue.",
+      "The lone survivor version of the subject from Empty Earth who hasn't spoken to another living soul in four years and keeps getting weirdly misty-eyed just watching people bicker over dinner.",
     species: "human",
     portraitVariant: "alt-4",
-    category: "Strange Branch",
+    category: "Surreal & Objects",
   },
   {
     realityCode: "R10",
-    shortLabel: "1894 Aristocrat You",
-    blurb: "Victorian estate owner horrified by modern slang and bragging about owning three carriages.",
+    shortLabel: "1894 Estate Aristocrat You",
+    blurb: "Horrified by modern shoes, insists on dueling anyone who interrupts them before dessert.",
     archetypeHint:
-      "A formal 1894 Victorian aristocrat version of the subject who speaks in crisp period manners, is baffled by phones and modern jobs, and quietly boasts about owning an estate and three carriages.",
+      "A crisp 1894 aristocratic version of the subject baffled by modern life, deeply offended by casual posture, and eager to settle petty dinner disagreements by duel on the lawn.",
     species: "human",
     portraitVariant: "witness-1",
-    category: "Status & Wealth",
+    category: "Status & Age",
   },
   {
     realityCode: "R16",
     shortLabel: "Smugly Enlightened Monk You",
-    blurb: "Gave up all earthly possessions and somehow still brags harder than the billionaire.",
+    blurb: "Renounced all possessions yet somehow brags harder than the billionaire about having zero ego.",
     archetypeHint:
-      "A serene ascetic monk version of the subject who renounced money and ambition yet subtly brags about how much more peaceful and evolved they are than everyone else at dinner.",
+      "A serene ascetic monk version of the subject who gave away everything they owned and still finds passive-aggressive ways to brag about being vastly more enlightened than everyone else at dinner.",
     species: "human",
     portraitVariant: "alt-0",
-    category: "Status & Wealth",
-  },
-  {
-    realityCode: "R17",
-    shortLabel: "Reckless Lucky You",
-    blurb: "Made every terrible decision you were smart enough to avoid — and somehow won every bet.",
-    archetypeHint:
-      "A wildly lucky reckless version of the subject who ignored every sensible warning, took every crazy risk R01 avoided, and somehow stumbled into a ridiculously fun, charmed life.",
-    species: "human",
-    portraitVariant: "alt-3",
-    category: "Strange Branch",
-  },
-  {
-    realityCode: "R19",
-    shortLabel: "Department Auditor You",
-    blurb: "Brought a clipboard to Thanksgiving and keeps asking who approved the turkey budget.",
-    archetypeHint:
-      "A deadpan middle-management bureaucrat version of the subject who works inside Annex R19, brought a ledger to Thanksgiving dinner, and treats family gossip like a compliance audit.",
-    species: "human",
-    portraitVariant: "witness-0",
-    category: "Strange Branch",
-  },
-  {
-    realityCode: "R20",
-    shortLabel: "The Unwritten Draft You",
-    blurb: "Hasn't finished deciding what species, gender, or era they belong to yet.",
-    archetypeHint:
-      "An eerie, witty half-finished draft of the subject from R20 who occasionally shifts mid-sentence between memories of being human, a bird, and an aristocratic woman, treating reality like rough pencil sketches.",
-    species: "human",
-    portraitVariant: "chimera",
-    category: "Strange Branch",
+    category: "Status & Age",
   },
 ];
 
@@ -163,10 +163,42 @@ export function getPullArchetype(realityCode: string): RealityPullArchetype {
       realityCode,
       shortLabel: `Alternate You (${realityCode})`,
       blurb: `Pulled directly from Reality ${realityCode}.`,
-      archetypeHint: `A sharply contrasting version of the subject shaped by Reality ${realityCode}.`,
+      archetypeHint: `A surreal, sharply contrasting version of the subject from Reality ${realityCode}.`,
       species: "human",
       portraitVariant: "alt-0",
-      category: "Strange Branch",
+      category: "Surreal & Objects",
     }
   );
+}
+
+export function inferPortraitForCustomPrompt(prompt: string): {
+  portraitVariant: PortraitVariant;
+  species: string;
+} {
+  const p = prompt.toLowerCase();
+  if (/horse|stallion|pony|donkey|unicorn|zebra/.test(p)) {
+    return { portraitVariant: "horse", species: "horse" };
+  }
+  if (/cat|kitten|feline|lion|tiger|panther|dog|wolf/.test(p)) {
+    return { portraitVariant: "cat", species: "cat" };
+  }
+  if (/crow|raven|pigeon|bird|owl|duck|goose|seagull|parrot/.test(p)) {
+    return { portraitVariant: "crow", species: "crow" };
+  }
+  if (/octopus|squid|crab|fish|shark|whale|alien|tentacle/.test(p)) {
+    return { portraitVariant: "octopus", species: "octopus" };
+  }
+  if (/raccoon|ferret|possum|coat|twins|three/.test(p)) {
+    return { portraitVariant: "raccoons", species: "raccoons" };
+  }
+  if (/clock|vending|fridge|lamp|chair|house|furniture|toaster|robot|machine|elevator|car/.test(p)) {
+    return { portraitVariant: "clock", species: "object" };
+  }
+  if (/old|elder|grandma|grandpa|90|94|80|ancient|future|retired/.test(p)) {
+    return { portraitVariant: "elder", species: "human" };
+  }
+  if (/woman|female|girl|queen|princess|mother|sister|actress|diva|wife/.test(p)) {
+    return { portraitVariant: "alt-female", species: "human" };
+  }
+  return { portraitVariant: "chimera", species: "custom" };
 }

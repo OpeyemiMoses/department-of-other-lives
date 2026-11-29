@@ -64,6 +64,7 @@ interface DecisionOption {
 interface CaseItem {
   id: string;
   code: string;
+  isPersonal?: boolean;
   title: string;
   subtitle: string;
   classification: string;
@@ -202,6 +203,93 @@ const CASE_DEDUCTIONS: Record<string, CaseDeductionPuzzle> = {
     ],
     killerQuestion:
       "I found Elena Kestrel's 1989 burgundy flourish on Form 000-Z under UV light. Why was the brass key sent specifically to me?",
+  },
+  "CASE-004": {
+    question:
+      "PERSONAL HOMICIDE CONTRADICTION: Your fingerprints and phone number are at the R06 scene — yet UV audio analysis proves you were asleep in R01. Who actually ordered the dinner for six?",
+    options: [
+      {
+        id: "a",
+        text: "You sleepwalked across dimensions and forgot you committed murder.",
+        correct: false,
+        feedback:
+          "Watson: 'Two separate heartbeats were captured on the 2:41 AM wiretap — someone cloned your voice.'",
+      },
+      {
+        id: "b",
+        text: "Your smug R09 self stamped the back of the check to cut down memory leaks into their perfect life.",
+        correct: true,
+        feedback:
+          "DEDUCTION CONFIRMED! R09's hidden UV seal on the dinner check matches the ash on the autopsy margin — now confront your own alternate selves!",
+      },
+      {
+        id: "c",
+        text: "Uncle Barnaby ate the sixth meal by mistake.",
+        correct: false,
+        feedback:
+          "Watson: 'Barnaby left the silver coin tip, yes — but look under UV light on the back of SELF-4C.'",
+      },
+    ],
+    killerQuestion:
+      "I found your private UV seal on the back of the R06 dinner check and two heartbeats on the 2:41 AM call. Did you kill our R06 self to frame me?",
+  },
+  "CASE-005": {
+    question:
+      "IDENTITY BREACH AUDIT: Your dossier contains a vivid childhood memory of a yellow bicycle you never actually owned. Why was it planted?",
+    options: [
+      {
+        id: "a",
+        text: "An alternate self is leasing your Tuesday mornings and swapping memories so you stop fighting the takeover.",
+        correct: true,
+        feedback:
+          "DEDUCTION CONFIRMED! The UV note on the yellow-bicycle card proves an alternate has been taking shifts inside your actual life.",
+      },
+      {
+        id: "b",
+        text: "You simply forgot owning a yellow bicycle at age nine.",
+        correct: false,
+        feedback:
+          "Watson: 'Your reflection blinked 0.4 seconds late on Thursday morning and mouthed three words. That isn't forgetfulness.'",
+      },
+      {
+        id: "c",
+        text: "A Department clerk pasted someone else's childhood into your folder by accident.",
+        correct: false,
+        feedback:
+          "Watson: 'Check the second coffee receipt under UV light — someone signed YOUR cursive nine miles away four minutes later.'",
+      },
+    ],
+    killerQuestion:
+      "My reflection blinked late on Thursday and there's a planted memory of a yellow bicycle in my head. Which one of you has been taking shifts in my life?",
+  },
+  "CASE-006": {
+    question:
+      "TEMPORAL DINING LOOP: Six Polaroids of tonight's exact Thanksgiving exist from 1994 through tomorrow, with one fewer version of you each time — and Barnaby never ages. Who is Uncle Barnaby?",
+    options: [
+      {
+        id: "a",
+        text: "An ordinary eccentric uncle who simply uses really good moisturizer.",
+        correct: false,
+        feedback:
+          "Watson: 'Nobody stays the exact same age across thirty-two years while their wristwatch twitches backward.'",
+      },
+      {
+        id: "b",
+        text: "He isn't your uncle — he is the sole survivor of Dinner #1 in 1994, still holding onto his chair.",
+        correct: true,
+        feedback:
+          "DEDUCTION CONFIRMED! The UV engraving inside Barnaby's stopped 8:47 PM watch reveals the truth — now decide whether to break the loop tonight!",
+      },
+      {
+        id: "c",
+        text: "A hired actor the Department rents every November.",
+        correct: false,
+        feedback:
+          "Watson: 'Shine the UV lamp inside the stopped wristwatch (SELF-6B) — the answer is engraved inside the lid.'",
+      },
+    ],
+    killerQuestion:
+      "I saw all six Polaroids going back to 1994 and what's engraved inside Barnaby's 8:47 PM watch. Who is losing their chair tonight?",
   },
 };
 
@@ -1088,59 +1176,98 @@ export function InvestigationsView({
     );
   }
 
-  /* === THREE INTERCONNECTED CASE FOLDERS === */
+  /* === PERSONAL SELF-CASES (004–006) + DEPARTMENT PRIORITY CASES (001–003) === */
+  const personalCases = cases.filter((c) => c.isPersonal);
+  const departmentCases = cases.filter((c) => !c.isPersonal);
+
+  const renderCaseCard = (c: CaseItem) => (
+    <motion.button
+      key={c.id}
+      type="button"
+      whileHover={{ y: -2 }}
+      onClick={() => openCaseFile(c)}
+      className="text-left parchment-clipboard rounded-lg p-6 transition-all hover:brightness-[1.03] cursor-pointer"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <span className="font-mono text-xs font-bold text-dool-burgundy">
+            {c.code}
+          </span>
+          <Stamp label={c.priority} tone="crimson" size="sm" rotate={-2} />
+        </div>
+        <span className="font-mono text-xs text-[#593c24] font-bold">
+          {c.evidence.length} CLUES · {c.witnesses.length}{" "}
+          {c.isPersonal ? "ALTERNATE SUSPECTS" : "WITNESSES"}
+        </span>
+      </div>
+
+      <h2 className="mt-2.5 font-serif text-2xl sm:text-3xl font-bold text-[#22160d]">
+        {c.title}
+      </h2>
+      <p className="font-serif italic text-sm text-[#6b4728] mt-0.5">
+        {c.subtitle}
+      </p>
+      <p className="mt-2.5 text-sm text-[#3d2918] leading-relaxed">{c.summary}</p>
+
+      <div className="mt-5 flex items-center gap-3">
+        <div className="flex-1 h-2 rounded-full bg-[#c4ab81] overflow-hidden border border-[#7a5430]/40">
+          <div
+            className="h-full bg-gradient-to-r from-[#792b29] to-[#b57435]"
+            style={{ width: `${c.subjectCase?.progress ?? 10}%` }}
+          />
+        </div>
+        <span className="font-mono text-xs font-bold text-dool-burgundy">
+          {c.subjectCase?.progress ?? 10}% — OPEN FILE →
+        </span>
+      </div>
+    </motion.button>
+  );
+
   return (
-    <div className="space-y-6 pb-20">
-      <div className="max-w-xl mx-auto rounded-xl bg-gradient-to-b from-[#492c1b] to-[#26160d] border-2 border-[#d4a259] px-6 py-3.5 text-center shadow-lg">
-        <h1 className="font-serif text-3xl font-bold tracking-[0.16em] text-[#fce4b4] uppercase">
-          INVESTIGATIONS
+    <div className="space-y-8 pb-20">
+      <div className="rounded-lg bg-[#1c130d]/95 border border-[#b8925a]/35 px-6 py-5 shadow-lg">
+        <div className="font-mono text-[11px] tracking-[0.2em] text-[#c7a169] uppercase">
+          Case Desk
+        </div>
+        <h1 className="mt-1 font-serif text-3xl font-bold text-[#f7ebd4]">
+          Investigations
         </h1>
-        <p className="font-mono text-[10px] tracking-[0.24em] text-[#e0b878] uppercase mt-0.5">
-          THREE INTERCONNECTED PRIORITY CASE FILES
+        <p className="mt-1.5 text-sm text-[#c7b398] max-w-2xl leading-relaxed">
+          Three personal files directly implicating you — plus three interconnected Department investigations. Inspect exhibits under UV light, interrogate your own alternate selves, and seal rulings that follow you back to dinner.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-5">
-        {cases.map((c) => (
-          <motion.button
-            key={c.id}
-            type="button"
-            whileHover={{ y: -3 }}
-            onClick={() => openCaseFile(c)}
-            className="text-left parchment-clipboard rounded-xl p-6 transition-all hover:brightness-[1.03]"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-xs font-bold text-dool-burgundy">
-                  {c.code}
-                </span>
-                <Stamp label={c.priority} tone="crimson" size="sm" rotate={-2} />
-              </div>
-              <span className="font-mono text-xs text-[#593c24] font-bold">
-                {c.evidence.length} CLUES • {c.witnesses.length} WITNESSES
-              </span>
-            </div>
-
-            <h2 className="mt-2 font-serif text-2xl sm:text-3xl font-bold text-[#22160d]">
-              {c.title}
+      {personalCases.length > 0 && (
+        <div className="space-y-4">
+          <div className="flex items-baseline justify-between border-b border-[#b8925a]/25 pb-2">
+            <h2 className="font-serif text-xl font-bold text-[#f5e7ce]">
+              Personal Files About You
             </h2>
-            <p className="font-serif italic text-sm text-[#6b4728]">{c.subtitle}</p>
-            <p className="mt-2 text-sm text-[#3d2918]">{c.summary}</p>
+            <span className="font-mono text-[11px] text-[#b89c78] uppercase">
+              Cases 004 – 006 · Suspects: Your Other Selves
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-5">
+            {personalCases.map(renderCaseCard)}
+          </div>
+        </div>
+      )}
 
-            <div className="mt-4 flex items-center gap-3">
-              <div className="flex-1 h-2.5 rounded-full bg-[#c4ab81] overflow-hidden border border-[#7a5430]/40">
-                <div
-                  className="h-full bg-gradient-to-r from-[#792b29] to-[#b57435]"
-                  style={{ width: `${c.subjectCase?.progress ?? 10}%` }}
-                />
-              </div>
-              <span className="font-mono text-xs font-bold text-dool-burgundy">
-                {c.subjectCase?.progress ?? 10}% — OPEN BOARD →
-              </span>
-            </div>
-          </motion.button>
-        ))}
-      </div>
+      {departmentCases.length > 0 && (
+        <div className="space-y-4">
+          <div className="flex items-baseline justify-between border-b border-[#b8925a]/25 pb-2">
+            <h2 className="font-serif text-xl font-bold text-[#f5e7ce]">
+              Department Priority Archives
+            </h2>
+            <span className="font-mono text-[11px] text-[#b89c78] uppercase">
+              Cases 001 – 003
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-5">
+            {departmentCases.map(renderCaseCard)}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

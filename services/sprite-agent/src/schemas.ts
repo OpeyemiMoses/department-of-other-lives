@@ -199,12 +199,13 @@ export const PullRealityInputSchema = z.object({
   keyDecision: z.string().min(1),
   originLocation: z.string().optional().nullable(),
   occupation: z.string().optional().nullable(),
-  realityCode: z.string().regex(/^R(0[2-9]|1[0-9]|20)$/),
+  realityCode: z.string().regex(/^R(0[2-9]|1[0-9]|20|X\d{2})$/),
   realityName: z.string().min(1),
   realityTagline: z.string().min(1),
   archetypeHint: z.string().min(1),
-  species: z.enum(["human", "horse", "cat", "crow", "octopus"]).default("human"),
+  species: z.string().min(1).max(60).default("human"),
   portraitVariant: z.string().min(1),
+  customPrompt: z.string().max(260).optional().nullable(),
 });
 
 export const PullRealityProposalSchema = z.object({
@@ -225,11 +226,31 @@ export const ConvergenceInputSchema = z.object({
   keyDecision: z.string().min(1),
   topic: z.string().min(1).max(600),
   inviteUncle: z.boolean().default(true),
-  participants: z.array(ConvergenceParticipantSchema).min(2).max(14),
+  participants: z.array(ConvergenceParticipantSchema).min(2).max(16),
   previousLines: z
     .array(z.object({ speaker: z.string(), realityCode: z.string(), text: z.string() }))
     .max(16)
     .default([]),
+  tableEvent: z
+    .enum(["carve_turkey", "bow_for_grace", "look_under_table", "accuse_fake"])
+    .optional()
+    .nullable(),
+  eventTarget: z.string().max(120).optional().nullable(),
+  whisperTo: z
+    .object({
+      name: z.string(),
+      realityCode: z.string(),
+    })
+    .optional()
+    .nullable(),
+  bodySwap: z
+    .object({
+      guestA: z.string(),
+      guestB: z.string(),
+    })
+    .optional()
+    .nullable(),
+  turnCount: z.number().int().min(0).max(500).default(0),
 });
 
 export const ConvergenceTurnSchema = z.object({
@@ -239,6 +260,7 @@ export const ConvergenceTurnSchema = z.object({
   text: z.string().min(4).max(520),
   interrupted: z.string().max(80).optional().nullable(),
   isUncleU99: z.boolean().default(false),
+  isWhisper: z.boolean().default(false),
 });
 
 export const ConvergenceProposalSchema = z.object({
@@ -246,6 +268,7 @@ export const ConvergenceProposalSchema = z.object({
   tableChaosDelta: z.number().int().min(-10).max(35).default(15),
   watsonWhisper: z.string().max(260),
   leakedDiskNote: z.string().max(220).optional().nullable(),
+  tableEventOutcome: z.string().max(320).optional().nullable(),
 });
 
 export const SpliceInputSchema = z.object({

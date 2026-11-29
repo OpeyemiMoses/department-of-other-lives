@@ -7,7 +7,7 @@ import { callSpriteAgent } from "@/lib/sprite-client";
 const ConvergenceRequestSchema = z.object({
   topic: z.string().trim().min(1).max(600),
   inviteUncle: z.boolean().default(true),
-  seatedIds: z.array(z.string().uuid()).max(14).optional(),
+  seatedIds: z.array(z.string().uuid()).max(16).optional(),
   previousLines: z
     .array(
       z.object({
@@ -18,6 +18,26 @@ const ConvergenceRequestSchema = z.object({
     )
     .max(16)
     .default([]),
+  tableEvent: z
+    .enum(["carve_turkey", "bow_for_grace", "look_under_table", "accuse_fake"])
+    .optional()
+    .nullable(),
+  eventTarget: z.string().max(120).optional().nullable(),
+  whisperTo: z
+    .object({
+      name: z.string(),
+      realityCode: z.string(),
+    })
+    .optional()
+    .nullable(),
+  bodySwap: z
+    .object({
+      guestA: z.string(),
+      guestB: z.string(),
+    })
+    .optional()
+    .nullable(),
+  turnCount: z.number().int().min(0).max(500).default(0),
 });
 
 export async function POST(req: Request) {
@@ -39,7 +59,7 @@ export async function POST(req: Request) {
     const allAlternates = await prisma.alternateLife.findMany({
       where: { subjectId: auth.subject.id },
       orderBy: { createdAt: "asc" },
-      take: 20,
+      take: 24,
     });
 
     const selected =
@@ -82,6 +102,11 @@ export async function POST(req: Request) {
         inviteUncle: parsed.data.inviteUncle,
         participants,
         previousLines: parsed.data.previousLines,
+        tableEvent: parsed.data.tableEvent ?? null,
+        eventTarget: parsed.data.eventTarget ?? null,
+        whisperTo: parsed.data.whisperTo ?? null,
+        bodySwap: parsed.data.bodySwap ?? null,
+        turnCount: parsed.data.turnCount,
       }
     );
 

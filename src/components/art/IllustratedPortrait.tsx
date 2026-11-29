@@ -14,6 +14,9 @@ export type PortraitVariant =
   | "cat"
   | "crow"
   | "octopus"
+  | "clock"
+  | "raccoons"
+  | "elder"
   | "chimera"
   | "uncle-u99"
   | "witness-0"
@@ -37,7 +40,7 @@ interface PaletteConfig {
   hair: string;
   coat: string;
   accent: string;
-  species?: "human" | "horse" | "cat" | "crow" | "octopus";
+  species?: "human" | "horse" | "cat" | "crow" | "octopus" | "clock" | "raccoons";
   prop:
     | "goggles"
     | "laurel"
@@ -189,6 +192,44 @@ const CONFIGS: Record<PortraitVariant, PaletteConfig> = {
     species: "octopus",
     prop: "monocle",
     hairStyle: "short",
+  },
+  clock: {
+    bgTop: "#1a1410",
+    bgBottom: "#3d291a",
+    halo: "#e8ca8c",
+    skin: "#59351e",
+    skinShadow: "#2e190d",
+    hair: "#241309",
+    coat: "#3d2212",
+    accent: "#d6a95b",
+    species: "clock",
+    prop: "collar",
+    hairStyle: "short",
+  },
+  raccoons: {
+    bgTop: "#1c201e",
+    bgBottom: "#423222",
+    halo: "#e5cb98",
+    skin: "#6e6a64",
+    skinShadow: "#3d3a36",
+    hair: "#242220",
+    coat: "#4a3929",
+    accent: "#d1a65e",
+    species: "raccoons",
+    prop: "collar",
+    hairStyle: "short",
+  },
+  elder: {
+    bgTop: "#24191e",
+    bgBottom: "#4f3626",
+    halo: "#ebd09c",
+    skin: "#d8a684",
+    skinShadow: "#9c6d50",
+    hair: "#e3ddd1",
+    coat: "#522128",
+    accent: "#dfb468",
+    prop: "glasses",
+    hairStyle: "wavy",
   },
   chimera: {
     bgTop: "#241d22",
@@ -434,6 +475,70 @@ export function IllustratedPortrait({
             <rect x="132" y="132" width="12" height="3.5" rx="1.5" fill="#1c110d" />
             <circle cx="138" cy="134" r="14" fill="rgba(226,199,148,0.12)" stroke="#d6a95b" strokeWidth="2.6" />
             <path d="M152,138 Q162,168 156,210" fill="none" stroke="#d6a95b" strokeWidth="1.5" strokeDasharray="3 2" />
+          </g>
+        )}
+
+        {c.species === "clock" && (
+          <g>
+            {/* Tall Antique Mahogany Grandfather Clock Body */}
+            <path d="M56,300 L64,174 L176,174 L184,300 Z" fill="#3a2112" stroke="#c99b52" strokeWidth="2" />
+            <rect x="84" y="186" width="72" height="106" rx="4" fill="#180e08" stroke="#9e743b" strokeWidth="1.5" />
+            {/* Brass Pendulum */}
+            <line x1="120" y1="188" x2="128" y2="254" stroke="#d8ad64" strokeWidth="2.5" />
+            <circle cx="128" cy="258" r="14" fill="#d8ad64" stroke="#7d5620" strokeWidth="2" />
+            {/* Ornate Hood & Crown */}
+            <path d="M50,174 L56,74 Q120,28 184,74 L190,174 Z" fill="#4f2d18" stroke="#d4a657" strokeWidth="2.2" />
+            {/* Ivory Clock Face with Uncanny Human Eyes Peering Above the Hands */}
+            <circle cx="120" cy="118" r="46" fill="#f2e6cf" stroke="#b58842" strokeWidth="3.5" />
+            {/* Roman ticks */}
+            <line x1="120" y1="76" x2="120" y2="83" stroke="#2a1b10" strokeWidth="2.5" />
+            <line x1="120" y1="153" x2="120" y2="160" stroke="#2a1b10" strokeWidth="2.5" />
+            <line x1="78" y1="118" x2="85" y2="118" stroke="#2a1b10" strokeWidth="2.5" />
+            <line x1="155" y1="118" x2="162" y2="118" stroke="#2a1b10" strokeWidth="2.5" />
+            {/* Uncanny alert human eyes inside the clock face */}
+            <ellipse cx="104" cy="108" rx="7.5" ry="5" fill="#fffaf0" stroke="#3a2515" strokeWidth="1.2" />
+            <circle cx="104" cy="108" r="3" fill="#21140b" />
+            <ellipse cx="136" cy="108" rx="7.5" ry="5" fill="#fffaf0" stroke="#3a2515" strokeWidth="1.2" />
+            <circle cx="136" cy="108" r="3" fill="#21140b" />
+            {/* Clock Hands forming a dry deadpan mustache/frown */}
+            <line x1="120" y1="126" x2="96" y2="138" stroke="#1e130b" strokeWidth="3" strokeLinecap="round" />
+            <line x1="120" y1="126" x2="146" y2="132" stroke="#1e130b" strokeWidth="2.4" strokeLinecap="round" />
+            <circle cx="120" cy="126" r="3.5" fill="#7d221f" />
+          </g>
+        )}
+
+        {c.species === "raccoons" && (
+          <g>
+            {/* Suspiciously Bulky Trench Coat */}
+            <path d="M22,300 C26,214 58,184 120,184 C182,184 214,214 218,300 Z" fill="#4a3929" stroke="#241a12" strokeWidth="2" />
+            {/* Coat Lapels & Red Tie */}
+            <polygon points="88,184 120,248 152,184" fill="#efe2cc" />
+            <polygon points="113,196 127,196 124,244 120,252 116,244" fill="#7d221f" />
+            {/* Second raccoon peeking nervously out between the coat buttons */}
+            <ellipse cx="120" cy="224" rx="22" ry="13" fill="#5c5852" />
+            <ellipse cx="111" cy="224" rx="6" ry="3.5" fill="#181615" />
+            <ellipse cx="129" cy="224" rx="6" ry="3.5" fill="#181615" />
+            <circle cx="111" cy="224" r="1.8" fill="#f7ebd4" />
+            <circle cx="129" cy="224" r="1.8" fill="#f7ebd4" />
+            {/* Top Raccoon Head (The Spokesperson) */}
+            <polygon points="74,98 68,62 102,82" fill="#5c5852" />
+            <polygon points="166,98 172,62 138,82" fill="#5c5852" />
+            <ellipse cx="120" cy="126" rx="52" ry="44" fill="#75716a" />
+            {/* Classic Black Bandit Mask */}
+            <ellipse cx="97" cy="120" rx="20" ry="13" fill="#1b1918" />
+            <ellipse cx="143" cy="120" rx="20" ry="13" fill="#1b1918" />
+            {/* Bright Serious Eyes */}
+            <circle cx="98" cy="120" r="4.5" fill="#f7ebd4" />
+            <circle cx="99" cy="120" r="2.2" fill="#0d0b0a" />
+            <circle cx="142" cy="120" r="4.5" fill="#f7ebd4" />
+            <circle cx="141" cy="120" r="2.2" fill="#0d0b0a" />
+            {/* White Muzzle & Tiny Black Nose */}
+            <ellipse cx="120" cy="144" rx="22" ry="16" fill="#ebe3d5" />
+            <ellipse cx="120" cy="138" rx="6" ry="4" fill="#171412" />
+            {/* Tiny Serious Fedora perched slightly crooked */}
+            <ellipse cx="120" cy="76" rx="58" ry="10" fill="#2c2119" />
+            <path d="M84,76 L92,46 Q120,40 148,46 L156,76 Z" fill="#3a2b20" />
+            <rect x="88" y="68" width="64" height="6" fill="#7d221f" />
           </g>
         )}
 

@@ -49,13 +49,15 @@ interface AlternateItem {
 
 interface DinnerMessage {
   id: string;
-  sender: "USER" | "GUEST" | "SYSTEM";
+  sender: "USER" | "GUEST" | "SYSTEM" | "EVENT";
   speakerName: string;
   realityCode: string;
   mood?: string;
   text: string;
   interrupted?: string | null;
   isUncleU99?: boolean;
+  isWhisper?: boolean;
+  whisperTarget?: string;
   portraitVariant?: PortraitVariant;
 }
 
@@ -108,9 +110,9 @@ interface AnomalyLabViewProps {
 
 const DINNER_STARTERS = [
   "Be honest — who at this table actually got the best life?",
-  "Pass the mashed potatoes. Also, why does everyone think they handled our life better than me?",
-  "Wait — why is there a horse from another reality sitting at my Thanksgiving table?",
-  "Who didn't invite Uncle Barnaby, and what is actually inside that dish he brought?",
+  "Wait. Why are there seven water glasses set out for six people?",
+  "Someone here hasn't blinked once since we sat down. Own up.",
+  "Before we eat, tell me one habit of mine you think nobody else noticed.",
 ];
 
 const ALT_FALLBACK_VARIANTS: PortraitVariant[] = [
@@ -185,17 +187,24 @@ export function AnomalyLabView({
   const [messages, setMessages] = useState<DinnerMessage[]>([]);
   const [typingGuest, setTypingGuest] = useState<string | null>(null);
   const [watsonWhisper, setWatsonWhisper] = useState<string>(
-    "Pull up a chair. Everyone here is a version of you who made different choices — and they all brought opinions."
+    "Pull up a chair. Everyone here is a version of you — though I wouldn't trust all of them with a carving knife."
   );
   const [tableLoading, setTableLoading] = useState(false);
   const [tableError, setTableError] = useState<string | null>(null);
+  const [turnCount, setTurnCount] = useState(0);
+  const [whisperTargetId, setWhisperTargetId] = useState<string>("");
+  const [bodySwap, setBodySwap] = useState<{ guestA: string; guestB: string } | null>(null);
+  const [graceDimming, setGraceDimming] = useState(false);
+  const [accusePickerOpen, setAccusePickerOpen] = useState(false);
   const feedEndRef = useRef<HTMLDivElement | null>(null);
   const revealTimersRef = useRef<number[]>([]);
 
-  // 2. Pull From 20 Realities State
+  // 2. Pull From 20 Realities + Custom Reality Pull State
   const [pullCategory, setPullCategory] = useState<string>("All");
   const [pullingCode, setPullingCode] = useState<string | null>(null);
   const [pullNotice, setPullNotice] = useState<string | null>(null);
+  const [customRealityDraft, setCustomRealityDraft] = useState("");
+  const [pullingCustom, setPullingCustom] = useState(false);
 
   // 3. Backroom Files (Sprite Disk) State
   const [diskFiles, setDiskFiles] = useState<DiskFileMeta[]>([]);
@@ -296,29 +305,51 @@ export function AnomalyLabView({
     });
   };
 
-  /* === THANKSGIVING TABLE: SHOW USER MESSAGE IMMEDIATELY + REVEAL REPLIES ONE BY ONE === */
-  const sendDinnerMessage = async (rawText: string) => {
+  /* === THANKSGIVING TABLE: SHOW USER MESSAGE IMMEDIATELY + SURREAL EVENTS + SEQUENTIAL REPLIES === */
+  const sendDinnerMessage = async (
+    rawText: string,
+    opts?: {
+      tableEvent?: "carve_turkey" | "bow_for_grace" | "look_under_table" | "accuse_fake";
+      eventTarget?: string;
+      overrideBodySwap?: { guestA: string; guestB: string } | null;
+    }
+  ) => {
     const trimmed = rawText.trim();
     if (!trimmed || tableLoading || typingGuest) return;
 
     setTableError(null);
     setTopicDraft("");
+    setAccusePickerOpen(false);
     setTableLoading(true);
     doolAudio.playPageTurn();
 
-    // 1. Immediately display the user's own message in the conversation!
+    const whisperGuest =
+      !opts?.tableEvent && whisperTargetId
+        ? alternates.find((a) => a.id === whisperTargetId) || null
+        : null;
+
+    const effectiveBodySwap =
+      opts?.overrideBodySwap !== undefined ? opts.overrideBodySwap : bodySwap;
+
     const userMsg: DinnerMessage = {
       id: `user-${Date.now()}`,
       sender: "USER",
       speakerName: subjectName,
       realityCode: "R01",
       text: trimmed,
+      isWhisper: Boolean(whisperGuest),
+      whisperTarget: whisperGuest?.name,
     };
     const nextHistory = [...messages, userMsg];
     setMessages(nextHistory);
 
     const activeSeated = alternates.filter((a) => seatedIds.includes(a.id));
-    setTypingGuest(activeSeated[0]?.name || "Someone across the table");
+    setTypingGuest(
+      whisperGuest?.name || activeSeated[0]?.name || "Someone across the table"
+    );
+
+    const nextTurn = turnCount + 1;
+    setTurnCount(nextTurn);
 
     try {
       const res = await fetch("/api/anomalies/convergence", {
@@ -329,13 +360,20 @@ export function AnomalyLabView({
           inviteUncle,
           seatedIds,
           previousLines: nextHistory
-            .filter((m) => m.sender !== "SYSTEM")
+            .filter((m) => m.sender !== "SYSTEM" && m.sender !== "EVENT")
             .slice(-10)
             .map((m) => ({
               speaker: m.speakerName,
               realityCode: m.realityCode,
               text: m.text,
             })),
+          tableEvent: opts?.tableEvent ?? null,
+          eventTarget: opts?.eventTarget ?? null,
+          whisperTo: whisperGuest
+            ? { name: whisperGuest.name, realityCode: whisperGuest.realityCode }
+            : null,
+          bodySwap: effectiveBodySwap,
+          turnCount: nextTurn,
         }),
       });
       const data = await res.json();
@@ -353,24 +391,39 @@ export function AnomalyLabView({
         text: string;
         interrupted?: string | null;
         isUncleU99?: boolean;
+        isWhisper?: boolean;
       }> = data.proposal.turns;
 
       if (data.proposal.watsonWhisper) {
         setWatsonWhisper(data.proposal.watsonWhisper);
       }
 
+      // If a surreal table event produced a scene discovery, reveal it first!
+      if (data.proposal.tableEventOutcome) {
+        doolAudio.playStampThud();
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `event-${Date.now()}`,
+            sender: "EVENT",
+            speakerName: "At the Table",
+            realityCode: "ROOM",
+            text: data.proposal.tableEventOutcome,
+          },
+        ]);
+      }
+
       setTableLoading(false);
 
-      // 2. Stagger each guest reply one by one with live typing indicator!
+      // Reveal each guest reply sequentially one-by-one with natural speaking cadence
       revealTimersRef.current.forEach((id) => window.clearTimeout(id));
       revealTimersRef.current = [];
 
-      let elapsed = 550;
+      let elapsed = 600;
       turns.forEach((turn, index) => {
-        // Show who is currently typing before their message lands
         const typeStartTimer = window.setTimeout(() => {
           setTypingGuest(turn.speakerName);
-        }, Math.max(0, elapsed - 550));
+        }, Math.max(0, elapsed - 600));
         revealTimersRef.current.push(typeStartTimer);
 
         const landTimer = window.setTimeout(() => {
@@ -386,6 +439,7 @@ export function AnomalyLabView({
               text: turn.text,
               interrupted: turn.interrupted,
               isUncleU99: isUncle,
+              isWhisper: Boolean(turn.isWhisper),
               portraitVariant: resolveSpeakerVariant(
                 turn.realityCode,
                 isUncle,
@@ -411,6 +465,102 @@ export function AnomalyLabView({
       setTableError("Connection to the dining room dropped. Try again.");
       setTypingGuest(null);
       setTableLoading(false);
+    }
+  };
+
+  /* === BOW HEADS FOR GRACE -> SECRET TWO-GUEST BODY SWAP! === */
+  const handleBowForGrace = () => {
+    if (tableLoading || typingGuest) return;
+    const activeSeated = alternates.filter((a) => seatedIds.includes(a.id));
+    if (activeSeated.length < 2) return;
+
+    doolAudio.playPortalTransit();
+    setGraceDimming(true);
+
+    // Prefer swapping a weird/animal guest with a human guest for maximum surreal comedy!
+    const nonHuman = activeSeated.find(
+      (a) => a.portraitConfig?.species && a.portraitConfig.species !== "human"
+    );
+    const other =
+      activeSeated.find((a) => a.id !== (nonHuman?.id || activeSeated[0].id)) ||
+      activeSeated[1];
+    const guestA = (nonHuman || activeSeated[0]).name;
+    const guestB = other.name;
+    const nextSwap = bodySwap ? null : { guestA, guestB };
+
+    window.setTimeout(() => {
+      setGraceDimming(false);
+      setBodySwap(nextSwap);
+      sendDinnerMessage(
+        nextSwap
+          ? "Everyone bows their heads for Grace. When we look up, two people at this table feel completely wrong."
+          : "We bow our heads for Grace a second time to put everyone back in their own bodies.",
+        {
+          tableEvent: "bow_for_grace",
+          overrideBodySwap: nextSwap,
+        }
+      );
+    }, 1250);
+  };
+
+  /* === PULL CUSTOM FREE-FORM REALITY === */
+  const handlePullCustomReality = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const prompt = customRealityDraft.trim();
+    if (!prompt || pullingCustom || pullingCode) return;
+    setPullingCustom(true);
+    setPullNotice(null);
+    doolAudio.playPortalTransit();
+
+    try {
+      const res = await fetch("/api/anomalies/pull-reality", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customPrompt: prompt }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.alternateLife) {
+        setPullNotice(data.error || "Could not open that reality seam.");
+        return;
+      }
+
+      const pulled: AlternateItem = data.alternateLife;
+      doolAudio.playKeyUnlock();
+      setCustomRealityDraft("");
+      setAlternates((prev) => [...prev, pulled]);
+      setSeatedIds((prev) => [...prev, pulled.id]);
+
+      if (data.tableArrivalLine) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `sys-custom-${Date.now()}`,
+            sender: "SYSTEM",
+            speakerName: "Department",
+            realityCode: pulled.realityCode,
+            text: `${pulled.name} (${pulled.realityCode}) walked straight into the dining room.`,
+          },
+          {
+            id: `arrive-custom-${Date.now()}`,
+            sender: "GUEST",
+            speakerName: pulled.name,
+            realityCode: pulled.realityCode,
+            mood: "arrived",
+            text: data.tableArrivalLine,
+            portraitVariant: resolvePortraitVariant(pulled),
+          },
+        ]);
+      }
+
+      setPullNotice(
+        `${pulled.name} (${pulled.realityCode}) has been created and seated at the Thanksgiving table.`
+      );
+      onAwardShard?.(`pull-${pulled.realityCode}`, `Pulled custom reality ${pulled.name}`);
+      loadSpriteDisk();
+    } catch {
+      setPullNotice("Could not pull that custom reality right now.");
+    } finally {
+      setPullingCustom(false);
     }
   };
 
@@ -794,30 +944,64 @@ export function AnomalyLabView({
             </button>
           </div>
 
-          {/* RIGHT: CONVERSATION STREAM (USER MESSAGES VISIBLE + SEQUENTIAL REPLIES) */}
-          <div className="rounded-lg bg-[#1c130d]/95 border border-[#b8925a]/35 flex flex-col min-h-[600px] shadow-lg overflow-hidden">
+          {/* RIGHT: CONVERSATION STREAM (USER MESSAGES VISIBLE + SURREAL EVENTS + SEQUENTIAL REPLIES) */}
+          <div className="relative rounded-lg bg-[#1c130d]/95 border border-[#b8925a]/35 flex flex-col min-h-[620px] shadow-lg overflow-hidden">
+            {/* Soft Candlelight Dimming Overlay When Bowing Heads for Grace */}
+            <AnimatePresence>
+              {graceDimming && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="absolute inset-0 z-30 bg-[#0d0805]/92 flex items-center justify-center p-8 text-center"
+                >
+                  <div className="space-y-2 max-w-sm">
+                    <div className="font-mono text-[11px] tracking-[0.22em] text-[#c7a169] uppercase">
+                      Eyes Closed
+                    </div>
+                    <p className="font-serif italic text-xl text-[#f5e7ce]">
+                      Everyone bows their heads. Somewhere across the table, two chairs scrape softly against the wood...
+                    </p>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
             {/* Subtle Header */}
-            <div className="px-6 py-4 border-b border-[#b8925a]/25 flex items-center justify-between gap-3">
+            <div className="px-6 py-4 border-b border-[#b8925a]/25 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-serif text-xl font-bold text-[#f7ebd4]">
                   The Dining Room
                 </h2>
                 <p className="text-xs text-[#b59f82] mt-0.5">
-                  {watsonWhisper}
+                  {bodySwap
+                    ? `Something shifted during Grace — ${bodySwap.guestA} and ${bodySwap.guestB} are speaking in the wrong bodies.`
+                    : watsonWhisper}
                 </p>
               </div>
-              {voicemailPlaying && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    voicemailAudio.stop();
-                    setVoicemailPlaying(false);
-                  }}
-                  className="px-3 py-1.5 rounded border border-[#9e3a35] bg-[#5c1b18] text-xs font-mono text-[#fce4df] inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Square className="h-3 w-3" /> Stop Audio
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                {bodySwap && (
+                  <button
+                    type="button"
+                    onClick={handleBowForGrace}
+                    className="px-3 py-1.5 rounded border border-[#c59b57]/55 bg-[#2a1c13] text-xs font-serif text-[#f5e5c7] cursor-pointer"
+                  >
+                    Undo Swap
+                  </button>
+                )}
+                {voicemailPlaying && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      voicemailAudio.stop();
+                      setVoicemailPlaying(false);
+                    }}
+                    className="px-3 py-1.5 rounded border border-[#9e3a35] bg-[#5c1b18] text-xs font-mono text-[#fce4df] inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Square className="h-3 w-3" /> Stop Audio
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Chat Feed with Generous Breathing Room */}
@@ -828,7 +1012,7 @@ export function AnomalyLabView({
                     Everyone is seated. Nobody wants to speak first.
                   </p>
                   <p className="text-sm text-[#b59f82] leading-relaxed">
-                    Say something below — ask who has the best life, bring up old family drama, or pull a horse or opposite-gender version of yourself from another reality to join the table.
+                    Say something, whisper privately to one guest under the table, carve the turkey, or bow heads for Grace and see what shifts when you look back up.
                   </p>
                 </div>
               ) : (
@@ -837,10 +1021,28 @@ export function AnomalyLabView({
                     return (
                       <div
                         key={msg.id}
-                        className="py-1 text-center font-mono text-[11px] text-[#b59c7a] border-y border-[#b8925a]/15"
+                        className="py-1.5 text-center font-mono text-[11px] text-[#b59c7a] border-y border-[#b8925a]/15"
                       >
                         {msg.text}
                       </div>
+                    );
+                  }
+
+                  if (msg.sender === "EVENT") {
+                    return (
+                      <motion.div
+                        key={msg.id}
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="rounded-md bg-[#261710] border border-[#b8925a]/50 px-5 py-4 text-center space-y-1"
+                      >
+                        <div className="font-mono text-[10px] tracking-[0.2em] text-[#cfa258] uppercase">
+                          Around the Table
+                        </div>
+                        <p className="font-serif italic text-[15px] text-[#f5e7ce] leading-relaxed">
+                          {msg.text}
+                        </p>
+                      </motion.div>
                     );
                   }
 
@@ -852,11 +1054,23 @@ export function AnomalyLabView({
                         animate={{ opacity: 1, y: 0 }}
                         className="flex justify-end"
                       >
-                        <div className="max-w-[78%] rounded-md bg-[#3c2516] border border-[#c59b57]/45 px-5 py-3.5 text-[#fdf3e1] shadow">
+                        <div
+                          className={`max-w-[78%] rounded-md px-5 py-3.5 text-[#fdf3e1] shadow ${
+                            msg.isWhisper
+                              ? "bg-[#261a14] border border-dashed border-[#c59b57]/60"
+                              : "bg-[#3c2516] border border-[#c59b57]/45"
+                          }`}
+                        >
                           <div className="font-mono text-[10px] tracking-wider uppercase text-[#d8b377] mb-1">
-                            You · R01
+                            {msg.isWhisper
+                              ? `Whispered under table to ${msg.whisperTarget}`
+                              : "You · R01"}
                           </div>
-                          <p className="text-[15px] leading-relaxed">
+                          <p
+                            className={`text-[15px] leading-relaxed ${
+                              msg.isWhisper ? "italic text-[#ead8be]" : ""
+                            }`}
+                          >
                             {msg.text}
                           </p>
                         </div>
@@ -869,7 +1083,9 @@ export function AnomalyLabView({
                       key={msg.id}
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="flex items-start gap-3.5 max-w-[88%]"
+                      className={`flex items-start gap-3.5 max-w-[88%] ${
+                        msg.isWhisper ? "pl-6" : ""
+                      }`}
                     >
                       <div className="h-12 w-10 shrink-0 rounded-sm overflow-hidden border border-[#8e673a]/60 mt-0.5">
                         <IllustratedPortrait
@@ -886,18 +1102,33 @@ export function AnomalyLabView({
                         />
                       </div>
 
-                      <div className="flex-1 rounded-md bg-[#f4ead6] border border-[#a88252]/60 px-5 py-3.5 text-[#22170f] shadow-sm">
+                      <div
+                        className={`flex-1 rounded-md px-5 py-3.5 shadow-sm ${
+                          msg.isWhisper
+                            ? "bg-[#271b14] border border-dashed border-[#c59b57]/55 text-[#f2e4ca]"
+                            : "bg-[#f4ead6] border border-[#a88252]/60 text-[#22170f]"
+                        }`}
+                      >
                         <div className="flex items-center justify-between gap-3 mb-1.5">
                           <div className="flex items-baseline gap-2 flex-wrap">
-                            <span className="font-serif text-sm font-bold text-[#6e1f1c]">
+                            <span
+                              className={`font-serif text-sm font-bold ${
+                                msg.isWhisper ? "text-[#dfb267]" : "text-[#6e1f1c]"
+                              }`}
+                            >
                               {msg.speakerName}
                             </span>
-                            <span className="font-mono text-[10px] text-[#785c3f]">
-                              {msg.realityCode}
-                              {msg.mood ? ` · ${msg.mood}` : ""}
+                            <span
+                              className={`font-mono text-[10px] ${
+                                msg.isWhisper ? "text-[#b89f80]" : "text-[#785c3f]"
+                              }`}
+                            >
+                              {msg.isWhisper
+                                ? `whispered back · ${msg.realityCode}`
+                                : `${msg.realityCode}${msg.mood ? ` · ${msg.mood}` : ""}`}
                             </span>
                             {msg.interrupted && (
-                              <span className="text-[11px] italic text-[#806346]">
+                              <span className="text-[11px] italic opacity-75">
                                 cutting off {msg.interrupted}
                               </span>
                             )}
@@ -905,14 +1136,22 @@ export function AnomalyLabView({
                           <button
                             type="button"
                             onClick={() => playGuestLine(msg)}
-                            className="text-[11px] font-mono text-[#735334] hover:text-[#22170f] inline-flex items-center gap-1 cursor-pointer"
+                            className={`text-[11px] font-mono inline-flex items-center gap-1 cursor-pointer ${
+                              msg.isWhisper
+                                ? "text-[#c7a87d] hover:text-white"
+                                : "text-[#735334] hover:text-[#22170f]"
+                            }`}
                             title="Hear spoken line"
                           >
                             <Volume2 className="h-3 w-3" />
                             Listen
                           </button>
                         </div>
-                        <p className="font-serif text-[16px] leading-relaxed text-[#24180f]">
+                        <p
+                          className={`font-serif text-[16px] leading-relaxed ${
+                            msg.isWhisper ? "italic text-[#f5e7ce]" : "text-[#24180f]"
+                          }`}
+                        >
                           {msg.text}
                         </p>
                       </div>
@@ -937,8 +1176,89 @@ export function AnomalyLabView({
               <div ref={feedEndRef} />
             </div>
 
-            {/* Quiet Conversation Starters + Clean Input Bar */}
+            {/* Surreal Table Actions + Whisper Selector + Clean Input Bar */}
             <div className="px-6 py-5 border-t border-[#b8925a]/25 bg-[#160e0a] space-y-4">
+              {/* Quiet Tactile Table Actions */}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#9c866b] mr-1">
+                  Table Actions:
+                </span>
+                <button
+                  type="button"
+                  disabled={tableLoading || Boolean(typingGuest) || loadingAlts}
+                  onClick={() =>
+                    sendDinnerMessage(
+                      "I pick up the carving knife and slice straight into the turkey.",
+                      { tableEvent: "carve_turkey" }
+                    )
+                  }
+                  className="px-3 py-1.5 rounded-md bg-[#241912] hover:bg-[#332318] border border-[#b8925a]/35 text-xs font-serif text-[#ebd8ba] disabled:opacity-40 cursor-pointer"
+                >
+                  Carve the Turkey
+                </button>
+                <button
+                  type="button"
+                  disabled={tableLoading || Boolean(typingGuest) || loadingAlts}
+                  onClick={handleBowForGrace}
+                  className="px-3 py-1.5 rounded-md bg-[#241912] hover:bg-[#332318] border border-[#b8925a]/35 text-xs font-serif text-[#ebd8ba] disabled:opacity-40 cursor-pointer"
+                >
+                  {bodySwap ? "Bow for Grace (Fix Bodies)" : "Bow for Grace"}
+                </button>
+                <button
+                  type="button"
+                  disabled={tableLoading || Boolean(typingGuest) || loadingAlts}
+                  onClick={() =>
+                    sendDinnerMessage(
+                      "I lift the edge of the linen tablecloth and look underneath the table.",
+                      { tableEvent: "look_under_table" }
+                    )
+                  }
+                  className="px-3 py-1.5 rounded-md bg-[#241912] hover:bg-[#332318] border border-[#b8925a]/35 text-xs font-serif text-[#ebd8ba] disabled:opacity-40 cursor-pointer"
+                >
+                  Look Under Table
+                </button>
+                <button
+                  type="button"
+                  disabled={tableLoading || Boolean(typingGuest) || loadingAlts}
+                  onClick={() => setAccusePickerOpen((v) => !v)}
+                  className={`px-3 py-1.5 rounded-md border text-xs font-serif disabled:opacity-40 cursor-pointer ${
+                    accusePickerOpen
+                      ? "bg-[#5c1b18] border-[#c99752]/70 text-[#fdf3e1]"
+                      : "bg-[#241912] hover:bg-[#332318] border-[#b8925a]/35 text-[#ebd8ba]"
+                  }`}
+                >
+                  Accuse a Fake
+                </button>
+              </div>
+
+              {/* Clean Inline Accusation Guest Picker */}
+              {accusePickerOpen && (
+                <div className="rounded-md bg-[#21150f] border border-[#b8925a]/35 p-3.5 space-y-2">
+                  <div className="font-mono text-[10px] uppercase text-[#c7a169]">
+                    Point across the table and accuse:
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {alternates
+                      .filter((a) => seatedIds.includes(a.id))
+                      .map((a) => (
+                        <button
+                          key={a.id}
+                          type="button"
+                          onClick={() =>
+                            sendDinnerMessage(
+                              `Stop talking, ${a.name}. You are not really a version of me — prove who you are right now.`,
+                              { tableEvent: "accuse_fake", eventTarget: a.name }
+                            )
+                          }
+                          className="px-3 py-1.5 rounded bg-[#362217] hover:bg-[#5c1b18] border border-[#b8925a]/35 text-xs font-serif text-[#f5e7ce] cursor-pointer"
+                        >
+                          {a.name} ({a.realityCode})
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              )}
+
               {messages.length === 0 && (
                 <div className="grid sm:grid-cols-2 gap-2.5">
                   {DINNER_STARTERS.map((starter) => (
@@ -960,22 +1280,41 @@ export function AnomalyLabView({
                   e.preventDefault();
                   sendDinnerMessage(topicDraft);
                 }}
-                className="flex items-center gap-3"
+                className="flex flex-wrap sm:flex-nowrap items-center gap-2.5"
               >
+                <select
+                  value={whisperTargetId}
+                  onChange={(e) => setWhisperTargetId(e.target.value)}
+                  aria-label="Choose who hears your message"
+                  className="rounded-md bg-[#1f150f] border border-[#b8925a]/40 px-3 py-3 text-xs font-mono text-[#dfcba8] focus:outline-none focus:border-[#d8ad64]"
+                >
+                  <option value="">To: Everyone</option>
+                  {alternates
+                    .filter((a) => seatedIds.includes(a.id))
+                    .map((a) => (
+                      <option key={a.id} value={a.id}>
+                        Whisper: {a.name}
+                      </option>
+                    ))}
+                </select>
                 <input
                   type="text"
                   value={topicDraft}
                   onChange={(e) => setTopicDraft(e.target.value)}
                   disabled={tableLoading || Boolean(typingGuest)}
-                  placeholder="Say something to the table..."
-                  className="flex-1 rounded-md bg-[#1f150f] border border-[#b8925a]/45 px-4 py-3 text-sm text-[#f7ebd4] placeholder:text-[#8c7860] focus:outline-none focus:border-[#d8ad64]"
+                  placeholder={
+                    whisperTargetId
+                      ? "Whisper privately under the table..."
+                      : "Say something to the table..."
+                  }
+                  className="flex-1 min-w-[200px] rounded-md bg-[#1f150f] border border-[#b8925a]/45 px-4 py-3 text-sm text-[#f7ebd4] placeholder:text-[#8c7860] focus:outline-none focus:border-[#d8ad64]"
                 />
                 <button
                   type="submit"
                   disabled={tableLoading || Boolean(typingGuest) || !topicDraft.trim()}
                   className="px-5 py-3 rounded-md bg-[#7d221f] hover:bg-[#962a26] border border-[#c99752]/50 text-[#fdf3e1] font-serif text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-40 transition-colors cursor-pointer"
                 >
-                  Speak
+                  {whisperTargetId ? "Whisper" : "Speak"}
                   <Send className="h-3.5 w-3.5" />
                 </button>
               </form>
@@ -985,22 +1324,57 @@ export function AnomalyLabView({
       )}
 
       {/* ==================================================================== */}
-      {/* TAB 2: PULL YOURSELF FROM ANY OF THE 20 REALITIES                    */}
+      {/* TAB 2: PULL YOURSELF FROM ANY OF THE 20 REALITIES (+ INVENT CUSTOM!) */}
       {/* ==================================================================== */}
       {subTab === "pull" && (
         <div className="space-y-6">
+          {/* Invent Any Custom Reality Bar */}
+          <form
+            onSubmit={handlePullCustomReality}
+            className="rounded-lg bg-[#1c130d]/95 border border-[#c59b57]/45 p-6 space-y-3.5 shadow-lg"
+          >
+            <div>
+              <div className="font-mono text-[11px] tracking-[0.18em] text-[#c7a169] uppercase">
+                Custom Reality Seam
+              </div>
+              <h2 className="mt-1 font-serif text-2xl font-bold text-[#f7ebd4]">
+                Invent Any Version of Yourself
+              </h2>
+              <p className="mt-1 text-sm text-[#c7b398] leading-relaxed">
+                Describe any bizarre timeline — a haunted vending machine, a medieval dentist, a giant pigeon who runs a hedge fund, or your own evil boss — and pull them straight to Thanksgiving dinner.
+              </p>
+            </div>
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-3">
+              <input
+                type="text"
+                value={customRealityDraft}
+                onChange={(e) => setCustomRealityDraft(e.target.value)}
+                disabled={pullingCustom || Boolean(pullingCode)}
+                placeholder="e.g. A version of me who is a haunted vending machine in a hospital hallway..."
+                className="flex-1 min-w-[220px] rounded-md bg-[#140d09] border border-[#b8925a]/45 px-4 py-3 text-sm text-[#f7ebd4] placeholder:text-[#87725c] focus:outline-none focus:border-[#d8ad64]"
+              />
+              <button
+                type="submit"
+                disabled={pullingCustom || Boolean(pullingCode) || customRealityDraft.trim().length < 3}
+                className="px-5 py-3 rounded-md bg-[#7d221f] hover:bg-[#962a26] border border-[#c99752]/50 text-[#fdf3e1] font-serif text-sm font-semibold disabled:opacity-40 cursor-pointer shrink-0"
+              >
+                {pullingCustom ? "Pulling across..." : "Summon to Dinner"}
+              </button>
+            </div>
+          </form>
+
           <div className="rounded-lg bg-[#1c130d]/95 border border-[#b8925a]/35 p-6 flex flex-wrap items-center justify-between gap-4">
             <div className="max-w-2xl">
-              <h2 className="font-serif text-2xl font-bold text-[#f7ebd4]">
-                Pull Another Version of Yourself
+              <h2 className="font-serif text-xl font-bold text-[#f7ebd4]">
+                Or Choose From the 20 Known Realities
               </h2>
-              <p className="mt-1.5 text-sm text-[#c7b398] leading-relaxed">
-                You are not human, the same gender, or the same tax bracket in all 20 realities. Pull any version below into the Department — they will appear in <strong>Other Lives</strong> and immediately pull up a chair at the <strong>Thanksgiving Table</strong>.
+              <p className="mt-1 text-sm text-[#c7b398] leading-relaxed">
+                Every pulled guest is saved to <strong>Other Lives</strong> and immediately takes a chair at the <strong>Thanksgiving Table</strong>.
               </p>
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {["All", "Animal", "Opposite Gender", "Status & Wealth", "Strange Branch"].map(
+              {["All", "Animal", "Opposite Gender", "Surreal & Objects", "Status & Age"].map(
                 (cat) => (
                   <button
                     key={cat}
