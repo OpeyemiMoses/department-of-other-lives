@@ -77,6 +77,9 @@
   - Pinned left Department sidebar fixed on desktop (`lg:fixed lg:inset-y-0 lg:left-0 lg:w-[248px]`) so it never moves while scrolling.
   - Turned every unlocked Vault Drawer in [ClassifiedArchivesView.tsx](file:///Users/user/.gemini/antigravity/scratch/dool/src/components/department/ClassifiedArchivesView.tsx) into a full-page interactive classified archive viewer with personalized **Form 000-Z**, **144 Hz Broadcast Transcript**, **Arthur Vance Dual Autopsy**, **Platform 12 Manifest**, **1989 R18 Pruning**, **1894 Founding Charter**, interactive **🔦 UV Blacklight toggle** revealing invisible Elena Kestrel & Watson ink, and a playable **Coordinate R20 Final Chamber** with 3 permanent multiverse endings.
   - Upgraded [InvestigationsView.tsx](file:///Users/user/.gemini/antigravity/scratch/dool/src/components/department/InvestigationsView.tsx) with a live **5-Step Detective Checklist**, cursor-tracking **🔦 UV Blacklight Forensic Lab** on every evidence exhibit, playable **Crack the Contradiction Deduction Puzzles** unlocking killer cross-examination questions, and a **D.O.O.L. Multiverse Gazette** verdict reveal.
+- [x] **Book Cover Bleed-Through Fix & Interactive Settings Modal (2026-11-29 02:34):**
+  - Fixed CSS 3D backface z-fighting in [EvidenceBookScene.tsx](file:///Users/user/.gemini/antigravity/scratch/dool/src/components/opening/EvidenceBookScene.tsx) by mounting the interior Folio 00 page and mirrored `EX LIBRIS` inside-cover only while `isCoverOpen` is true and adding solid opaque cover backing + `WebkitBackfaceVisibility: "hidden"` + `translateZ(2px)`.
+  - Built interactive [SettingsModal.tsx](file:///Users/user/.gemini/antigravity/scratch/dool/src/components/ui/SettingsModal.tsx) wired to the Settings gear button on both the Opening Desk and Department Shell (live SFX toggle, Watson Neural Voice toggle, Cinematic Motion toggle, live `/api/health` Sprite/DB telemetry, and local Vault Shard reset).
 
 ---
 
